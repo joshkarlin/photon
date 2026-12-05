@@ -4,6 +4,9 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
+import android.util.Log
+import app.photon.ui.call.CallActivity
+import app.photon.ui.call.CallRequest
 import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -49,7 +52,6 @@ object NotificationHelper {
     const val EXTRA_PLATFORM = "app.photon.extra.PLATFORM"
     const val EXTRA_CONVERSATION = "app.photon.extra.CONVERSATION"
     const val EXTRA_ANSWER_CALL = "app.photon.extra.ANSWER_CALL"
-    const val EXTRA_OPEN_CALL = "app.photon.extra.OPEN_CALL"
     const val EXTRA_RING_CALL = "app.photon.extra.RING_CALL"
 
     // The conversation currently resumed on screen. Message notifications for
@@ -190,10 +192,17 @@ object NotificationHelper {
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setTimeoutAfter(INCOMING_CALL_TIMEOUT_MS)
         if (answerCallId != null) {
-            // Tapping opens the ringing call page, in case the shade shows no buttons.
-            builder.setContentIntent(callPageIntent(context, platform, conversationJid, EXTRA_RING_CALL, answerCallId))
+            // The ringing page takes the screen when the phone is locked or
+            // asleep (in use, Android shows the notification instead), and
+            // tapping the notification opens it too.
+            val ringPage = callPageIntent(context, conversationJid, CallRequest.Ring(answerCallId), "ring:$answerCallId")
+            builder.setContentIntent(ringPage)
+            builder.setFullScreenIntent(ringPage, true)
             builder.addAction(0, "Decline", CallActionReceiver.declineIntent(context, answerCallId, conversationJid))
-            builder.addAction(0, "Answer", callPageIntent(context, platform, conversationJid, EXTRA_ANSWER_CALL, answerCallId))
+            builder.addAction(0, "Answer", callPageIntent(context, conversationJid, CallRequest.Answer(answerCallId), "answer:$answerCallId"))
+            if (!context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()) {
+                Log.w("PhotonService", "Full-screen intents aren't allowed: a ringing call won't take the screen")
+            }
         }
         val notification = builder.build()
         // NotificationCompat.Builder has no setter for FLAG_INSISTENT (and
@@ -319,37 +328,16 @@ object NotificationHelper {
         NotificationManagerCompat.from(context).cancel(WHATSAPP_UPDATE_TAG, WHATSAPP_UPDATE_NOTIF_ID)
     }
 
-    /**
-     * Opens Photon on the call page for [callId]: with [EXTRA_ANSWER_CALL] it
-     * answers (asking for the mic first if needed), with [EXTRA_RING_CALL] it
-     * offers ANSWER and DECLINE.
-     */
-    private fun callPageIntent(context: Context, platform: Platform, conversationJid: String, extra: String, callId: String): PendingIntent {
-        val intent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra(EXTRA_PLATFORM, platform.name)
-            putExtra(EXTRA_CONVERSATION, conversationJid)
-            putExtra(extra, callId)
-        }
-        return PendingIntent.getActivity(
-            context, "$extra:$callId".hashCode(), intent,
+    /** Opens the call page ([CallActivity]) for [conversationJid]. */
+    private fun callPageIntent(context: Context, conversationJid: String, request: CallRequest, requestKey: String): PendingIntent =
+        PendingIntent.getActivity(
+            context, requestKey.hashCode(), CallActivity.intent(context, conversationJid, request),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-    }
 
-    /** Opens Photon on the call page of the call it's on. */
-    fun ongoingCallIntent(context: Context, conversationJid: String): PendingIntent {
-        val intent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra(EXTRA_PLATFORM, Platform.WHATSAPP.name)
-            putExtra(EXTRA_CONVERSATION, conversationJid)
-            putExtra(EXTRA_OPEN_CALL, true)
-        }
-        return PendingIntent.getActivity(
-            context, "call:$conversationJid".hashCode(), intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-    }
+    /** Opens the call page of the call Photon is on. */
+    fun ongoingCallIntent(context: Context, conversationJid: String): PendingIntent =
+        callPageIntent(context, conversationJid, CallRequest.Show, "call:$conversationJid")
 
     private fun builder(
         context: Context,

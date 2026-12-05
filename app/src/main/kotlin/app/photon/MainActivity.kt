@@ -17,7 +17,13 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
+import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import app.photon.service.Sessions
+import app.photon.ui.call.CallActivity
+import app.photon.ui.call.CallRequest
 import androidx.navigation.compose.rememberNavController
 import app.photon.data.PhotonPreferences
 import app.photon.data.ScrollDial
@@ -28,8 +34,12 @@ import app.photon.ui.shared.ScrollDialEvent
 import app.photon.ui.shared.ScrollDialState
 import app.photon.ui.theme.PhotonTheme
 import com.thelightphone.sdk.ui.LightThemeTokens
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class MainActivity : ComponentActivity() {
 
     private val permissionLauncher = registerForActivityResult(
@@ -50,6 +60,7 @@ class MainActivity : ComponentActivity() {
             PhotonPreferences(this@MainActivity).scrollDial.collect { scrollDial = it }
         }
         startPhotonService()
+        openRingingCalls()
         requestPermissionsIfNeeded()
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.BLACK),
@@ -90,6 +101,27 @@ class MainActivity : ComponentActivity() {
             return true
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    // A call ringing while Photon is open gets its ringing page, once per call:
+    // in use, Android shows a call's notification rather than its full-screen page.
+    private val ringPagesShown = mutableSetOf<String>()
+
+    private fun openRingingCalls() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                snapshotFlow { Sessions.whatsapp?.voice }
+                    .flatMapLatest { it?.ringing ?: flowOf(emptyMap()) }
+                    .collect { ringing ->
+                        ringPagesShown.retainAll(ringing.keys)
+                        for ((callId, jid) in ringing) {
+                            if (ringPagesShown.add(callId)) {
+                                startActivity(CallActivity.intent(this@MainActivity, jid, CallRequest.Ring(callId)))
+                            }
+                        }
+                    }
+            }
+        }
     }
 
     private fun startPhotonService() {

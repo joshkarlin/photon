@@ -19,9 +19,12 @@ WhatsApp calls are new and only tested off the phone. Someone else must call you
 ### WhatsApp calls
 
 #### C1. Answer a WhatsApp voice call
-- **Do:** have someone call your WhatsApp number (a voice call, one to one). On the LP3, tap Answer on the notification. Then repeat, tapping the notification itself instead, and press ANSWER on the page it opens. Once, wait 5–10 seconds before answering.
+- **Do:** have someone call your WhatsApp number (a voice call, one to one), three times: with the LP3 locked (fingerprint lock on), with Photon open, and with another app open. Answer from whatever appears. Once, wait 5–10 seconds before answering.
 - **Expect:**
-  - The ringing notification shows Decline and Answer. Tapping it opens a page with the caller's name, "incoming call", and DECLINE and ANSWER.
+  - Locked: the screen turns on and shows the ringing page (the caller, "incoming call", DECLINE and ANSWER) over the lock screen, without unlocking. After the call it returns to the lock screen.
+  - Photon open: the ringing page opens by itself. Another app open: a notification with Decline and Answer.
+  - **Was (rc.1):** only a notification, even locked, and nothing in Photon to answer with.
+  - Tapping the notification also opens the ringing page.
   - Answering asks for the microphone the first time, then shows "connecting…", then a running m:ss. Your main phone stops ringing.
   - The notification becomes "<name> · WhatsApp, On a call" with Hang up.
   - After hanging up, the chat shows "Voice call", not "Missed voice call", and no missed-call notification appears.
