@@ -104,3 +104,20 @@ func TestClientOutdated_leavesAnUnpairedBridgeToPairing(t *testing.T) {
 		t.Fatalf("an unpaired bridge reported %v; pairing must stay logged_out", got)
 	}
 }
+
+func TestConnectionState_isLoggedOutWithoutAPairedSession(t *testing.T) {
+	b := newClientBridge(t)
+	b.client.Store.ID = nil
+	events := captureEvents(b)
+
+	for _, state := range []string{"disconnected", "connecting", outdatedState} {
+		b.setConnectionState(state, "after a reset")
+		if got, _ := b.currentConnectionState(); got != "logged_out" {
+			t.Errorf("%s while unpaired reads as %q", state, got)
+		}
+		all := events.ofType("connection_state")
+		if last := all[len(all)-1]["state"]; last != "logged_out" {
+			t.Errorf("%s while unpaired was broadcast as %v", state, last)
+		}
+	}
+}
