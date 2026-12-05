@@ -19,7 +19,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,7 +40,6 @@ import com.thelightphone.sdk.ui.LightTopBar
 import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 /** What the call page was opened to do. */
 sealed interface CallRequest {
@@ -75,7 +73,6 @@ fun CallScreen(
     val session = Sessions.whatsapp
     val voice = session?.voice
     val call by (voice?.call ?: remember { kotlinx.coroutines.flow.MutableStateFlow(null) }).collectAsState()
-    val scope = rememberCoroutineScope()
     val title = remember(session, jid) {
         session?.repository?.names?.title(jid, isGroup = false, storedName = session.repository.storedConversation(jid)?.name)
             ?: "WhatsApp"
@@ -92,12 +89,10 @@ fun CallScreen(
             problem = "WhatsApp isn't running"
             return
         }
-        scope.launch {
-            when (val a = action) {
-                is CallRequest.Answer -> voice.answer(a.callId, jid)
-                CallRequest.Place -> voice.place(jid)
-                is CallRequest.Ring, CallRequest.Show -> Unit
-            }
+        when (val a = action) {
+            is CallRequest.Answer -> voice.launch { answer(a.callId, jid) }
+            CallRequest.Place -> voice.launch { place(jid) }
+            is CallRequest.Ring, CallRequest.Show -> Unit
         }
     }
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -113,10 +108,20 @@ fun CallScreen(
         }
     }
 
-    // Close once the call this page showed is over and gone.
+    // This page's call: in this chat, and the ringing one if it was opened
+    // for one. Another call's lingering end doesn't count.
+    val ringId = when (val a = action) {
+        is CallRequest.Answer -> a.callId
+        is CallRequest.Ring -> a.callId
+        else -> null
+    }
+    val current = call?.takeIf { it.conversationJid == jid && (ringId == null || it.callId == ringId) }
+    val live = current != null && current.phase != CallPhase.ENDED
+
+    // Close once this page's call is over and gone.
     var seenCall by remember { mutableStateOf(false) }
-    LaunchedEffect(call) {
-        if (call != null) seenCall = true else if (seenCall || request == CallRequest.Show) onBack()
+    LaunchedEffect(live, current == null) {
+        if (live) seenCall = true else if (current == null && (seenCall || request == CallRequest.Show)) onBack()
     }
 
     // A ringing page closes when the call stops ringing (the caller gave up,
@@ -133,9 +138,6 @@ fun CallScreen(
         delay(RING_PAGE_TIMEOUT_MS)
         onBack()
     }
-
-    val current = call?.takeIf { it.conversationJid == jid }
-    val live = current != null && current.phase != CallPhase.ENDED
 
     Column(
         modifier = Modifier
@@ -164,16 +166,22 @@ fun CallScreen(
                 }
             }
         }
+        val decline = ringId?.let { id ->
+            LightBarButton.Text(text = "DECLINE", onClick = {
+                voice?.launch { decline(id, jid) }
+                onBack()
+            })
+        }
         if (ring != null && problem == null) {
             LightBottomBar(
                 items = listOf(
-                    LightBarButton.Text(text = "DECLINE", onClick = {
-                        scope.launch { voice?.decline(ring.callId, jid) }
-                        onBack()
-                    }),
+                    decline!!,
                     LightBarButton.Text(text = "ANSWER", onClick = { action = CallRequest.Answer(ring.callId) }),
                 ),
             )
+        } else if (problem != null && decline != null && current == null) {
+            // Couldn't answer (no microphone): it still rings until declined.
+            LightBottomBar(items = listOf(decline))
         } else if (live) {
             LightBottomBar(
                 items = listOf(

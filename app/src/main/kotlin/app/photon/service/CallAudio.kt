@@ -94,7 +94,8 @@ class CallAudio(
         Log.i(TAG, "Call audio: echo canceller ${AcousticEchoCanceler.isAvailable()}, noise suppressor ${NoiseSuppressor.isAvailable()}")
 
         val minOut = AudioTrack.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
-        val out = AudioTrack.Builder()
+        val out = try {
+            AudioTrack.Builder()
             .setAudioAttributes(attributes)
             .setAudioFormat(
                 AudioFormat.Builder()
@@ -106,6 +107,18 @@ class CallAudio(
             .setTransferMode(AudioTrack.MODE_STREAM)
             .setBufferSizeInBytes(maxOf(minOut, FRAME_BYTES * 4))
             .build()
+        } catch (e: RuntimeException) {
+            Log.e(TAG, "Couldn't open the speaker", e)
+            null
+        }
+        if (out == null || out.state != AudioTrack.STATE_INITIALIZED) {
+            out?.release()
+            effects.forEach { it.release() }
+            effects = emptyList()
+            rec.release()
+            restoreAudio()
+            return false
+        }
 
         record = rec
         track = out

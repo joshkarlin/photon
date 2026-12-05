@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/purpshell/meowcaller"
+	waBinary "go.mau.fi/whatsmeow/binary"
+	"go.mau.fi/whatsmeow/types/events"
 )
 
 func TestPCM_roundTripsAFrame(t *testing.T) {
@@ -146,5 +148,80 @@ func TestPhaseName(t *testing.T) {
 		if got := phaseName(phase); got != want {
 			t.Errorf("phaseName(%v) = %q, want %q", phase, got, want)
 		}
+	}
+}
+
+func TestCallIncoming_answerableOnlyForLiveOneToOneVoiceCalls(t *testing.T) {
+	b := newClientBridge(t)
+	b.setupVoice()
+	sent := captureEvents(b)
+	ended := voiceOffer()
+	ended.Attrs = waBinary.Attrs{"is_call_ended": "1"}
+	inGroup := callMeta("g", caller, caller)
+	inGroup.GroupJID = group
+	b.HandleEvent(&events.CallOffer{BasicCallMeta: callMeta("v", caller, caller), Data: voiceOffer()})
+	b.HandleEvent(&events.CallOffer{BasicCallMeta: callMeta("x", caller, caller), Data: videoOffer()})
+	b.HandleEvent(&events.CallOffer{BasicCallMeta: callMeta("e", caller, caller), Data: ended})
+	b.HandleEvent(&events.CallOffer{BasicCallMeta: inGroup, Data: voiceOffer()})
+	b.HandleEvent(&events.CallOfferNotice{BasicCallMeta: callMeta("n", caller, caller), Media: "audio"})
+
+	got := map[string]bool{}
+	for _, e := range sent.ofType("call_incoming") {
+		got[e["call_id"].(string)] = e["answerable"] == true
+	}
+	want := map[string]bool{"v": true, "x": false, "e": false, "g": false, "n": false}
+	for id, w := range want {
+		if got[id] != w {
+			t.Errorf("call %s answerable = %v, want %v", id, got[id], w)
+		}
+	}
+}
+
+func TestCallIncoming_notAnswerableWithoutMeowcaller(t *testing.T) {
+	b := newClientBridge(t)
+	sent := captureEvents(b)
+	b.HandleEvent(&events.CallOffer{BasicCallMeta: callMeta("v", caller, caller), Data: voiceOffer()})
+	if e := sent.ofType("call_incoming"); len(e) != 1 || e[0]["answerable"] == true {
+		t.Errorf("call_incoming = %v", e)
+	}
+}
+
+func TestVoice_aCallPickedUpOnThePhoneStopsRingingHere(t *testing.T) {
+	b := newClientBridge(t)
+	b.setupVoice()
+	sent := captureEvents(b)
+	b.HandleEvent(&events.CallOffer{BasicCallMeta: callMeta("c1", caller, caller), Data: voiceOffer()})
+	vc := &voiceCall{call: &meowcaller.Call{}, chat: caller.String(), mic: newMicSource()}
+	b.voice.calls["c1"] = vc
+
+	b.HandleEvent(&events.CallAccept{BasicCallMeta: callMeta("c1", ownPhone, caller)})
+
+	states := sent.ofType("voice_state")
+	if len(states) != 1 || states[0]["state"] != "ended" || states[0]["reason"] != "accepted_elsewhere" || states[0]["call_id"] != "c1" {
+		t.Fatalf("voice_state = %v", states)
+	}
+	if _, err := b.voice.get("c1"); err == nil {
+		t.Error("the call can still be answered here")
+	}
+	if _, err := vc.mic.ReadFrame(); err == nil {
+		t.Error("the call's mic feed is still open")
+	}
+}
+
+func TestVoice_aCallAnsweredHereIsntEndedByAnAccept(t *testing.T) {
+	b := newClientBridge(t)
+	b.setupVoice()
+	sent := captureEvents(b)
+	b.HandleEvent(&events.CallOffer{BasicCallMeta: callMeta("c1", caller, caller), Data: voiceOffer()})
+	vc := &voiceCall{call: &meowcaller.Call{}, chat: caller.String(), mic: newMicSource()}
+	vc.answering.Store(true)
+	b.voice.calls["c1"] = vc
+
+	b.HandleEvent(&events.CallAccept{BasicCallMeta: callMeta("c1", ownPhone, caller)})
+	if s := sent.ofType("voice_state"); len(s) != 0 {
+		t.Errorf("voice_state = %v", s)
+	}
+	if _, err := b.voice.get("c1"); err != nil {
+		t.Error("the call answered here was dropped")
 	}
 }

@@ -10,8 +10,10 @@ import (
 	"math"
 	"os"
 	"sync"
+	"sync/atomic"
 
 	"github.com/purpshell/meowcaller"
+	"github.com/purpshell/meowcaller/signaling"
 	"github.com/rs/zerolog"
 	"go.mau.fi/whatsmeow/types"
 )
@@ -44,6 +46,13 @@ type voiceCall struct {
 	call *meowcaller.Call
 	chat string // the conversation the call belongs to
 	mic  *micSource
+
+	// meowcaller sends an incoming call's <accept> on the caller's first
+	// <mute_v2>, and only if Answer came first. A person answers seconds
+	// in, so that mute_v2 may already have passed: then answer sends the
+	// accept itself.
+	answering atomic.Bool
+	earlyMute atomic.Bool
 }
 
 // setupVoice installs meowcaller on the bridge's client. Call before connecting.
@@ -73,20 +82,47 @@ func (v *voiceCalls) track(call *meowcaller.Call, chat string) *voiceCall {
 	v.calls[call.ID()] = vc
 	v.mu.Unlock()
 
+	call.OnMuteState(func(bool) {
+		if !vc.answering.Load() {
+			vc.earlyMute.Store(true)
+		}
+	})
 	call.OnStateChange(func(phase meowcaller.CallPhase) {
 		if phase != meowcaller.CallPhaseEnded {
 			v.emitState(call.ID(), chat, phase, "")
 		}
 	})
 	call.OnEnd(func(reason string) {
-		v.mu.Lock()
-		delete(v.calls, call.ID())
-		v.mu.Unlock()
-		vc.mic.Close()
+		v.forget(call.ID())
 		v.b.log.Infof("Voice: call %s ended (%s)", call.ID(), reason)
 		v.emitState(call.ID(), chat, meowcaller.CallPhaseEnded, reason)
 	})
 	return vc
+}
+
+// forget drops a call and stops its mic feed; false if it was already gone.
+func (v *voiceCalls) forget(callID string) bool {
+	v.mu.Lock()
+	vc := v.calls[callID]
+	delete(v.calls, callID)
+	v.mu.Unlock()
+	if vc == nil {
+		return false
+	}
+	vc.mic.Close()
+	return true
+}
+
+// answeredElsewhere ends a ringing call here once the user's phone has
+// picked it up: meowcaller would otherwise keep it answerable until it ends.
+func (v *voiceCalls) answeredElsewhere(callID string) {
+	v.mu.Lock()
+	vc := v.calls[callID]
+	v.mu.Unlock()
+	if vc == nil || vc.answering.Load() || !v.forget(callID) {
+		return
+	}
+	v.emitState(callID, vc.chat, meowcaller.CallPhaseEnded, "accepted_elsewhere")
 }
 
 func (v *voiceCalls) get(callID string) (*voiceCall, error) {
@@ -116,12 +152,47 @@ func (v *voiceCalls) answer(callID string) error {
 	if vc.call.IsVideo() {
 		return errors.New("video calls can't be answered in Photon")
 	}
+	if _, group := vc.call.GroupState(); group {
+		return errors.New("group calls can't be answered in Photon")
+	}
+	if c := v.b.calls.get(callID); c != nil && c.answered {
+		return errors.New("answered on another device")
+	}
+	vc.answering.Store(true)
 	v.attachAudio(vc)
 	if err := vc.call.Answer(); err != nil {
 		return err
 	}
+	if vc.earlyMute.Load() {
+		v.sendAccept(vc)
+	}
 	v.b.callAnsweredHere(callID)
 	return nil
+}
+
+// sendAccept sends a 1:1 call's <accept> as meowcaller would on mute_v2.
+func (v *voiceCalls) sendAccept(vc *voiceCall) {
+	id := vc.call.ID()
+	c := v.b.calls.get(id)
+	if c == nil || c.from.IsEmpty() {
+		v.b.log.Warnf("Voice: can't accept call %s: its offer wasn't seen", id)
+		return
+	}
+	creator := c.creator
+	if creator.IsEmpty() {
+		creator = vc.call.Peer()
+	}
+	accept := signaling.BuildAccept(&signaling.AcceptParams{
+		CallID: id, To: c.from, CallCreator: creator,
+		AudioRates: []string{"16000"},
+		Metadata:   map[string]any{"peer_abtest_bucket_id_list": "125208,94276"},
+	})
+	accept.Attrs["id"] = v.b.client.DangerousInternals().GenerateRequestID()
+	if err := v.b.client.DangerousInternals().SendNode(context.Background(), accept); err != nil {
+		v.b.log.Errorf("Voice: accept for call %s failed: %v", id, err)
+		return
+	}
+	v.b.log.Infof("Voice: accepted call %s (its mute_v2 came before Answer)", id)
 }
 
 func (v *voiceCalls) reject(callID string) error {
@@ -129,11 +200,11 @@ func (v *voiceCalls) reject(callID string) error {
 	if err != nil {
 		return err
 	}
-	if err := vc.call.Reject(); err != nil {
-		return err
-	}
+	// meowcaller ends the call before sending the reject, so it's declined
+	// here even if the send fails.
+	err = vc.call.Reject()
 	v.b.callDeclinedHere(callID)
-	return nil
+	return err
 }
 
 func (v *voiceCalls) hangup(callID string) error {
@@ -162,6 +233,11 @@ func (v *voiceCalls) place(ctx context.Context, jid string) (string, error) {
 	}
 	chat := v.b.resolveLIDJID(target).String()
 	vc := v.track(call, chat)
+	if call.State() == meowcaller.CallPhaseEnded {
+		// It ended before track could hear it.
+		v.forget(call.ID())
+		return "", errors.New("the call couldn't be connected")
+	}
 	v.attachAudio(vc)
 	v.emitState(call.ID(), chat, call.State(), "")
 	return call.ID(), nil

@@ -147,9 +147,10 @@ class WhatsAppNotificationEventsTest {
         awaitNotifications { it.isEmpty() }
     }
 
-    private fun callIncoming(id: String, isVideo: Boolean, isGroup: Boolean) = bridgeSays(
+    // The bridge decides which calls Photon can answer (answerable).
+    private fun callIncoming(id: String, isVideo: Boolean, isGroup: Boolean, answerable: Boolean) = bridgeSays(
         """{"type":"call_incoming","payload":{"conversation_jid":"$chat","caller_jid":"$chat","caller_name":"Alice",""" +
-            """"conversation_name":"Alice","is_video":$isVideo,"call_id":"$id","is_group":$isGroup}}""",
+            """"conversation_name":"Alice","is_video":$isVideo,"call_id":"$id","is_group":$isGroup,"answerable":$answerable}}""",
     )
 
     private fun ringingActions(): List<String> =
@@ -158,20 +159,27 @@ class WhatsAppNotificationEventsTest {
             .actions.orEmpty().map { it.title.toString() }
 
     @Test
-    fun aOneToOneVoiceCallCanBeAnswered() {
-        callIncoming("C1", isVideo = false, isGroup = false)
+    fun anAnswerableCallCanBeAnswered() {
+        callIncoming("C1", isVideo = false, isGroup = false, answerable = true)
         assertEquals(listOf("Decline", "Answer"), ringingActions())
     }
 
     @Test
     fun videoCallsOnlyRing() {
-        callIncoming("C2", isVideo = true, isGroup = false)
+        callIncoming("C2", isVideo = true, isGroup = false, answerable = false)
         assertEquals(emptyList(), ringingActions())
     }
 
     @Test
     fun groupCallsOnlyRing() {
-        callIncoming("C3", isVideo = false, isGroup = true)
+        callIncoming("C3", isVideo = false, isGroup = true, answerable = false)
+        assertEquals(emptyList(), ringingActions())
+    }
+
+    @Test
+    fun aCallTheBridgeCantAnswerOnlyRings() {
+        // e.g. an ad-hoc group call, which looks 1:1, or a bridge without meowcaller.
+        callIncoming("C4", isVideo = false, isGroup = false, answerable = false)
         assertEquals(emptyList(), ringingActions())
     }
 }

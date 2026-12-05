@@ -6,15 +6,17 @@ import (
 	"sync"
 	"time"
 
+	"github.com/purpshell/meowcaller/signaling"
 	waBinary "go.mau.fi/whatsmeow/binary"
 	"go.mau.fi/whatsmeow/proto/waWeb"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
 )
 
-// Photon can't take WhatsApp calls; it tells the user one is ringing on their
-// other devices and records how it ended. It never declines on the user's
-// behalf (no RejectCall), and calls ignore mute, as WhatsApp's ringing does.
+// Every call that rings is announced (call_incoming) and recorded in its chat
+// when it ends. A 1:1 voice call can be answered or declined in Photon
+// (voice.go); others ring on the user's phone only. Photon never declines on
+// the user's behalf, and calls ignore mute, as WhatsApp's ringing does.
 
 // pendingCallTTL bounds how long an offer with no terminate is remembered.
 const pendingCallTTL = 10 * time.Minute
@@ -26,7 +28,10 @@ type pendingCall struct {
 	callerName string     // the caller's own name, or ""
 	chatName   rankedName // the chat's name, to store with its row
 	isVideo    bool
-	isGroup    bool // a group call (which may not belong to a group chat)
+	isGroup    bool      // a group call (which may not belong to a group chat)
+	answerable bool      // a 1:1 voice offer Photon can answer (meowcaller)
+	from       types.JID // the caller's device, which an accept goes to
+	creator    types.JID
 	answered   bool
 	ts         int64
 	seen       time.Time
@@ -107,6 +112,25 @@ func offerIsVideo(offer *waBinary.Node) bool {
 	}
 	_, ok := offer.GetOptionalChildByTag("video")
 	return ok
+}
+
+// offerIsGroup reports an ad-hoc group call (no group chat) the way
+// meowcaller detects one, so it isn't offered as a 1:1 call.
+func offerIsGroup(offer *waBinary.Node) bool {
+	if offer == nil {
+		return false
+	}
+	_, isGroup, err := signaling.ParseGroupInviteSnapshot(offer)
+	return isGroup || err != nil
+}
+
+// offerIsLive is false for the offer-shaped "call ended" notice.
+func offerIsLive(offer *waBinary.Node) bool {
+	if offer == nil {
+		return false
+	}
+	ag := offer.AttrGetter()
+	return ag.OptionalString("is_call_ended") != "1" && ag.OptionalString("terminate_reason") == ""
 }
 
 // How a call ended, for its chat row.
@@ -209,9 +233,11 @@ func (b *Bridge) sameUser(x, y types.JID) bool {
 func (b *Bridge) handleCallEvent(evt interface{}) {
 	switch v := evt.(type) {
 	case *events.CallOffer:
-		b.callOffered(v.BasicCallMeta, offerIsVideo(v.Data), !v.GroupJID.IsEmpty(), "offer")
+		video := offerIsVideo(v.Data)
+		group := !v.GroupJID.IsEmpty() || offerIsGroup(v.Data)
+		b.callOffered(v.BasicCallMeta, video, group, !video && !group && offerIsLive(v.Data), "offer")
 	case *events.CallOfferNotice:
-		b.callOffered(v.BasicCallMeta, v.Media == "video", v.Type == "group" || !v.GroupJID.IsEmpty(), "offer_notice")
+		b.callOffered(v.BasicCallMeta, v.Media == "video", v.Type == "group" || !v.GroupJID.IsEmpty(), false, "offer_notice")
 	case *events.CallPreAccept:
 		// A device getting ready to answer, not an answer.
 		b.logCall("preaccept", v.BasicCallMeta, "")
@@ -236,7 +262,7 @@ func (b *Bridge) logCall(kind string, meta types.BasicCallMeta, extra string) {
 	b.log.Infof("Call %s %s from=%s creator=%s group=%s %s", kind, meta.CallID, meta.From, meta.CallCreator, meta.GroupJID, extra)
 }
 
-func (b *Bridge) callOffered(meta types.BasicCallMeta, isVideo, isGroupCall bool, kind string) {
+func (b *Bridge) callOffered(meta types.BasicCallMeta, isVideo, isGroupCall, answerable bool, kind string) {
 	b.logCall(kind, meta, "")
 	if b.isOwnUser(meta.CallCreator) || b.isOwnUser(meta.CallCreatorAlt) {
 		return // a call the user placed from another device
@@ -244,13 +270,16 @@ func (b *Bridge) callOffered(meta types.BasicCallMeta, isVideo, isGroupCall bool
 	chat := b.callChat(meta)
 	caller := b.callerJID(meta)
 	c := &pendingCall{
-		chatJID:   chat.String(),
-		senderJID: caller.String(),
-		chatName:  b.callChatName(chat, caller),
-		isVideo:   isVideo,
-		isGroup:   isGroupCall,
-		ts:        meta.Timestamp.Unix(),
-		seen:      time.Now(),
+		chatJID:    chat.String(),
+		senderJID:  caller.String(),
+		chatName:   b.callChatName(chat, caller),
+		isVideo:    isVideo,
+		isGroup:    isGroupCall,
+		answerable: answerable && b.voice != nil,
+		from:       meta.From,
+		creator:    meta.CallCreator,
+		ts:         meta.Timestamp.Unix(),
+		seen:       time.Now(),
 	}
 	c.callerName = b.callerName(chat, caller, c.chatName)
 	if !b.calls.add(meta.CallID, c) {
@@ -264,6 +293,7 @@ func (b *Bridge) callOffered(meta types.BasicCallMeta, isVideo, isGroupCall bool
 		IsVideo:          c.isVideo,
 		CallID:           meta.CallID,
 		IsGroup:          c.isGroup,
+		Answerable:       c.answerable,
 	})
 }
 
@@ -284,6 +314,10 @@ func (b *Bridge) callAccepted(meta types.BasicCallMeta) {
 		CallID:          meta.CallID,
 		Answered:        true,
 	})
+	if b.voice != nil {
+		// meowcaller keeps ringing a call answered elsewhere until it ends.
+		b.voice.answeredElsewhere(meta.CallID)
+	}
 }
 
 // callAnsweredHere records a call Photon answered, as callAccepted does one

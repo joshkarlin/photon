@@ -199,6 +199,8 @@ type CallIncomingEvent struct {
 	IsVideo          bool   `json:"is_video"`
 	CallID           string `json:"call_id"`
 	IsGroup          bool   `json:"is_group"`
+	// Answerable: a 1:1 voice call Photon can answer itself.
+	Answerable bool `json:"answerable"`
 }
 
 // CallEndedEvent: a ringing call stopped without being missed — answered

@@ -19,14 +19,16 @@ WhatsApp calls are new and only tested off the phone. Someone else must call you
 ### WhatsApp calls
 
 #### C1. Answer a WhatsApp voice call
-- **Do:** have someone call your WhatsApp number (a voice call, one to one). On the LP3, tap Answer on the notification. Then repeat, tapping the notification itself instead, and press ANSWER on the page it opens.
+- **Do:** have someone call your WhatsApp number (a voice call, one to one). On the LP3, tap Answer on the notification. Then repeat, tapping the notification itself instead, and press ANSWER on the page it opens. Once, wait 5–10 seconds before answering.
 - **Expect:**
   - The ringing notification shows Decline and Answer. Tapping it opens a page with the caller's name, "incoming call", and DECLINE and ANSWER.
   - Answering asks for the microphone the first time, then shows "connecting…", then a running m:ss. Your main phone stops ringing.
   - The notification becomes "<name> · WhatsApp, On a call" with Hang up.
   - After hanging up, the chat shows "Voice call", not "Missed voice call", and no missed-call notification appears.
   - Logcat shows `Voice: call … is ringing here` and no `decrypt callKey failed` or `raw call adapter is unavailable`.
-- **Caveats:** video and group calls only ring; they have no Answer.
+  - An answer sends WhatsApp's accept once: either meowcaller's `sending deferred accept`, or, when the caller's mute_v2 came before Answer, `Voice: accepted call … (its mute_v2 came before Answer)`. A call stuck on "connecting…" while the caller still rings means neither went.
+  - A call picked up on your main phone closes the ringing page at once.
+- **Caveats:** video and group calls (ad-hoc ones too) only ring; they have no Answer.
 
 #### C2. Call quality, mute and speaker
 - **Do:** during a call, talk for a minute each way. Press MUTE, then UNMUTE, then SPEAKER, then EARPIECE. Hold the phone to your ear on the earpiece. Lock the screen for 30 seconds mid-call, then unlock.
@@ -39,7 +41,7 @@ WhatsApp calls are new and only tested off the phone. Someone else must call you
 
 #### C3. Place a WhatsApp voice call
 - **Do:** open a one-to-one WhatsApp chat, tap the phone icon top right, and let them answer. Also call someone who declines, and cancel one with END before it's answered.
-- **Expect:** "calling…", then a running m:ss once answered. A decline shows "Declined", then the page closes. END before an answer cancels it on their phone too. Group chats have no phone icon.
+- **Expect:** "calling…", then a running m:ss once answered. A decline shows "Declined", then the page closes. END before an answer cancels it on their phone too, even pressed at once (logcat: `Hanging up call …, cancelled while it was placed`). Back leaves the call running. Group chats have no phone icon.
 
 #### C4. Decline, and calls that end before you answer
 - **Do:** decline one call with the notification's Decline and one with DECLINE on the ringing page. Open another call's ringing page and let the caller give up.
