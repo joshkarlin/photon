@@ -26,15 +26,12 @@ adb install -r app-release.apk
 
 `-r` upgrades an existing install in place and keeps your chats and links. Downgrading isn't supported: an older build can't open the newer Signal database.
 
-### Upgrading to 0.5.0-rc.3
-
-Install over rc.1 or rc.2 with `adb install -r`; no re-pair is needed. The attachment sheet now offers only Photos and Files, and Photon no longer requests camera permission. To send a new photo, take it in Light's Camera tool first, then attach it through Photos. Voice notes remain beside the message input.
-
-rc.3 supersedes rc.2 and also removes the unused camera permission inherited from the SDK. This is a release candidate. The LP3 checks in [`docs/VERIFY.md`](docs/VERIFY.md#start-here-v050-rc3) still need confirmation.
-
 ### Upgrading to 0.5.0
 
 No re-pair is needed.
+
+- **WhatsApp linking works again.** WhatsApp began refusing older Photon builds as outdated (no QR code, no connection). 0.5.0 uses the current version, retries with WhatsApp Web's latest version if refused again, and otherwise tells you to update Photon.
+- **The attachment sheet offers Photos and Files only**, and Photon no longer asks for camera access. Take a photo in Light's Camera tool, then attach it through Photos.
 
 - **Signal reads your mutes and archived chats again** on its next connect, with the storage key Photon already has. Your primary phone only needs to come online if Photon never got that key.
 - **Signal learns each chat's disappearing-messages timer as messages arrive** (or from your primary's contact sync), and fetches each group's state once. Until Photon knows a chat's timer, its own messages there don't disappear. WhatsApp reads timers from the messages it already has, so only a DM with no stored sign of its timer waits for the next message.
@@ -207,6 +204,7 @@ This section lists open bugs and by-design limitations, one line each. Fixes wai
 
 ### Bugs
 
+- **Photos can omit recent Light Camera photos**: Android can retain an incomplete zero-byte media record for a valid photo, excluding it from the picker even though Album and Files can see it.
 - **Photos attachment failure reported**: choosing a photo reportedly returned to the chat without sending, but repeats on 0.5.0-rc.1 succeeded both before and after reopening Photon; the earlier failure remains unexplained.
 - **WhatsApp received images may not load**: tapping a received image can still fail to show it. The stale-cache cause is fixed, but real download failures (expired CDN media, bridge errors) need on-device logs to diagnose.
 - **Signal sent-transcript results unchecked**: the sync transcript to your own devices ignores per-device results, so a sync failure that doesn't throw can leave a sent message missing from your other linked devices.
