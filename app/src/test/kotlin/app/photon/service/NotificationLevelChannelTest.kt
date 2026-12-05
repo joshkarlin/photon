@@ -242,4 +242,21 @@ class NotificationLevelChannelTest {
             prefs.setCallLevel(NotificationLevel.DEFAULT)
         }
     }
+
+    @Test
+    fun whatsAppUpdateNeededFollowsCallsThenMessagesAndCancels() {
+        NotificationHelper.showWhatsAppUpdateNeeded(context)
+        assertEquals("photon_calls", posted().single().channelId)
+
+        callLevels.value = NotificationLevel.OFF
+        NotificationHelper.showWhatsAppUpdateNeeded(context)
+        assertEquals("photon_messages", posted().single().channelId)
+
+        NotificationHelper.cancelWhatsAppUpdateNeeded(context)
+        assertTrue(posted().isEmpty())
+
+        levels.value = NotificationLevel.OFF
+        NotificationHelper.showWhatsAppUpdateNeeded(context)
+        assertTrue(posted().isEmpty(), "posted with Calls and Messages both Off")
+    }
 }

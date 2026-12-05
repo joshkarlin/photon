@@ -63,6 +63,8 @@ func (b *Bridge) HandleEvent(evt interface{}) {
 	case *events.KeepAliveRestored:
 		b.log.Infof("WhatsApp keepalive restored")
 		b.markConnectionConnected()
+	case *events.ClientOutdated:
+		b.handleClientOutdated()
 	case events.PermanentDisconnect:
 		reason := v.PermanentDisconnectDescription()
 		b.log.Errorf("WhatsApp connection requires attention: %s", reason)

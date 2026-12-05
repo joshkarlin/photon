@@ -30,6 +30,8 @@ object NotificationHelper {
     private const val INCOMING_CALL_NOTIF_ID = 2
     private const val MISSED_CALL_NOTIF_ID = 3
     private const val GROUP_CALL_NOTIF_ID = 4
+    private const val WHATSAPP_UPDATE_NOTIF_ID = 5
+    private const val WHATSAPP_UPDATE_TAG = "whatsapp_update"
 
     // What a chat being read clears; a ringing call is left to end by itself.
     private val READ_CLEARS = listOf(MESSAGE_NOTIF_ID, MISSED_CALL_NOTIF_ID, GROUP_CALL_NOTIF_ID)
@@ -272,6 +274,39 @@ object NotificationHelper {
                 NotificationManagerCompat.from(context).cancel(tag, sbn.id)
             }
         }
+    }
+
+    /**
+     * WhatsApp refuses this version of Photon until it's updated. Posted on
+     * the Calls channel, which is the one left on to not miss things, else
+     * on the Messages channel; nothing when both are Off. Tapping opens
+     * Photon.
+     */
+    fun showWhatsAppUpdateNeeded(context: Context) {
+        val channel = callChannelFor(callLevel(context)) ?: channelFor(messageLevel(context)) ?: return
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context, WHATSAPP_UPDATE_TAG.hashCode(), intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        post(
+            context, WHATSAPP_UPDATE_TAG, WHATSAPP_UPDATE_NOTIF_ID,
+            NotificationCompat.Builder(context, channel)
+                .setSmallIcon(android.R.drawable.ic_dialog_alert)
+                .setContentTitle(WhatsAppUpdate.NOTIFICATION_TITLE)
+                .setContentText(WhatsAppUpdate.EXPLANATION)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(WhatsAppUpdate.EXPLANATION))
+                .setCategory(NotificationCompat.CATEGORY_ERROR)
+                .setContentIntent(pendingIntent)
+                .setOnlyAlertOnce(true)
+                .setPriority(NotificationCompat.PRIORITY_HIGH),
+        )
+    }
+
+    fun cancelWhatsAppUpdateNeeded(context: Context) {
+        NotificationManagerCompat.from(context).cancel(WHATSAPP_UPDATE_TAG, WHATSAPP_UPDATE_NOTIF_ID)
     }
 
     private fun builder(

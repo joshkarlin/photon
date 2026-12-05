@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import app.photon.data.model.int
 import app.photon.service.Sessions
+import app.photon.service.WhatsAppUpdate
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.gridUnitsAsDp
@@ -50,6 +51,7 @@ internal fun WhatsAppSyncStatus() {
         ) {
             LightText(
                 text = when {
+                    waState == WhatsAppUpdate.OUTDATED_STATE -> "update needed"
                     syncDone -> "no messages yet"
                     waState == "connected" -> "syncing"
                     waState == "connecting" -> "connecting"
@@ -59,10 +61,12 @@ internal fun WhatsAppSyncStatus() {
                 variant = LightTextVariant.Copy,
                 align = TextAlign.Center,
             )
-            if (syncProgress.isNotEmpty() && !syncDone) {
+            if (syncProgress.isNotEmpty() && !syncDone && waState != WhatsAppUpdate.OUTDATED_STATE) {
                 LightText(syncProgress, variant = LightTextVariant.Detail, lighten = true, align = TextAlign.Center)
             }
-            if (syncDone) {
+            if (waState == WhatsAppUpdate.OUTDATED_STATE) {
+                LightText(WhatsAppUpdate.EXPLANATION, variant = LightTextVariant.Detail, lighten = true, align = TextAlign.Center)
+            } else if (syncDone) {
                 LightText(
                     "New messages will appear here",
                     variant = LightTextVariant.Detail,

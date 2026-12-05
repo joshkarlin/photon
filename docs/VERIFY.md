@@ -4,6 +4,11 @@ Fixes that are implemented (with tests where practical) but not yet confirmed on
 
 Each check has an id (A1, W3, …) so a result can be reported in one line, for example "W3 fails: no missed-call row".
 
+## Start here (v0.5.0-rc.4)
+
+1. [W11](#w11-linking-whatsapp-shows-a-qr-code-again) Link WhatsApp: rc.3's WhatsApp version is refused, so this is the first check.
+2. [W12](#w12-an-outdated-photon-says-so) Read the update notice's wording (only seen when WhatsApp refuses a version).
+
 ## Start here (v0.5.0-rc.3)
 
 rc.3 supersedes rc.2, whose APK still declared the SDK's unused CAMERA permission.
@@ -55,6 +60,19 @@ sqlite3 /tmp/photon/app.db
 **Re-pair.** Go to Settings → Connections → WhatsApp (or Signal) → Reset, confirm with RESET, then link again. WhatsApp history sync only runs at pairing, so a WhatsApp fix applied when a message is stored doesn't change rows stored before the fix until you re-pair.
 
 "Other phone" means your primary phone or a contact's phone, whichever the step needs.
+
+## v0.5.0-rc.4
+
+### WhatsApp
+
+#### W11. Linking WhatsApp shows a QR code again
+- **Was:** from about 5 December 2026, WhatsApp refused rc.3's WhatsApp version (`Client outdated (405)` in `adb logcat -s GoBridge`), so Link WhatsApp waited for a QR code forever and a linked session couldn't connect.
+- **Do:** upgrade to rc.4, then Settings › Connections › WhatsApp and link. Also try USE PAIRING CODE.
+- **Expect:** a QR code appears within a few seconds, scanning it links, and history syncs. Logcat shows no `Client outdated`.
+
+#### W12. An outdated Photon says so
+- **Do:** only testable when WhatsApp refuses a version again. Watch for `Adopted WhatsApp Web version` or `WhatsApp refused client version` in `adb logcat -s GoBridge`.
+- **Expect:** the bridge first retries as WhatsApp Web's current version, and usually connects. If WhatsApp still refuses it: Link WhatsApp says "WhatsApp no longer accepts this version of Photon. Update Photon, then try again." A linked session shows "Update needed" in Settings › Connections, "update needed" on an empty WhatsApp list, and posts a "WhatsApp disconnected" notification (Calls channel, else Messages; none if both are Off), which clears once WhatsApp connects. An unscanned QR code that runs out says "The QR code expired. Go back and try again."
 
 ## v0.5.0-rc.3
 
