@@ -118,6 +118,8 @@ data class ChatCapabilities(
     val delete: Boolean,
     val deleteForEveryone: Boolean,
     val contactEditing: Boolean,
+    /** Whether a DM can be called from Photon (WhatsApp, through meowcaller). */
+    val voiceCalls: Boolean = false,
 )
 
 /** Whether a person can be messaged on a platform ([ChatBackend.reach]). */

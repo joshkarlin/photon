@@ -17,6 +17,8 @@ import app.photon.ui.chat.ChatScreen
 import app.photon.ui.contact.ContactScreen
 import app.photon.ui.home.PlatformsScreen
 import app.photon.ui.newmessage.NewMessageScreen
+import app.photon.ui.call.CallRequest
+import app.photon.ui.call.CallScreen
 import app.photon.ui.settings.SettingsScreen
 import app.photon.ui.signal.SignalPairingScreen
 import app.photon.ui.whatsapp.PairingScreen
@@ -48,6 +50,7 @@ fun PhotonNavGraph(
             popUpTo(rootRoute) { inclusive = false }
             launchSingleTop = true
         }
+        link.callRoute?.let { navController.navigate(it) }
         onDeepLinkHandled()
     }
 
@@ -131,8 +134,29 @@ fun PhotonNavGraph(
             ChatScreen(
                 platform = platform,
                 jid = jid,
+                onCall = { navController.navigate(Routes.call(jid, place = true)) },
                 onContact = { phone, name ->
                     navController.navigate(Routes.contact(Uri.encode(phone), Uri.encode(name)))
+                },
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable(
+            route = Routes.CALL,
+            arguments = listOf(
+                navArgument("jid") { type = NavType.StringType },
+                navArgument("answer") { type = NavType.StringType; defaultValue = "" },
+                navArgument("place") { type = NavType.BoolType; defaultValue = false },
+            ),
+        ) { backStackEntry ->
+            val args = backStackEntry.arguments
+            val answer = args?.getString("answer").orEmpty()
+            CallScreen(
+                jid = Uri.decode(args?.getString("jid") ?: ""),
+                request = when {
+                    answer.isNotEmpty() -> CallRequest.Answer(answer)
+                    args?.getBoolean("place") == true -> CallRequest.Place
+                    else -> CallRequest.Show
                 },
                 onBack = { navController.popBackStack() },
             )

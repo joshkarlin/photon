@@ -334,3 +334,47 @@ func TestCall_logMessageForARecordedCallIsNotADuplicate(t *testing.T) {
 		t.Errorf("call rows = %d, want 2 (one per call)", n)
 	}
 }
+
+func TestCall_answeredInPhotonIsNotMissed(t *testing.T) {
+	b := newClientBridge(t)
+	sent := captureEvents(b)
+	b.HandleEvent(&events.CallOffer{BasicCallMeta: callMeta("c1", caller, caller), Data: voiceOffer()})
+
+	b.callAnsweredHere("c1")
+	// WhatsApp sends no accept for Photon's own; the caller hangs up later.
+	b.HandleEvent(&events.CallTerminate{BasicCallMeta: callMeta("c1", caller, caller)})
+
+	_, text, status := callRow(t, b, "c1")
+	if text != "Voice call" || status != "read" {
+		t.Errorf("row = (%q, %s), want an answered, read voice call", text, status)
+	}
+	if n := len(sent.ofType("call_missed")); n != 0 {
+		t.Error("a call answered in Photon was reported missed")
+	}
+	if got := unreadCount(t, b, caller.String()); got != 0 {
+		t.Errorf("unread = %d, want 0", got)
+	}
+	if ended := sent.ofType("call_ended"); len(ended) == 0 || ended[0]["answered"] != true {
+		t.Errorf("call_ended = %v; the ringing notification must go", ended)
+	}
+}
+
+func TestCall_declinedInPhotonIsNotMissed(t *testing.T) {
+	b := newClientBridge(t)
+	sent := captureEvents(b)
+	b.HandleEvent(&events.CallOffer{BasicCallMeta: callMeta("c1", caller, caller), Data: voiceOffer()})
+
+	b.callDeclinedHere("c1")
+	b.HandleEvent(&events.CallTerminate{BasicCallMeta: callMeta("c1", caller, caller)})
+
+	_, text, _ := callRow(t, b, "c1")
+	if text != "Declined voice call" {
+		t.Errorf("text = %q", text)
+	}
+	if n := len(sent.ofType("call_missed")); n != 0 {
+		t.Error("a call declined in Photon was reported missed")
+	}
+	if got := unreadCount(t, b, caller.String()); got != 0 {
+		t.Errorf("unread = %d, want 0", got)
+	}
+}

@@ -286,6 +286,30 @@ func (b *Bridge) callAccepted(meta types.BasicCallMeta) {
 	})
 }
 
+// callAnsweredHere records a call Photon answered, as callAccepted does one
+// answered on the phone: WhatsApp sends no accept for Photon's own, so the
+// terminate that follows would otherwise log it as missed.
+func (b *Bridge) callAnsweredHere(callID string) {
+	c := b.calls.get(callID)
+	if c == nil || !b.calls.markAnswered(callID) {
+		return
+	}
+	b.recordCall(callID, c, callAnswered)
+	b.BroadcastEvent("call_ended", CallEndedEvent{ConversationJID: c.chatJID, CallID: callID, Answered: true})
+}
+
+// callDeclinedHere records a call declined in Photon, as one declined on the
+// phone is: in the chat, not counted unread, and never notified as missed.
+func (b *Bridge) callDeclinedHere(callID string) {
+	c := b.calls.get(callID)
+	if c == nil {
+		return
+	}
+	b.calls.end(callID)
+	b.recordCall(callID, c, callDeclined)
+	b.BroadcastEvent("call_ended", CallEndedEvent{ConversationJID: c.chatJID, CallID: callID})
+}
+
 // callEnded handles terminate/reject. A call that ends unanswered is missed,
 // except that the user declining it on their phone (a reject from one of
 // their own devices) is recorded without counting as unread. In a group call,

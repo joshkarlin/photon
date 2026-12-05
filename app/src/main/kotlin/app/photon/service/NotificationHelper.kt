@@ -48,6 +48,8 @@ object NotificationHelper {
 
     const val EXTRA_PLATFORM = "app.photon.extra.PLATFORM"
     const val EXTRA_CONVERSATION = "app.photon.extra.CONVERSATION"
+    const val EXTRA_ANSWER_CALL = "app.photon.extra.ANSWER_CALL"
+    const val EXTRA_OPEN_CALL = "app.photon.extra.OPEN_CALL"
 
     // The conversation currently resumed on screen. Message notifications for
     // it are suppressed: the user is already looking at it, and posting would
@@ -177,15 +179,20 @@ object NotificationHelper {
         platform: Platform,
         conversationJid: String,
         isVideo: Boolean,
+        answerCallId: String? = null,
     ) {
         val level = callLevel(context)
         val channel = callChannelFor(level) ?: return
-        val notification = builder(context, channel, platform, conversationJid)
+        val builder = builder(context, channel, platform, conversationJid)
             .setContentTitle("$callerName · ${platform.label}")
             .setContentText(if (isVideo) "Incoming video call" else "Incoming voice call")
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setTimeoutAfter(INCOMING_CALL_TIMEOUT_MS)
-            .build()
+        if (answerCallId != null) {
+            builder.addAction(0, "Decline", CallActionReceiver.declineIntent(context, answerCallId, conversationJid))
+            builder.addAction(0, "Answer", answerIntent(context, platform, conversationJid, answerCallId))
+        }
+        val notification = builder.build()
         // NotificationCompat.Builder has no setter for FLAG_INSISTENT (and
         // setOngoing is a different flag: it would stop the user swiping the
         // ringing away), so it goes on the built notification.
@@ -307,6 +314,34 @@ object NotificationHelper {
 
     fun cancelWhatsAppUpdateNeeded(context: Context) {
         NotificationManagerCompat.from(context).cancel(WHATSAPP_UPDATE_TAG, WHATSAPP_UPDATE_NOTIF_ID)
+    }
+
+    /** Opens Photon on the call page, which answers [callId] (asking for the mic first if needed). */
+    private fun answerIntent(context: Context, platform: Platform, conversationJid: String, callId: String): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_PLATFORM, platform.name)
+            putExtra(EXTRA_CONVERSATION, conversationJid)
+            putExtra(EXTRA_ANSWER_CALL, callId)
+        }
+        return PendingIntent.getActivity(
+            context, "answer:$callId".hashCode(), intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    /** Opens Photon on the call page of the call it's on. */
+    fun ongoingCallIntent(context: Context, conversationJid: String): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_PLATFORM, Platform.WHATSAPP.name)
+            putExtra(EXTRA_CONVERSATION, conversationJid)
+            putExtra(EXTRA_OPEN_CALL, true)
+        }
+        return PendingIntent.getActivity(
+            context, "call:$conversationJid".hashCode(), intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
     }
 
     private fun builder(

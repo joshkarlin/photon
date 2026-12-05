@@ -28,9 +28,10 @@ fun ChatScreen(
     jid: String,
     onContact: (phone: String, name: String) -> Unit,
     onBack: () -> Unit,
+    onCall: () -> Unit = {},
 ) {
     val backend = Sessions.backend(platform) ?: return
-    ChatScreen(backend, jid, onContact, onBack)
+    ChatScreen(backend, jid, onContact, onBack, onCall)
 }
 
 /**
@@ -44,6 +45,7 @@ internal fun ChatScreen(
     jid: String,
     onContact: (phone: String, name: String) -> Unit,
     onBack: () -> Unit,
+    onCall: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val capabilities = backend.capabilities
@@ -121,6 +123,7 @@ internal fun ChatScreen(
             { backend.contactPhone(jid)?.let { phone -> onContact(phone, title) } }
         } else null,
         supportsReply = capabilities.reply,
+        onCall = if (!isGroup && capabilities.voiceCalls) onCall else null,
         disappearingSeconds = conversation?.disappearingSeconds ?: 0,
     )
 
