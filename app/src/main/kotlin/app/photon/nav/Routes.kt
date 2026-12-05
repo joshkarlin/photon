@@ -23,6 +23,12 @@ object Routes {
     /** Find someone and start (or open) a chat with them ([openNewMessage]). */
     const val NEW_MESSAGE = "new-message"
 
+    /** A WhatsApp call with [jid]: answering one, placing one, or showing the one under way. */
+    const val CALL = "call/{jid}?answer={answer}&place={place}"
+
+    fun call(jid: String, answer: String? = null, place: Boolean = false) =
+        "call/${Uri.encode(jid)}?answer=${answer.orEmpty()}&place=$place"
+
     fun chats(filter: Platform?) = if (filter == null) "chats" else "chats?platform=${filter.name}"
 
     fun chat(platform: Platform, jid: String) = "chat/${platform.name}/${Uri.encode(jid)}"

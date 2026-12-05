@@ -221,6 +221,38 @@ type CallMissedEvent struct {
 	CallID           string `json:"call_id"`
 }
 
+// VoiceRequest: voice_answer / voice_reject / voice_hangup take call_id;
+// voice_call takes jid (a person's phone JID).
+type VoiceRequest struct {
+	CallID string `json:"call_id,omitempty"`
+	JID    string `json:"jid,omitempty"`
+}
+
+type VoiceCallResponse struct {
+	CallID string `json:"call_id"`
+}
+
+// VoiceMic (request, unanswered) and VoiceAudio (event): one 60 ms frame of
+// 16 kHz mono s16le PCM, base64.
+type VoiceMic struct {
+	CallID string `json:"call_id"`
+	PCM    string `json:"pcm"`
+}
+
+type VoiceAudio struct {
+	CallID string `json:"call_id"`
+	PCM    string `json:"pcm"`
+}
+
+// VoiceState: a call Photon can answer or is on changed phase: ringing,
+// calling, connecting, active, or ended (with a reason).
+type VoiceState struct {
+	CallID          string `json:"call_id"`
+	ConversationJID string `json:"conversation_jid"`
+	State           string `json:"state"`
+	Reason          string `json:"reason,omitempty"`
+}
+
 type ErrorResponse struct {
 	Error string `json:"error"`
 }

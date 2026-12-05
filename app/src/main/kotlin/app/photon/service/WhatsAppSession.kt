@@ -49,6 +49,7 @@ class WhatsAppSession internal constructor(
     val database = PhotonDatabase(context)
     val repository = ChatRepository(database, bridge, scope, LocalContacts.get(context))
     val backend: ChatBackend = WhatsAppBackend(repository, bridge, scope)
+    val voice = WhatsAppVoice(context, bridge, scope)
 
     private var job: Job? = null
 
@@ -58,6 +59,7 @@ class WhatsAppSession internal constructor(
         if (job?.isActive == true) return
         // Subscribed before the bridge starts, so no notification is missed.
         val events = bridge.subscribeLossless(NOTIFIED_EVENTS)
+        voice.start()
         job = scope.launch {
             try {
                 launch { notify(events) }
@@ -240,9 +242,12 @@ class WhatsAppSession internal constructor(
             // Calls ring regardless of mute, as WhatsApp itself does.
             "call_incoming" -> {
                 val convJid = evt.string("conversation_jid") ?: return
+                val isVideo = evt.boolean("is_video") == true
                 NotificationHelper.showIncomingCall(
                     context, callerName(evt, convJid), Platform.WHATSAPP, convJid,
-                    isVideo = evt.boolean("is_video") == true,
+                    isVideo = isVideo,
+                    // meowcaller answers 1:1 voice calls; video and group calls ring only.
+                    answerCallId = evt.string("call_id")?.takeIf { !isVideo && evt.boolean("is_group") != true },
                 )
             }
             "call_ended" -> {

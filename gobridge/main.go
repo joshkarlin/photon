@@ -180,6 +180,8 @@ func main() {
 
 	// Register event handler
 	client.AddEventHandler(bridge.HandleEvent)
+	// Before connecting: meowcaller hooks whatsmeow's call handling.
+	bridge.setupVoice()
 
 	// Start periodic pruning of old messages and temp media
 	bridge.StartPruning(ctx)

@@ -216,7 +216,7 @@ func TestServeRequests_slowRequestDoesNotBlockOthers(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		done <- serveRequests(context.Background(), strings.NewReader(input), handle, func(m Envelope) { replies <- m }, func(error) {})
+		done <- serveRequests(context.Background(), strings.NewReader(input), nil, handle, func(m Envelope) { replies <- m }, func(error) {})
 	}()
 
 	select {

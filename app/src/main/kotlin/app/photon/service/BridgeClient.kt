@@ -167,6 +167,12 @@ class BridgeClient(private val bridge: GoBridge) {
                 _whatsappState.value = event.string("state") ?: "disconnected"
             }
         }
+        if (event.type == "voice_audio") {
+            // 16 a second during a call: straight to the speaker, never through
+            // the event flows, whose buffers would drop other events for them.
+            voiceAudio?.invoke(event)
+            return
+        }
         val id = event.id
         if (id != null && pendingRequests.remove(id)?.complete(event) == true) return
         _events.tryEmit(event)
@@ -318,4 +324,34 @@ class BridgeClient(private val bridge: GoBridge) {
     suspend fun requestQr(): BridgeEvent {
         return request("get_qr")
     }
+
+    /** Receives each voice_audio event (a call's incoming audio), on the reader thread. */
+    @Volatile var voiceAudio: ((BridgeEvent) -> Unit)? = null
+
+    /**
+     * One frame of mic audio for [callId] ([pcmBase64]: 60 ms of 16 kHz mono
+     * s16le). Unanswered and in order; dropped if the bridge isn't running.
+     */
+    fun sendVoiceMic(callId: String, pcmBase64: String) {
+        val line = json.encodeToString(
+            BridgeRequest(
+                "", "voice_mic",
+                buildJsonObject {
+                    put("call_id", callId)
+                    put("pcm", pcmBase64)
+                },
+            ),
+        )
+        try {
+            send(line)
+        } catch (_: IllegalStateException) {
+        } catch (_: IOException) {
+        }
+    }
+
+    suspend fun voiceRequest(type: String, callId: String): BridgeEvent =
+        request(type, buildJsonObject { put("call_id", callId) })
+
+    suspend fun placeVoiceCall(jid: String): BridgeEvent =
+        request("voice_call", buildJsonObject { put("jid", jid) })
 }

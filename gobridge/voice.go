@@ -1,0 +1,316 @@
+package main
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"os"
+	"sync"
+
+	"github.com/purpshell/meowcaller"
+	"github.com/rs/zerolog"
+	"go.mau.fi/whatsmeow/types"
+)
+
+// WhatsApp voice calls in Photon, through meowcaller: answering a ringing 1:1
+// audio call, placing one, and carrying its audio. Kotlin owns the mic and
+// speaker; audio crosses stdin/stdout as 60 ms frames of 16 kHz mono s16le
+// PCM, base64 in voice_mic requests (handled in order, unanswered) and
+// voice_audio events. Call notifications stay with handleCallEvent.
+//
+// meowcaller is pinned at the last commit built on upstream whatsmeow; later
+// ones import the hypermeow fork. It installs a raw <call>/<ack> hook into
+// whatsmeow by reflection, so it must be set up before the client connects,
+// and a whatsmeow update must keep its tests passing.
+
+// micBufferFrames caps the mic audio waiting to be sent (360 ms): a stall in
+// the app's mic feed must not turn into lasting delay, so older frames go.
+const micBufferFrames = 6
+
+// voiceCalls holds the calls meowcaller knows of, by call id.
+type voiceCalls struct {
+	caller *meowcaller.Client
+	b      *Bridge
+
+	mu    sync.Mutex
+	calls map[string]*voiceCall
+}
+
+type voiceCall struct {
+	call *meowcaller.Call
+	chat string // the conversation the call belongs to
+	mic  *micSource
+}
+
+// setupVoice installs meowcaller on the bridge's client. Call before connecting.
+func (b *Bridge) setupVoice() {
+	v := &voiceCalls{b: b, calls: map[string]*voiceCall{}}
+	// Its logs join the bridge's on stderr (logcat GoBridge), at Info: a
+	// failed whatsmeow hook or call key is only reported there.
+	logger := zerolog.New(zerolog.ConsoleWriter{Out: os.Stderr, NoColor: true, TimeFormat: "15:04:05.000"}).
+		Level(zerolog.InfoLevel).With().Timestamp().Str("module", "Voice").Logger()
+	v.caller = meowcaller.NewClient(b.client, meowcaller.WithLogger(logger))
+	v.caller.OnIncomingCall(v.onIncoming)
+	b.voice = v
+}
+
+func (v *voiceCalls) onIncoming(call *meowcaller.Call) {
+	chat := v.b.resolveLIDJID(call.Peer().ToNonAD()).String()
+	v.track(call, chat)
+	v.b.log.Infof("Voice: call %s from %s is ringing here", call.ID(), chat)
+}
+
+// track follows a call's phases to Kotlin until it ends.
+func (v *voiceCalls) track(call *meowcaller.Call, chat string) *voiceCall {
+	vc := &voiceCall{call: call, chat: chat, mic: newMicSource()}
+	v.mu.Lock()
+	v.calls[call.ID()] = vc
+	v.mu.Unlock()
+
+	call.OnStateChange(func(phase meowcaller.CallPhase) {
+		if phase != meowcaller.CallPhaseEnded {
+			v.emitState(call.ID(), chat, phase, "")
+		}
+	})
+	call.OnEnd(func(reason string) {
+		v.mu.Lock()
+		delete(v.calls, call.ID())
+		v.mu.Unlock()
+		vc.mic.Close()
+		v.b.log.Infof("Voice: call %s ended (%s)", call.ID(), reason)
+		v.emitState(call.ID(), chat, meowcaller.CallPhaseEnded, reason)
+	})
+	return vc
+}
+
+func (v *voiceCalls) get(callID string) (*voiceCall, error) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	vc := v.calls[callID]
+	if vc == nil {
+		return nil, errors.New("that call has ended")
+	}
+	return vc, nil
+}
+
+// attachAudio connects a call to the app's mic feed and speaker.
+func (v *voiceCalls) attachAudio(vc *voiceCall) {
+	id := vc.call.ID()
+	vc.call.Play(vc.mic)
+	vc.call.Receive(meowcaller.SinkFunc(func(frame []float32) {
+		v.b.BroadcastEvent("voice_audio", VoiceAudio{CallID: id, PCM: encodePCM(frame)})
+	}))
+}
+
+func (v *voiceCalls) answer(callID string) error {
+	vc, err := v.get(callID)
+	if err != nil {
+		return err
+	}
+	if vc.call.IsVideo() {
+		return errors.New("video calls can't be answered in Photon")
+	}
+	v.attachAudio(vc)
+	if err := vc.call.Answer(); err != nil {
+		return err
+	}
+	v.b.callAnsweredHere(callID)
+	return nil
+}
+
+func (v *voiceCalls) reject(callID string) error {
+	vc, err := v.get(callID)
+	if err != nil {
+		return err
+	}
+	if err := vc.call.Reject(); err != nil {
+		return err
+	}
+	v.b.callDeclinedHere(callID)
+	return nil
+}
+
+func (v *voiceCalls) hangup(callID string) error {
+	vc, err := v.get(callID)
+	if err != nil {
+		return err
+	}
+	return vc.call.Hangup()
+}
+
+// place calls a person's phone JID and returns the call's id.
+func (v *voiceCalls) place(ctx context.Context, jid string) (string, error) {
+	target, err := types.ParseJID(jid)
+	if err != nil {
+		return "", err
+	}
+	if target.Server != types.DefaultUserServer && target.Server != types.HiddenUserServer {
+		return "", errors.New("only a person can be called")
+	}
+	if !v.b.client.IsLoggedIn() {
+		return "", errors.New("WhatsApp is not connected")
+	}
+	call, err := v.caller.Call(ctx, target.String())
+	if err != nil {
+		return "", err
+	}
+	chat := v.b.resolveLIDJID(target).String()
+	vc := v.track(call, chat)
+	v.attachAudio(vc)
+	v.emitState(call.ID(), chat, call.State(), "")
+	return call.ID(), nil
+}
+
+// mic queues a frame of the app's mic audio for a call. Unknown calls (one
+// that just ended) are ignored: the app stops sending when it hears.
+func (v *voiceCalls) mic(callID, pcm string) {
+	vc, err := v.get(callID)
+	if err != nil {
+		return
+	}
+	frame, err := decodePCM(pcm)
+	if err != nil {
+		v.b.log.Warnf("Voice: dropping a malformed mic frame: %v", err)
+		return
+	}
+	vc.mic.push(frame)
+}
+
+func (v *voiceCalls) emitState(callID, chat string, phase meowcaller.CallPhase, reason string) {
+	v.b.BroadcastEvent("voice_state", VoiceState{
+		CallID: callID, ConversationJID: chat, State: phaseName(phase), Reason: reason,
+	})
+}
+
+// phaseName is a call phase as the app reads it.
+func phaseName(p meowcaller.CallPhase) string {
+	switch p {
+	case meowcaller.CallPhaseCalling:
+		return "calling"
+	case meowcaller.CallPhaseRinging:
+		return "ringing"
+	case meowcaller.CallPhaseConnecting:
+		return "connecting"
+	case meowcaller.CallPhaseActive:
+		return "active"
+	case meowcaller.CallPhaseEnded:
+		return "ended"
+	default:
+		return "idle"
+	}
+}
+
+// micSource is a call's outgoing audio: frames the app pushes, read by
+// meowcaller's 60 ms send ticker. It never blocks the ticker: with nothing
+// queued it gives silence, and only Close ends it.
+type micSource struct {
+	mu     sync.Mutex
+	frames [][]float32
+	closed bool
+}
+
+func newMicSource() *micSource { return &micSource{} }
+
+func (m *micSource) push(frame []float32) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.closed {
+		return
+	}
+	m.frames = append(m.frames, frame)
+	if over := len(m.frames) - micBufferFrames; over > 0 {
+		m.frames = m.frames[over:]
+	}
+}
+
+func (m *micSource) ReadFrame() ([]float32, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.closed {
+		return nil, errors.New("call ended")
+	}
+	if len(m.frames) == 0 {
+		return make([]float32, meowcaller.FrameSamples), nil
+	}
+	frame := m.frames[0]
+	m.frames = m.frames[1:]
+	return frame, nil
+}
+
+func (m *micSource) Close() error {
+	m.mu.Lock()
+	m.closed = true
+	m.frames = nil
+	m.mu.Unlock()
+	return nil
+}
+
+// encodePCM packs float samples as base64 s16le.
+func encodePCM(frame []float32) string {
+	buf := make([]byte, 2*len(frame))
+	for i, s := range frame {
+		v := math.Round(float64(s) * 32767)
+		v = math.Max(-32768, math.Min(32767, v))
+		binary.LittleEndian.PutUint16(buf[2*i:], uint16(int16(v)))
+	}
+	return base64.StdEncoding.EncodeToString(buf)
+}
+
+// decodePCM unpacks one base64 s16le frame of exactly FrameSamples samples.
+func decodePCM(s string) ([]float32, error) {
+	buf, err := base64.StdEncoding.DecodeString(s)
+	if err != nil {
+		return nil, err
+	}
+	if len(buf) != 2*meowcaller.FrameSamples {
+		return nil, fmt.Errorf("frame is %d bytes, want %d", len(buf), 2*meowcaller.FrameSamples)
+	}
+	frame := make([]float32, meowcaller.FrameSamples)
+	for i := range frame {
+		frame[i] = float32(int16(binary.LittleEndian.Uint16(buf[2*i:]))) / 32768
+	}
+	return frame, nil
+}
+
+// ---- requests ----
+
+func (b *Bridge) handleVoiceRequest(ctx context.Context, typ string, raw json.RawMessage) (json.RawMessage, error) {
+	if b.voice == nil {
+		return nil, errors.New("calls are unavailable")
+	}
+	var p VoiceRequest
+	if err := json.Unmarshal(raw, &p); err != nil {
+		return nil, err
+	}
+	switch typ {
+	case "voice_answer":
+		return mustMarshal(struct{}{}), b.voice.answer(p.CallID)
+	case "voice_reject":
+		return mustMarshal(struct{}{}), b.voice.reject(p.CallID)
+	case "voice_hangup":
+		return mustMarshal(struct{}{}), b.voice.hangup(p.CallID)
+	case "voice_call":
+		id, err := b.voice.place(ctx, p.JID)
+		return mustMarshal(VoiceCallResponse{CallID: id}), err
+	}
+	return nil, fmt.Errorf("unknown request type: %s", typ)
+}
+
+// handleInline runs the requests that must keep their order and need no
+// answer — mic audio — straight from the read loop. Reports whether it did.
+func (b *Bridge) handleInline(msg Envelope) bool {
+	if msg.Type != "voice_mic" {
+		return false
+	}
+	if b.voice != nil {
+		var p VoiceMic
+		if err := json.Unmarshal(msg.Payload, &p); err == nil {
+			b.voice.mic(p.CallID, p.PCM)
+		}
+	}
+	return true
+}

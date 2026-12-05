@@ -42,6 +42,7 @@ class WhatsAppBackend(
     override val capabilities = ChatCapabilities(
         reply = true, media = true, audio = true, reactions = true,
         delete = true, deleteForEveryone = true, contactEditing = true,
+        voiceCalls = true,
     )
 
     // Status broadcasts, the server's metadata chat and broadcast lists

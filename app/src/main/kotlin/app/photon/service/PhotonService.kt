@@ -5,6 +5,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.SystemClock
 import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -44,6 +46,12 @@ class PhotonService : Service() {
         signal.start()
         whatsapp.start()
         sms.start()
+
+        // During a call the service also holds the mic, so it keeps working
+        // with the screen off, and its notification becomes the call's.
+        scope.launch {
+            whatsapp.voice.call.collect { call -> showCall(call?.takeIf { it.phase != CallPhase.ENDED }) }
+        }
 
         // Reflect connection state in the (hidden by default) service notification.
         scope.launch {
@@ -101,9 +109,55 @@ class PhotonService : Service() {
         }
     }
 
+    private var onCall = false
+
+    private fun showCall(call: VoiceCall?) {
+        if (call == null) {
+            if (!onCall) return
+            onCall = false
+            lastNotifiedStatus = null
+            startForeground(NOTIFICATION_ID, buildNotification("Running"), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            return
+        }
+        val name = whatsapp.repository.names.title(
+            call.conversationJid, isGroup = false,
+            storedName = whatsapp.repository.storedConversation(call.conversationJid)?.name,
+        )
+        val notification = NotificationCompat.Builder(this, PhotonApp.CHANNEL_CALLS_SILENT)
+            .setContentTitle("$name · WhatsApp")
+            .setContentText(
+                when (call.phase) {
+                    CallPhase.CALLING -> "Calling…"
+                    CallPhase.CONNECTING -> "Connecting…"
+                    else -> if (call.muted) "On a call · muted" else "On a call"
+                },
+            )
+            .setSmallIcon(android.R.drawable.stat_sys_phone_call)
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setContentIntent(NotificationHelper.ongoingCallIntent(this, call.conversationJid))
+            .addAction(0, "Hang up", CallActionReceiver.hangUpIntent(this))
+            .setUsesChronometer(call.activeSince != null)
+            .apply { call.activeSince?.let { setWhen(System.currentTimeMillis() - (SystemClock.elapsedRealtime() - it)) } }
+            .setOngoing(true)
+            .setSilent(true)
+            .build()
+        try {
+            startForeground(
+                NOTIFICATION_ID, notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE,
+            )
+            onCall = true
+        } catch (e: RuntimeException) {
+            // Android allows the mic type only while Photon is in the
+            // foreground; the call goes on, but may lose the mic if left.
+            Log.w(TAG, "Couldn't hold the mic in the background: ${e.message}")
+        }
+    }
+
     private var lastNotifiedStatus: String? = null
 
     private fun updateNotification() {
+        if (onCall) return
         val parts = mutableListOf<String>()
         if (whatsapp.bridge.whatsappState.value == "connected") parts.add("WA ✓") else parts.add("WA ✗")
         if (signal.receiver.state.value == "connected") {

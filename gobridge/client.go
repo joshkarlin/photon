@@ -27,7 +27,9 @@ type RetentionConfig struct {
 
 // Bridge holds the whatsmeow client, the message DB, and the line to Kotlin.
 type Bridge struct {
-	client  *whatsmeow.Client
+	client *whatsmeow.Client
+	// voice answers and places calls (voice.go); nil until setupVoice.
+	voice   *voiceCalls
 	msgDB   *sql.DB
 	dataDir string
 	log     waLog.Logger

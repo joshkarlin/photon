@@ -55,6 +55,7 @@ import app.photon.ui.shared.components.rememberMediaInput
 import app.photon.ui.shared.components.startsBurst
 import app.photon.ui.theme.PhotonGrid
 import com.thelightphone.sdk.ui.LightIcon
+import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightIcons
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
@@ -102,6 +103,7 @@ fun ChatScreenContent(
     onReact: ((messageId: String, senderJid: String, emoji: String) -> Unit)? = null,
     onRetry: ((messageId: String) -> Unit)? = null,
     onDelete: ((message: Message, forEveryone: Boolean) -> Unit)? = null,
+    onCall: (() -> Unit)? = null,
     canDeleteForEveryone: Boolean = true,
     onTitleClick: (() -> Unit)? = null,
     supportsReply: Boolean = true,
@@ -132,6 +134,7 @@ fun ChatScreenContent(
         onDelete = onDelete,
         canDeleteForEveryone = canDeleteForEveryone,
         onTitleClick = onTitleClick,
+        onCall = onCall,
         supportsReply = supportsReply,
         headerContent = headerContent,
         composeStyle = composeStyle,
@@ -158,6 +161,7 @@ internal fun ChatThread(
     onRetry: ((messageId: String) -> Unit)?,
     onDelete: ((message: Message, forEveryone: Boolean) -> Unit)?,
     onTitleClick: (() -> Unit)?,
+    onCall: (() -> Unit)? = null,
     supportsReply: Boolean,
     headerContent: (@Composable () -> Unit)?,
     canDeleteForEveryone: Boolean = true,
@@ -269,6 +273,9 @@ internal fun ChatThread(
             LightTopBar(
                 leftButton = backButton(onBack),
                 center = chatTitle(title, disappearingSeconds, onTitleClick),
+                rightButton = onCall?.let { call ->
+                    LightBarButton.LightIcon(LightIcons.CALL, onClick = call, contentDescription = "Call")
+                },
             )
 
             headerContent?.invoke()

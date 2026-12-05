@@ -82,7 +82,7 @@ func (b *Bridge) Serve(ctx context.Context, r io.Reader) error {
 		Type:    "connection_state",
 		Payload: mustMarshal(ConnectionStateEvent{State: state, Reason: reason}),
 	})
-	return serveRequests(ctx, r, b.handleRequest, b.writeEvent, func(err error) {
+	return serveRequests(ctx, r, b.handleInline, b.handleRequest, b.writeEvent, func(err error) {
 		b.log.Warnf("Ignoring malformed request line: %v", err)
 	})
 }
@@ -91,8 +91,14 @@ func (b *Bridge) Serve(ctx context.Context, r io.Reader) error {
 // response to reply. Each request runs in its own goroutine so a slow one
 // (send_media uploads) doesn't hold up the rest; responses carry the request's
 // ID, so they may go out in any order.
-func serveRequests(ctx context.Context, r io.Reader, handle func(context.Context, Envelope) Envelope, reply func(Envelope), onBad func(error)) error {
+//
+// inline gets each request first and takes the ones that must stay in order
+// and get no response (call audio), returning true for those.
+func serveRequests(ctx context.Context, r io.Reader, inline func(Envelope) bool, handle func(context.Context, Envelope) Envelope, reply func(Envelope), onBad func(error)) error {
 	return readLines(r, func(msg Envelope) {
+		if inline != nil && inline(msg) {
+			return
+		}
 		go func() { reply(handle(ctx, msg)) }()
 	}, onBad)
 }

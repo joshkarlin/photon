@@ -46,6 +46,8 @@ func (b *Bridge) handleRequest(ctx context.Context, msg Envelope) Envelope {
 		payload, err = b.handleResolveParticipants(msg.Payload)
 	case "reconnect":
 		payload, err = b.handleReconnect()
+	case "voice_answer", "voice_reject", "voice_hangup", "voice_call":
+		payload, err = b.handleVoiceRequest(ctx, msg.Type, msg.Payload)
 	case "check_on_whatsapp":
 		payload, err = b.handleCheckOnWhatsApp(ctx, msg.Payload)
 	default:
