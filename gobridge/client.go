@@ -285,7 +285,12 @@ func (b *Bridge) RequestPairingCode(ctx context.Context, phone string) (string, 
 
 // StartQRPairing starts QR code pairing and broadcasts QR codes as events.
 func (b *Bridge) StartQRPairing(ctx context.Context) {
-	qrChan, _ := b.client.GetQRChannel(ctx)
+	qrChan, err := b.client.GetQRChannel(ctx)
+	if err != nil {
+		// Already connected: an earlier request's codes are still coming.
+		b.log.Debugf("Not starting QR pairing: %v", err)
+		return
+	}
 
 	if err := b.client.Connect(); err != nil {
 		b.BroadcastEvent("pair_error", PairErrorEvent{Error: err.Error()})
@@ -294,12 +299,28 @@ func (b *Bridge) StartQRPairing(ctx context.Context) {
 
 	go func() {
 		for evt := range qrChan {
-			if evt.Event == "code" {
+			switch evt.Event {
+			case whatsmeow.QRChannelEventCode:
 				b.BroadcastEvent("qr_code", QrCodeEvent{Codes: []string{evt.Code}})
+			case whatsmeow.QRChannelClientOutdated.Event:
+				// WhatsApp refused this version before showing a code. Try
+				// again as the current web version, else ask for an update.
+				if b.refreshWAVersion() {
+					b.waitDisconnected(5 * time.Second)
+					b.StartQRPairing(ctx)
+				} else {
+					b.BroadcastEvent("pair_error", PairErrorEvent{Error: pairErrorClientOutdated})
+				}
+				return
+			case whatsmeow.QRChannelTimeout.Event:
+				b.BroadcastEvent("pair_error", PairErrorEvent{Error: pairErrorQRTimeout})
 			}
 		}
 	}()
 }
+
+// pairErrorQRTimeout is the pair_error for QR codes that ran out unscanned.
+const pairErrorQRTimeout = "qr_timeout"
 
 // SendTextMessage sends a text message to the given JID.
 //

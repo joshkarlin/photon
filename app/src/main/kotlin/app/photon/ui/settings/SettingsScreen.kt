@@ -20,6 +20,7 @@ import app.photon.data.ScrollDial
 import app.photon.service.BridgeClient
 import app.photon.service.GoBridge
 import app.photon.service.Sessions
+import app.photon.service.WhatsAppUpdate
 import app.photon.ui.shared.components.ConfirmPage
 import app.photon.ui.shared.components.MenuRow
 import app.photon.ui.shared.components.MenuScreen
@@ -361,6 +362,7 @@ private const val NOT_LINKED = "Not linked"
 /** A connection state as a setting's value. */
 private fun formatState(state: String) = when (state) {
     "logged_out" -> NOT_LINKED
+    WhatsAppUpdate.OUTDATED_STATE -> WhatsAppUpdate.UPDATE_NEEDED
     else -> sentenceCase(state.replace('_', ' '))
 }
 

@@ -61,6 +61,7 @@ class WhatsAppSession internal constructor(
         job = scope.launch {
             try {
                 launch { notify(events) }
+                launch { followUpdateNeeded() }
                 try {
                     bridge.connect()
                 } catch (e: Exception) {
@@ -283,6 +284,17 @@ class WhatsAppSession internal constructor(
         }
     } catch (_: Exception) {
         false
+    }
+
+    // Tell the user once when WhatsApp refuses this version, and take it
+    // back once WhatsApp connects again.
+    private suspend fun followUpdateNeeded() {
+        bridge.whatsappState.collect { state ->
+            when (state) {
+                WhatsAppUpdate.OUTDATED_STATE -> NotificationHelper.showWhatsAppUpdateNeeded(context)
+                "connected", "logged_out" -> NotificationHelper.cancelWhatsAppUpdateNeeded(context)
+            }
+        }
     }
 
     private fun callerName(evt: BridgeEvent, convJid: String): String =

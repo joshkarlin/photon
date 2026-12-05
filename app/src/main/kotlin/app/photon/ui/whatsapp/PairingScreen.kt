@@ -24,6 +24,7 @@ import app.photon.data.model.PairingCodeResponse
 import app.photon.data.model.QrCodePayload
 import app.photon.data.model.string
 import app.photon.service.Sessions
+import app.photon.service.WhatsAppUpdate
 import app.photon.ui.shared.QrPanel
 import app.photon.ui.shared.components.LightInputField
 import app.photon.ui.shared.components.MenuRow
@@ -97,10 +98,11 @@ fun PairingScreen(onPaired: () -> Unit, onBack: () -> Unit) {
                     } catch (_: Exception) {}
                 }
                 "pair_error" -> {
-                    val msg = evt.string("error") ?: ""
-                    // Ignore "already connected" — just means pairing is in progress
-                    if (!msg.contains("already connected", ignoreCase = true)) {
-                        error = msg
+                    WhatsAppUpdate.pairErrorText(evt.string("error") ?: "")?.let { text ->
+                        // The code shown can't be scanned any more.
+                        session?.clearQrCode()
+                        qrBitmap = null
+                        error = text
                     }
                 }
             }
