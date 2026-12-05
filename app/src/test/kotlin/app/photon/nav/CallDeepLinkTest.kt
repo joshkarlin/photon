@@ -1,8 +1,13 @@
 package app.photon.nav
 
+import android.content.Context
 import android.content.Intent
+import androidx.test.core.app.ApplicationProvider
 import app.photon.data.model.Platform
 import app.photon.service.NotificationHelper
+import app.photon.ui.call.CallActivity
+import app.photon.ui.call.CallRequest
+import app.photon.ui.call.CallTarget
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -10,46 +15,41 @@ import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** A call notification's intents open the chat with the call page over it. */
+/** Call pages open in CallActivity; a message notification opens only the chat. */
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [34])
 class CallDeepLinkTest {
+    private val context = ApplicationProvider.getApplicationContext<Context>()
     private val alice = "447700900123@s.whatsapp.net"
 
-    private fun intent(vararg extras: Pair<String, Any>) = Intent().apply {
-        putExtra(NotificationHelper.EXTRA_PLATFORM, Platform.WHATSAPP.name)
-        putExtra(NotificationHelper.EXTRA_CONVERSATION, alice)
-        extras.forEach { (k, v) -> if (v is Boolean) putExtra(k, v) else putExtra(k, v as String) }
+    private fun roundTrip(request: CallRequest) = CallTarget.from(CallActivity.intent(context, alice, request))
+
+    @Test
+    fun everyCallRequestSurvivesItsIntent() {
+        for (request in listOf(CallRequest.Answer("C1"), CallRequest.Ring("C1"), CallRequest.Place, CallRequest.Show)) {
+            assertEquals(CallTarget(alice, request), roundTrip(request))
+        }
     }
 
     @Test
-    fun answerOpensTheAnsweringCallPage() {
-        val link = ChatDeepLink.from(intent(NotificationHelper.EXTRA_ANSWER_CALL to "C1"))!!
-        assertEquals(Routes.chat(Platform.WHATSAPP, alice), link.route)
-        assertEquals(Routes.call(alice, answer = "C1"), link.callRoute)
+    fun callPagesOpenInTheirOwnTask() {
+        val intent = CallActivity.intent(context, alice, CallRequest.Ring("C1"))
+        assertEquals(CallActivity::class.java.name, intent.component?.className)
+        assertEquals(Intent.FLAG_ACTIVITY_NEW_TASK, intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
     @Test
-    fun tappingARingingCallOpensTheRingingPage() {
-        val link = ChatDeepLink.from(intent(NotificationHelper.EXTRA_RING_CALL to "C1"))!!
-        assertEquals(Routes.call(alice, ring = "C1"), link.callRoute)
-    }
-
-    @Test
-    fun theOngoingCallsNotificationReturnsToTheCall() {
-        val link = ChatDeepLink.from(intent(NotificationHelper.EXTRA_OPEN_CALL to true))!!
-        assertEquals(Routes.call(alice), link.callRoute)
+    fun anIntentWithoutAChatOpensNoCallPage() {
+        assertNull(CallTarget.from(Intent()))
+        assertNull(CallTarget.from(null))
     }
 
     @Test
     fun aMessageNotificationOpensOnlyTheChat() {
-        assertNull(ChatDeepLink.from(intent())!!.callRoute)
-        assertNull(ChatDeepLink.from(intent(NotificationHelper.EXTRA_ANSWER_CALL to ""))!!.callRoute)
-    }
-
-    @Test
-    fun callRoutesKeepAJidWithReservedCharacters() {
-        assertEquals("call/a%2Fb%40lid?answer=X&ring=&place=false", Routes.call("a/b@lid", answer = "X"))
-        assertEquals("call/a?answer=&ring=&place=true", Routes.call("a", place = true))
+        val intent = Intent().apply {
+            putExtra(NotificationHelper.EXTRA_PLATFORM, Platform.WHATSAPP.name)
+            putExtra(NotificationHelper.EXTRA_CONVERSATION, alice)
+        }
+        assertEquals(Routes.chat(Platform.WHATSAPP, alice), ChatDeepLink.from(intent)!!.route)
     }
 }

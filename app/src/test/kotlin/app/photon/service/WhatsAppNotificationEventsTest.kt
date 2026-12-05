@@ -25,6 +25,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
@@ -153,15 +155,18 @@ class WhatsAppNotificationEventsTest {
             """"conversation_name":"Alice","is_video":$isVideo,"call_id":"$id","is_group":$isGroup,"answerable":$answerable}}""",
     )
 
-    private fun ringingActions(): List<String> =
+    private fun ringing(): Notification =
         awaitNotifications { list -> list.any { it.category == Notification.CATEGORY_CALL } }
             .single { it.category == Notification.CATEGORY_CALL }
-            .actions.orEmpty().map { it.title.toString() }
+
+    private fun ringingActions(): List<String> = ringing().actions.orEmpty().map { it.title.toString() }
 
     @Test
     fun anAnswerableCallCanBeAnswered() {
         callIncoming("C1", isVideo = false, isGroup = false, answerable = true)
         assertEquals(listOf("Decline", "Answer"), ringingActions())
+        // Over the lock screen it takes the screen.
+        assertNotNull(ringing().fullScreenIntent)
     }
 
     @Test
@@ -181,5 +186,6 @@ class WhatsAppNotificationEventsTest {
         // e.g. an ad-hoc group call, which looks 1:1, or a bridge without meowcaller.
         callIncoming("C4", isVideo = false, isGroup = false, answerable = false)
         assertEquals(emptyList(), ringingActions())
+        assertNull(ringing().fullScreenIntent)
     }
 }

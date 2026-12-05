@@ -3,6 +3,7 @@ package app.photon.nav
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -18,7 +19,7 @@ import app.photon.ui.contact.ContactScreen
 import app.photon.ui.home.PlatformsScreen
 import app.photon.ui.newmessage.NewMessageScreen
 import app.photon.ui.call.CallRequest
-import app.photon.ui.call.CallScreen
+import app.photon.ui.call.CallActivity
 import app.photon.ui.settings.SettingsScreen
 import app.photon.ui.signal.SignalPairingScreen
 import app.photon.ui.whatsapp.PairingScreen
@@ -30,6 +31,7 @@ fun PhotonNavGraph(
     onDeepLinkHandled: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     // The chat list is the start destination (All Chats) and stays at the
     // bottom of the back stack, so switching platform always collapses to a
     // single chat list.
@@ -50,7 +52,6 @@ fun PhotonNavGraph(
             popUpTo(rootRoute) { inclusive = false }
             launchSingleTop = true
         }
-        link.callRoute?.let { navController.navigate(it) }
         onDeepLinkHandled()
     }
 
@@ -134,32 +135,9 @@ fun PhotonNavGraph(
             ChatScreen(
                 platform = platform,
                 jid = jid,
-                onCall = { navController.navigate(Routes.call(jid, place = true)) },
+                onCall = { context.startActivity(CallActivity.intent(context, jid, CallRequest.Place)) },
                 onContact = { phone, name ->
                     navController.navigate(Routes.contact(Uri.encode(phone), Uri.encode(name)))
-                },
-                onBack = { navController.popBackStack() },
-            )
-        }
-        composable(
-            route = Routes.CALL,
-            arguments = listOf(
-                navArgument("jid") { type = NavType.StringType },
-                navArgument("answer") { type = NavType.StringType; defaultValue = "" },
-                navArgument("ring") { type = NavType.StringType; defaultValue = "" },
-                navArgument("place") { type = NavType.BoolType; defaultValue = false },
-            ),
-        ) { backStackEntry ->
-            val args = backStackEntry.arguments
-            val answer = args?.getString("answer").orEmpty()
-            val ring = args?.getString("ring").orEmpty()
-            CallScreen(
-                jid = Uri.decode(args?.getString("jid") ?: ""),
-                request = when {
-                    answer.isNotEmpty() -> CallRequest.Answer(answer)
-                    ring.isNotEmpty() -> CallRequest.Ring(ring)
-                    args?.getBoolean("place") == true -> CallRequest.Place
-                    else -> CallRequest.Show
                 },
                 onBack = { navController.popBackStack() },
             )

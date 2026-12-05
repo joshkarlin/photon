@@ -210,6 +210,7 @@ class WhatsAppVoiceTest {
     fun ringingCallsAreTrackedUntilTheyStop() = runBlocking {
         state("R1", "ringing")
         withTimeout(3_000) { voice.ringing.first { "R1" in it } }
+        assertEquals(alice, voice.ringing.value["R1"])
         state("R1", "ended", "timeout")
         withTimeout(3_000) { voice.ringing.first { "R1" !in it } }
         Unit

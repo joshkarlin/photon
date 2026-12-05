@@ -59,9 +59,9 @@ class WhatsAppVoice internal constructor(
     private val _call = MutableStateFlow<VoiceCall?>(null)
     val call: StateFlow<VoiceCall?> = _call
 
-    // Calls ringing here that meowcaller can answer, by call id.
-    private val _ringing = MutableStateFlow<Set<String>>(emptySet())
-    val ringing: StateFlow<Set<String>> = _ringing
+    // Calls ringing here that Photon can answer: call id to conversation.
+    private val _ringing = MutableStateFlow<Map<String, String>>(emptyMap())
+    val ringing: StateFlow<Map<String, String>> = _ringing
 
     @Volatile private var audio: CallAudioPort? = null
     private var clearJob: Job? = null
@@ -216,7 +216,7 @@ class WhatsAppVoice internal constructor(
         // Only an end stops a call ringing: meowcaller may start its media
         // (connecting, even active) while it still rings.
         when (state) {
-            "ringing" -> _ringing.value += id
+            "ringing" -> evt.string("conversation_jid")?.let { _ringing.value += id to it }
             "ended" -> _ringing.value -= id
         }
         val current = _call.value ?: return

@@ -126,7 +126,7 @@ fun CallScreen(
 
     // A ringing page closes when the call stops ringing (the caller gave up,
     // or it was answered or declined elsewhere), or after a minute regardless.
-    val ringing by (voice?.ringing ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptySet()) }).collectAsState()
+    val ringing by (voice?.ringing ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyMap<String, String>()) }).collectAsState()
     val ring = action as? CallRequest.Ring
     var seenRinging by remember { mutableStateOf(false) }
     LaunchedEffect(ring, ringing) {
