@@ -146,4 +146,32 @@ class WhatsAppNotificationEventsTest {
         bridgeSays("""{"type":"messages_removed","payload":{"conversation_jid":"$chat","message_ids":["m1"],"reason":"expired","was_unread":true,"unread_count":0}}""")
         awaitNotifications { it.isEmpty() }
     }
+
+    private fun callIncoming(id: String, isVideo: Boolean, isGroup: Boolean) = bridgeSays(
+        """{"type":"call_incoming","payload":{"conversation_jid":"$chat","caller_jid":"$chat","caller_name":"Alice",""" +
+            """"conversation_name":"Alice","is_video":$isVideo,"call_id":"$id","is_group":$isGroup}}""",
+    )
+
+    private fun ringingActions(): List<String> =
+        awaitNotifications { list -> list.any { it.category == Notification.CATEGORY_CALL } }
+            .single { it.category == Notification.CATEGORY_CALL }
+            .actions.orEmpty().map { it.title.toString() }
+
+    @Test
+    fun aOneToOneVoiceCallCanBeAnswered() {
+        callIncoming("C1", isVideo = false, isGroup = false)
+        assertEquals(listOf("Decline", "Answer"), ringingActions())
+    }
+
+    @Test
+    fun videoCallsOnlyRing() {
+        callIncoming("C2", isVideo = true, isGroup = false)
+        assertEquals(emptyList(), ringingActions())
+    }
+
+    @Test
+    fun groupCallsOnlyRing() {
+        callIncoming("C3", isVideo = false, isGroup = true)
+        assertEquals(emptyList(), ringingActions())
+    }
 }

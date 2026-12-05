@@ -146,15 +146,18 @@ fun PhotonNavGraph(
             arguments = listOf(
                 navArgument("jid") { type = NavType.StringType },
                 navArgument("answer") { type = NavType.StringType; defaultValue = "" },
+                navArgument("ring") { type = NavType.StringType; defaultValue = "" },
                 navArgument("place") { type = NavType.BoolType; defaultValue = false },
             ),
         ) { backStackEntry ->
             val args = backStackEntry.arguments
             val answer = args?.getString("answer").orEmpty()
+            val ring = args?.getString("ring").orEmpty()
             CallScreen(
                 jid = Uri.decode(args?.getString("jid") ?: ""),
                 request = when {
                     answer.isNotEmpty() -> CallRequest.Answer(answer)
+                    ring.isNotEmpty() -> CallRequest.Ring(ring)
                     args?.getBoolean("place") == true -> CallRequest.Place
                     else -> CallRequest.Show
                 },

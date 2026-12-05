@@ -16,10 +16,11 @@ Some things are out of scope for Photon on purpose: setting a chat's disappearin
 
 ## Next: 0.6.0
 
-- **Answering WhatsApp calls (L)** with [meowcaller](https://github.com/purpshell/meowcaller), a pure-Go VoIP library over whatsmeow. Inbound and outbound audio work there; video is partial and group calls experimental.
-  - Spike first: answer one inbound audio call from the bridge and pipe audio through the LP3, to judge quality and latency before building UI.
-  - Then: streaming mic and speaker audio between Android and the bridge process, echo cancellation, earpiece/speaker routing, an incoming-call page, and Android's calling framework (ConnectionService) for ringing and audio focus.
-  - Risks: young and unofficial, so it may break when WhatsApp changes the protocol; likely more ban-sensitive than messaging. Signal calls would need RingRTC, a separate and larger job.
+- **WhatsApp voice calls** with [meowcaller](https://github.com/purpshell/meowcaller), in 0.6.0-rc.1: answer and place one-to-one voice calls, with mute, speaker and a ringing page. Pinned at 27a3c6b, its last commit on upstream whatsmeow (later ones use the hypermeow fork).
+  - Still to judge on the LP3: audio quality, delay and echo, and the codec's CPU load.
+  - Later: Android's calling framework (ConnectionService) for Bluetooth headsets and system call handling; video calls; group calls.
+  - Risks: young and unofficial, so it may break when WhatsApp changes the protocol; likely more ban-sensitive than messaging.
+- **Signal calls (research next):** whether RingRTC can run in Photon, and what it costs.
 
 ## Later
 
