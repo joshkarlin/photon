@@ -7,11 +7,15 @@ import app.photon.data.model.BridgeEvent
 import app.photon.data.model.string
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.consumeEach
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Where a WhatsApp call Photon is on stands. */
 enum class CallPhase { CALLING, CONNECTING, ACTIVE, ENDED }
@@ -85,8 +89,20 @@ class WhatsAppVoice internal constructor(
         }
     }
 
+    // answer, decline and place outlive the page that asked (NonCancellable):
+    // leaving the page mustn't drop a request WhatsApp is already acting on.
+
+    /** Run [block] in the session's scope, not a page's, so leaving the page can't stop it. */
+    fun launch(block: suspend WhatsAppVoice.() -> Unit) {
+        scope.launch { block() }
+    }
+
     /** Answer a ringing call. False, with the call ended and a reason, if it can't be. */
-    suspend fun answer(callId: String, conversationJid: String): Boolean {
+    suspend fun answer(callId: String, conversationJid: String): Boolean = withContext(NonCancellable) {
+        answerNow(callId, conversationJid)
+    }
+
+    private suspend fun answerNow(callId: String, conversationJid: String): Boolean {
         if (_call.value.let { it != null && it.phase != CallPhase.ENDED }) return false
         NotificationHelper.cancelIncomingCall(context, conversationJid)
         _ringing.value -= callId
@@ -96,7 +112,7 @@ class WhatsAppVoice internal constructor(
     }
 
     /** Decline a ringing call: WhatsApp stops ringing everywhere. */
-    suspend fun decline(callId: String, conversationJid: String) {
+    suspend fun decline(callId: String, conversationJid: String): Unit = withContext(NonCancellable) {
         NotificationHelper.cancelIncomingCall(context, conversationJid)
         _ringing.value -= callId
         try {
@@ -107,15 +123,28 @@ class WhatsAppVoice internal constructor(
     }
 
     /** Call a person ([jid], their phone JID). */
-    suspend fun place(jid: String): Boolean {
-        if (_call.value.let { it != null && it.phase != CallPhase.ENDED }) return false
-        begin(VoiceCall("", jid, outgoing = true, phase = CallPhase.CALLING)) ?: return false
-        return request {
+    suspend fun place(jid: String): Boolean = withContext(NonCancellable) {
+        if (_call.value.let { it != null && it.phase != CallPhase.ENDED }) return@withContext false
+        val placing = begin(VoiceCall("", jid, outgoing = true, phase = CallPhase.CALLING)) ?: return@withContext false
+        request {
             bridge.placeVoiceCall(jid).also { resp ->
-                resp.string("call_id")?.takeIf { it.isNotEmpty() }?.let { id ->
-                    _call.value = _call.value?.copy(callId = id)
-                }
+                resp.string("call_id")?.takeIf { it.isNotEmpty() }?.let { id -> named(placing, id) }
             }
+        }
+    }
+
+    // An outgoing call learns its id (from the reply or its first event).
+    // Cancelled before then, it's hung up now: WhatsApp placed it anyway.
+    private fun named(placing: VoiceCall, id: String) {
+        var cancelled = false
+        _call.update { c ->
+            if (c == null || !c.outgoing || c.conversationJid != placing.conversationJid || c.callId.isNotEmpty()) return@update c
+            if (c.phase == CallPhase.ENDED) cancelled = true
+            c.copy(callId = id)
+        }
+        if (cancelled) {
+            Log.i(TAG, "Hanging up call $id, cancelled while it was placed")
+            scope.launch { hangUpRequest(id) }
         }
     }
 
@@ -123,29 +152,34 @@ class WhatsAppVoice internal constructor(
         val current = _call.value ?: return
         if (current.phase == CallPhase.ENDED) return
         if (current.callId.isEmpty()) {
+            // Still being placed: [named] hangs it up once it has an id.
             end("Cancelled")
             return
         }
         scope.launch {
-            try {
-                bridge.voiceRequest("voice_hangup", current.callId)
-            } catch (e: Exception) {
-                Log.w(TAG, "Hang up failed", e)
-            }
+            hangUpRequest(current.callId)
             // The bridge reports the end; if it can't, end here anyway.
             delay(HANGUP_GRACE_MS)
             if (_call.value?.callId == current.callId && _call.value?.phase != CallPhase.ENDED) end("Ended")
         }
     }
 
+    private suspend fun hangUpRequest(callId: String) {
+        try {
+            bridge.voiceRequest("voice_hangup", callId).string("error")?.let { Log.w(TAG, "Hang up failed: $it") }
+        } catch (e: Exception) {
+            Log.w(TAG, "Hang up failed", e)
+        }
+    }
+
     fun setMuted(muted: Boolean) {
         audio?.muted = muted
-        _call.value = _call.value?.copy(muted = muted)
+        _call.update { c -> if (c == null || c.phase == CallPhase.ENDED) c else c.copy(muted = muted) }
     }
 
     fun setSpeaker(on: Boolean) {
         audio?.speaker = on
-        _call.value = _call.value?.copy(speaker = on)
+        _call.update { c -> if (c == null || c.phase == CallPhase.ENDED) c else c.copy(speaker = on) }
     }
 
     // Starts audio for a new call; null (and the call ended) if the mic won't open.
@@ -178,35 +212,41 @@ class WhatsAppVoice internal constructor(
 
     internal fun onState(evt: BridgeEvent) {
         val id = evt.string("call_id") ?: return
-        when (evt.string("state")) {
+        val state = evt.string("state")
+        // Only an end stops a call ringing: meowcaller may start its media
+        // (connecting, even active) while it still rings.
+        when (state) {
             "ringing" -> _ringing.value += id
-            "ended", "connecting", "active" -> _ringing.value -= id
+            "ended" -> _ringing.value -= id
         }
-        var current = _call.value ?: return
+        val current = _call.value ?: return
         // An outgoing call's events can come before the bridge's reply names it.
         if (current.callId.isEmpty() && current.outgoing && evt.string("conversation_jid") == current.conversationJid) {
-            current = current.copy(callId = id)
-            _call.value = current
+            named(current, id)
         }
-        if (current.callId != id || current.phase == CallPhase.ENDED) return
-        when (evt.string("state")) {
-            "connecting" -> _call.value = current.copy(phase = CallPhase.CONNECTING)
-            "active" -> _call.value = current.copy(
-                phase = CallPhase.ACTIVE,
-                activeSince = current.activeSince ?: SystemClock.elapsedRealtime(),
-            )
-            "ended" -> end(endReasonText(evt.string("reason")))
+        _call.update { c ->
+            if (c == null || c.callId != id || c.phase == CallPhase.ENDED) return@update c
+            when (state) {
+                "connecting" -> if (c.phase == CallPhase.ACTIVE) c else c.copy(phase = CallPhase.CONNECTING)
+                "active" -> c.copy(phase = CallPhase.ACTIVE, activeSince = c.activeSince ?: SystemClock.elapsedRealtime())
+                else -> c
+            }
         }
+        if (state == "ended" && _call.value?.callId == id) end(endReasonText(evt.string("reason")))
     }
 
     private fun end(reason: String) {
         audio?.stop()
         audio = null
-        val ended = _call.value?.copy(phase = CallPhase.ENDED, endReason = reason) ?: return
-        _call.value = ended
+        var changed = false
+        val ended = _call.updateAndGet { c ->
+            if (c == null || c.phase == CallPhase.ENDED) c else c.copy(phase = CallPhase.ENDED, endReason = reason).also { changed = true }
+        }
+        if (!changed || ended == null) return
+        clearJob?.cancel()
         clearJob = scope.launch {
             delay(ENDED_LINGER_MS)
-            if (_call.value === ended) _call.value = null
+            _call.compareAndSet(ended, null)
         }
     }
 

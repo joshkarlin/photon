@@ -36,7 +36,9 @@ class PhotonService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        startForeground(NOTIFICATION_ID, buildNotification("Running"))
+        // DATA_SYNC only: the manifest's microphone type needs RECORD_AUDIO
+        // and the foreground, so it's added only for a call (showCall).
+        startForeground(NOTIFICATION_ID, buildNotification("Running"), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
 
         whatsapp = WhatsAppSession(this, scope)
         signal = SignalSession(this, scope)

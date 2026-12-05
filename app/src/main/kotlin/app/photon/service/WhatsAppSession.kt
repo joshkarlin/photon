@@ -247,7 +247,7 @@ class WhatsAppSession internal constructor(
                     context, callerName(evt, convJid), Platform.WHATSAPP, convJid,
                     isVideo = isVideo,
                     // meowcaller answers 1:1 voice calls; video and group calls ring only.
-                    answerCallId = evt.string("call_id")?.takeIf { !isVideo && evt.boolean("is_group") != true },
+                    answerCallId = evt.string("call_id")?.takeIf { evt.boolean("answerable") == true },
                 )
             }
             "call_ended" -> {

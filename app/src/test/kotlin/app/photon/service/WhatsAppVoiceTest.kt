@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -221,5 +222,78 @@ class WhatsAppVoiceTest {
         val ended = awaitPhase(CallPhase.ENDED)
         assertEquals("Call dropped", ended?.endReason)
         assertTrue(audio.stopped)
+    }
+
+    @Test
+    fun aCallCancelledBeforeItHasAnIdIsHungUpWhenItGetsOne() = runBlocking {
+        val placing = async { voice.place(alice) }
+        val req = nextRequest()
+        voice.hangUp()
+        assertEquals("Cancelled", voice.call.value?.endReason)
+        // WhatsApp placed it anyway: once it's named, it's hung up.
+        bridgePrints("""{"id":"${req.str("id")}","type":"voice_call_response","payload":{"call_id":"OUT2"}}""")
+        val hangup = nextRequest()
+        assertEquals("voice_hangup", hangup.str("type"))
+        assertEquals("OUT2", hangup["payload"]!!.jsonObject.str("call_id"))
+        placing.await()
+        assertEquals("Cancelled", voice.call.value?.endReason)
+        Unit
+    }
+
+    @Test
+    fun aCallCancelledBeforeItHasAnIdIsHungUpOnItsFirstEvent() = runBlocking {
+        async { voice.place(alice) }
+        nextRequest()
+        voice.hangUp()
+        state("OUT3", "calling")
+        val hangup = nextRequest()
+        assertEquals("voice_hangup", hangup.str("type"))
+        assertEquals("OUT3", hangup["payload"]!!.jsonObject.str("call_id"))
+    }
+
+    @Test
+    fun leavingThePageDoesntDropAnAnswer() = runBlocking {
+        val page = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        page.launch { voice.answer("CALL1", alice) }
+        val req = nextRequest()
+        page.cancel() // Back
+        bridgePrints("""{"id":"${req.str("id")}","type":"voice_answer_response","payload":{}}""")
+        kotlinx.coroutines.delay(200)
+        assertEquals(CallPhase.CONNECTING, voice.call.value?.phase)
+        assertTrue(!audio.stopped)
+    }
+
+    @Test
+    fun mediaStartingWhileItRingsKeepsItRinging() = runBlocking {
+        state("R2", "ringing")
+        withTimeout(3_000) { voice.ringing.first { "R2" in it } }
+        state("R2", "connecting")
+        state("R2", "active")
+        kotlinx.coroutines.delay(200)
+        assertTrue("R2" in voice.ringing.value)
+        assertNull(voice.call.value)
+    }
+
+    @Test
+    fun anEndedCallStaysEndedWhateverIsPressed() = runBlocking {
+        answered()
+        state("CALL1", "ended", "hangup")
+        awaitPhase(CallPhase.ENDED)
+        voice.setMuted(true)
+        voice.setSpeaker(true)
+        state("CALL1", "active")
+        kotlinx.coroutines.delay(200)
+        assertEquals(CallPhase.ENDED, voice.call.value?.phase)
+        withTimeout(WhatsAppVoice.ENDED_LINGER_MS + 2_000) { voice.call.first { it == null } }
+        Unit
+    }
+
+    @Test
+    fun aCallAnsweredOnThePhoneStopsRingingHere() = runBlocking {
+        state("R3", "ringing")
+        withTimeout(3_000) { voice.ringing.first { "R3" in it } }
+        state("R3", "ended", "accepted_elsewhere")
+        withTimeout(3_000) { voice.ringing.first { "R3" !in it } }
+        assertEquals("Answered on another device", WhatsAppVoice.endReasonText("accepted_elsewhere"))
     }
 }
