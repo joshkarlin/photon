@@ -19,7 +19,14 @@ const (
 // setConnectionState stores and publishes the WhatsApp state. Keeping this in
 // the bridge (rather than only in the Android client) means a restarted
 // connection gets the real WhatsApp state immediately.
+//
+// Without a paired session the state is always logged_out, whatever went
+// wrong: the app offers linking only then, and a refusal or dropped socket
+// while pairing (or after a reset) used to leave it showing "disconnected".
 func (b *Bridge) setConnectionState(state, reason string) {
+	if b.client != nil && b.client.Store.ID == nil {
+		state = "logged_out"
+	}
 	b.connectionStateMu.Lock()
 	b.connectionState = state
 	b.connectionReason = reason

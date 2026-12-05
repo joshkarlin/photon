@@ -4,6 +4,15 @@ Fixes that are implemented (with tests where practical) but not yet confirmed on
 
 Each check has an id (A1, W3, …) so a result can be reported in one line, for example "W3 fails: no missed-call row".
 
+## Unreleased
+
+### WhatsApp
+
+#### W13. An unlinked WhatsApp always offers Link device
+- **Was:** after Reset, a refused connection left Settings › Connections › WhatsApp showing "Disconnected" with Refresh and Reset. Only Refresh turned it into "Not linked" with Link device.
+- **Do:** Settings › Connections › WhatsApp › Reset, confirm, then go back to Connections.
+- **Expect:** WhatsApp reads "Not linked" at once, and tapping it opens linking.
+
 ## Start here (v0.5.0-rc.4)
 
 1. [W11](#w11-linking-whatsapp-shows-a-qr-code-again) Link WhatsApp: rc.3's WhatsApp version is refused, so this is the first check.
