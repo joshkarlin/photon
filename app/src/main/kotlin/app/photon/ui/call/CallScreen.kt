@@ -48,6 +48,9 @@ sealed interface CallRequest {
     /** Answer [callId], ringing from [jid]. */
     data class Answer(val callId: String) : CallRequest
 
+    /** Offer ANSWER and DECLINE for [callId], ringing from [jid]. */
+    data class Ring(val callId: String) : CallRequest
+
     /** Call [jid]. */
     data object Place : CallRequest
 
@@ -78,6 +81,9 @@ fun CallScreen(
             ?: "WhatsApp"
     }
 
+    // A ringing page becomes an answering one when ANSWER is pressed.
+    var action by remember { mutableStateOf(request) }
+
     // Answer or call once, after the microphone is allowed.
     var started by rememberSaveable { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
@@ -87,18 +93,18 @@ fun CallScreen(
             return
         }
         scope.launch {
-            when (request) {
-                is CallRequest.Answer -> voice.answer(request.callId, jid)
+            when (val a = action) {
+                is CallRequest.Answer -> voice.answer(a.callId, jid)
                 CallRequest.Place -> voice.place(jid)
-                CallRequest.Show -> Unit
+                is CallRequest.Ring, CallRequest.Show -> Unit
             }
         }
     }
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) begin() else problem = "Photon needs the microphone for calls"
     }
-    LaunchedEffect(Unit) {
-        if (started || request == CallRequest.Show) return@LaunchedEffect
+    LaunchedEffect(action) {
+        if (started || action is CallRequest.Ring || action == CallRequest.Show) return@LaunchedEffect
         started = true
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             begin()
@@ -111,6 +117,21 @@ fun CallScreen(
     var seenCall by remember { mutableStateOf(false) }
     LaunchedEffect(call) {
         if (call != null) seenCall = true else if (seenCall || request == CallRequest.Show) onBack()
+    }
+
+    // A ringing page closes when the call stops ringing (the caller gave up,
+    // or it was answered or declined elsewhere), or after a minute regardless.
+    val ringing by (voice?.ringing ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptySet()) }).collectAsState()
+    val ring = action as? CallRequest.Ring
+    var seenRinging by remember { mutableStateOf(false) }
+    LaunchedEffect(ring, ringing) {
+        if (ring == null) return@LaunchedEffect
+        if (ring.callId in ringing) seenRinging = true else if (seenRinging) onBack()
+    }
+    LaunchedEffect(ring) {
+        if (ring == null) return@LaunchedEffect
+        delay(RING_PAGE_TIMEOUT_MS)
+        onBack()
     }
 
     val current = call?.takeIf { it.conversationJid == jid }
@@ -134,7 +155,7 @@ fun CallScreen(
                 verticalArrangement = Arrangement.spacedBy(1f.gridUnitsAsDp()),
             ) {
                 LightText(
-                    text = problem ?: callStatus(current, request),
+                    text = problem ?: callStatus(current, action),
                     variant = LightTextVariant.Copy,
                     align = TextAlign.Center,
                 )
@@ -143,7 +164,17 @@ fun CallScreen(
                 }
             }
         }
-        if (live) {
+        if (ring != null && problem == null) {
+            LightBottomBar(
+                items = listOf(
+                    LightBarButton.Text(text = "DECLINE", onClick = {
+                        scope.launch { voice?.decline(ring.callId, jid) }
+                        onBack()
+                    }),
+                    LightBarButton.Text(text = "ANSWER", onClick = { action = CallRequest.Answer(ring.callId) }),
+                ),
+            )
+        } else if (live) {
             LightBottomBar(
                 items = listOf(
                     LightBarButton.Text(text = if (current!!.muted) "UNMUTE" else "MUTE", onClick = { voice?.setMuted(!current.muted) }),
@@ -161,6 +192,7 @@ private fun callStatus(call: VoiceCall?, request: CallRequest): String {
     if (call == null) {
         return when (request) {
             is CallRequest.Answer -> "answering…"
+            is CallRequest.Ring -> "incoming call"
             CallRequest.Place -> "calling…"
             CallRequest.Show -> ""
         }
@@ -185,6 +217,9 @@ private fun elapsed(since: Long): String {
     }
     return formatCallLength((now - since).coerceAtLeast(0))
 }
+
+// Longer than WhatsApp rings for: a ringing page never outlives its call.
+private const val RING_PAGE_TIMEOUT_MS = 60_000L
 
 /** A call's length as m:ss, or h:mm:ss from an hour. */
 internal fun formatCallLength(millis: Long): String {

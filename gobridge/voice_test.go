@@ -120,3 +120,31 @@ func TestSetupVoice_hooksAnUnconnectedClient(t *testing.T) {
 		t.Fatal("meowcaller wasn't installed")
 	}
 }
+
+func TestVoiceRequests_withoutMeowcaller(t *testing.T) {
+	b := newClientBridge(t) // setupVoice never ran
+	if _, err := b.handleVoiceRequest(context.Background(), "voice_answer", []byte(`{"call_id":"C"}`)); err == nil {
+		t.Fatal("a call was answered with no calling stack")
+	}
+	if !b.handleInline(Envelope{Type: "voice_mic", Payload: []byte(`{}`)}) {
+		t.Fatal("voice_mic wasn't taken inline")
+	}
+	if b.handleInline(Envelope{Type: "send_message"}) {
+		t.Fatal("an ordinary request was taken inline")
+	}
+}
+
+func TestPhaseName(t *testing.T) {
+	for phase, want := range map[meowcaller.CallPhase]string{
+		meowcaller.CallPhaseCalling:    "calling",
+		meowcaller.CallPhaseRinging:    "ringing",
+		meowcaller.CallPhaseConnecting: "connecting",
+		meowcaller.CallPhaseActive:     "active",
+		meowcaller.CallPhaseEnded:      "ended",
+		meowcaller.CallPhaseIdle:       "idle",
+	} {
+		if got := phaseName(phase); got != want {
+			t.Errorf("phaseName(%v) = %q, want %q", phase, got, want)
+		}
+	}
+}

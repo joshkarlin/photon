@@ -259,4 +259,16 @@ class NotificationLevelChannelTest {
         NotificationHelper.showWhatsAppUpdateNeeded(context)
         assertTrue(posted().isEmpty(), "posted with Calls and Messages both Off")
     }
+
+    @Test
+    fun anAnswerableCallOffersDeclineAndAnswer() {
+        NotificationHelper.showIncomingCall(context, "Alice", Platform.WHATSAPP, alice, isVideo = false, answerCallId = "C1")
+        assertEquals(listOf("Decline", "Answer"), ringing().actions.map { it.title.toString() })
+    }
+
+    @Test
+    fun aCallPhotonCantAnswerOnlyRings() {
+        NotificationHelper.showIncomingCall(context, "Bob", Platform.SIGNAL, bob, isVideo = false)
+        assertTrue(ringing().actions.isNullOrEmpty())
+    }
 }

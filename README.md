@@ -212,7 +212,8 @@ This section lists open bugs and by-design limitations, one line each. Fixes wai
 
 ### Limitations
 
-- **Calls can't be answered**: Photon has no voice or video stack, so calls only show as notifications and call rows.
+- **WhatsApp calls are voice and one-to-one only**: video and group calls ring but can't be answered in Photon. Signal calls can't be answered at all.
+- **WhatsApp calls rely on an unofficial library**: [meowcaller](https://github.com/purpshell/meowcaller), pinned at its last commit on upstream whatsmeow. A WhatsApp protocol change or a whatsmeow update can break calls.
 - **Signal call edge cases**: a hangup that arrives without its offer is ignored, outgoing calls placed on the primary aren't recorded, and clearing the call log on the primary doesn't clear Photon's call rows.
 - **Mutes and archives are read-only**: Photon follows mutes and archived chats set on your primary (WhatsApp and Signal) but can't mute or archive a chat itself. Calls still ring and missed calls still show in muted chats, and an @-mention doesn't break through a muted Signal group.
 - **Signal mutes and archives need the storage key**: if Photon never got it, it asks the primary once, and the primary answers when it's online.

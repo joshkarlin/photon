@@ -13,6 +13,7 @@ data class ChatDeepLink(
     val conversationJid: String,
     val answerCallId: String? = null,
     val openCall: Boolean = false,
+    val ringCallId: String? = null,
 ) {
     val route: String get() = Routes.chat(platform, conversationJid)
 
@@ -20,6 +21,7 @@ data class ChatDeepLink(
     val callRoute: String?
         get() = when {
             answerCallId != null -> Routes.call(conversationJid, answer = answerCallId)
+            ringCallId != null -> Routes.call(conversationJid, ring = ringCallId)
             openCall -> Routes.call(conversationJid)
             else -> null
         }
@@ -34,6 +36,7 @@ data class ChatDeepLink(
                 platform, jid,
                 answerCallId = intent.getStringExtra(NotificationHelper.EXTRA_ANSWER_CALL)?.takeIf { it.isNotBlank() },
                 openCall = intent.getBooleanExtra(NotificationHelper.EXTRA_OPEN_CALL, false),
+                ringCallId = intent.getStringExtra(NotificationHelper.EXTRA_RING_CALL)?.takeIf { it.isNotBlank() },
             )
         }
     }

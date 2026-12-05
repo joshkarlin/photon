@@ -204,4 +204,22 @@ class WhatsAppVoiceTest {
         assertEquals("1:00:01", formatCallLength(3_601_000))
         assertNull(null)
     }
+
+    @Test
+    fun ringingCallsAreTrackedUntilTheyStop() = runBlocking {
+        state("R1", "ringing")
+        withTimeout(3_000) { voice.ringing.first { "R1" in it } }
+        state("R1", "ended", "timeout")
+        withTimeout(3_000) { voice.ringing.first { "R1" !in it } }
+        Unit
+    }
+
+    @Test
+    fun aBridgeThatStopsMidCallEndsIt() = runBlocking {
+        answered()
+        bridgeOut.close()
+        val ended = awaitPhase(CallPhase.ENDED)
+        assertEquals("Call dropped", ended?.endReason)
+        assertTrue(audio.stopped)
+    }
 }

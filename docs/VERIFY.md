@@ -4,6 +4,47 @@ Fixes that are implemented (with tests where practical) but not yet confirmed on
 
 Each check has an id (A1, W3, …) so a result can be reported in one line, for example "W3 fails: no missed-call row".
 
+## Start here (v0.6.0-rc.1)
+
+WhatsApp calls are new and only tested off the phone. Someone else must call your WhatsApp number: your own phone shares the account, so it can't call the LP3. Watch `adb logcat -s GoBridge PhotonService | grep -iE "voice|call"` while testing.
+
+1. [C1](#c1-answer-a-whatsapp-voice-call) Answer a call from the notification.
+2. [C2](#c2-call-quality-mute-and-speaker) Audio both ways, MUTE and SPEAKER, the screen off.
+3. [C3](#c3-place-a-whatsapp-voice-call) Place a call from a chat.
+4. [C4](#c4-decline-and-calls-that-end-before-you-answer) Decline, and a call the caller gives up on.
+5. [W13](#w13-an-unlinked-whatsapp-always-offers-link-device) Not linked after Reset.
+
+## v0.6.0-rc.1
+
+### WhatsApp calls
+
+#### C1. Answer a WhatsApp voice call
+- **Do:** have someone call your WhatsApp number (a voice call, one to one). On the LP3, tap Answer on the notification. Then repeat, tapping the notification itself instead, and press ANSWER on the page it opens.
+- **Expect:**
+  - The ringing notification shows Decline and Answer. Tapping it opens a page with the caller's name, "incoming call", and DECLINE and ANSWER.
+  - Answering asks for the microphone the first time, then shows "connecting…", then a running m:ss. Your main phone stops ringing.
+  - The notification becomes "<name> · WhatsApp, On a call" with Hang up.
+  - After hanging up, the chat shows "Voice call", not "Missed voice call", and no missed-call notification appears.
+  - Logcat shows `Voice: call … is ringing here` and no `decrypt callKey failed` or `raw call adapter is unavailable`.
+- **Caveats:** video and group calls only ring; they have no Answer.
+
+#### C2. Call quality, mute and speaker
+- **Do:** during a call, talk for a minute each way. Press MUTE, then UNMUTE, then SPEAKER, then EARPIECE. Hold the phone to your ear on the earpiece. Lock the screen for 30 seconds mid-call, then unlock.
+- **Expect:**
+  - Both sides hear each other clearly, with no echo of the caller's own voice and under about half a second of delay.
+  - While muted the caller hears nothing and the page says "muted". SPEAKER moves the sound to the loudspeaker.
+  - On the earpiece the screen goes dark against your ear.
+  - Audio keeps flowing with the screen locked or Photon in the background.
+- **Caveats:** report choppy audio or delay with what the logcat shows; the LP3's CPU speed for the audio codec is unmeasured.
+
+#### C3. Place a WhatsApp voice call
+- **Do:** open a one-to-one WhatsApp chat, tap the phone icon top right, and let them answer. Also call someone who declines, and cancel one with END before it's answered.
+- **Expect:** "calling…", then a running m:ss once answered. A decline shows "Declined", then the page closes. END before an answer cancels it on their phone too. Group chats have no phone icon.
+
+#### C4. Decline, and calls that end before you answer
+- **Do:** decline one call with the notification's Decline and one with DECLINE on the ringing page. Open another call's ringing page and let the caller give up.
+- **Expect:** a declined call stops ringing everywhere and the chat shows "Declined voice call", unread count unchanged. When the caller gives up, the ringing page closes by itself and the chat shows "Missed voice call".
+
 ## Unreleased
 
 ### WhatsApp

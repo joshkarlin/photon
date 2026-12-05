@@ -24,10 +24,10 @@ object Routes {
     const val NEW_MESSAGE = "new-message"
 
     /** A WhatsApp call with [jid]: answering one, placing one, or showing the one under way. */
-    const val CALL = "call/{jid}?answer={answer}&place={place}"
+    const val CALL = "call/{jid}?answer={answer}&ring={ring}&place={place}"
 
-    fun call(jid: String, answer: String? = null, place: Boolean = false) =
-        "call/${Uri.encode(jid)}?answer=${answer.orEmpty()}&place=$place"
+    fun call(jid: String, answer: String? = null, ring: String? = null, place: Boolean = false) =
+        "call/${Uri.encode(jid)}?answer=${answer.orEmpty()}&ring=${ring.orEmpty()}&place=$place"
 
     fun chats(filter: Platform?) = if (filter == null) "chats" else "chats?platform=${filter.name}"
 

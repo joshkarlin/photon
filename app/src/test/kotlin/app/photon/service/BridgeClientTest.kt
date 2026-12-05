@@ -143,4 +143,24 @@ class BridgeClientTest {
         assertFailsWith<IllegalStateException> { client.request("send_message") }
         Unit
     }
+
+    @Test
+    fun callAudioSkipsTheEventFlowsAndReachesTheSpeaker() = runBlocking {
+        val heard = kotlinx.coroutines.CompletableDeferred<String>()
+        client.voiceAudio = { heard.complete(it.string("pcm") ?: "") }
+        val next = async { withTimeout(3_000) { client.events.first() } }
+        kotlinx.coroutines.yield()
+        bridgePrints("""{"type":"voice_audio","payload":{"call_id":"C1","pcm":"AAAA"}}""")
+        bridgePrints("""{"type":"names_changed","payload":{}}""")
+        assertEquals("AAAA", withTimeout(3_000) { heard.await() })
+        assertEquals("names_changed", next.await().type)
+    }
+
+    @Test
+    fun micAudioGoesOutAsAnUnansweredVoiceMicLine() = runBlocking {
+        client.sendVoiceMic("C1", "UFVN")
+        val line = Json.parseToJsonElement(withContext(Dispatchers.IO) { bridgeIn.readLine() }).jsonObject
+        assertEquals("voice_mic", line["type"]!!.jsonPrimitive.content)
+        assertEquals("""{"call_id":"C1","pcm":"UFVN"}""", line["payload"].toString())
+    }
 }

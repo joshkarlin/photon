@@ -50,6 +50,7 @@ object NotificationHelper {
     const val EXTRA_CONVERSATION = "app.photon.extra.CONVERSATION"
     const val EXTRA_ANSWER_CALL = "app.photon.extra.ANSWER_CALL"
     const val EXTRA_OPEN_CALL = "app.photon.extra.OPEN_CALL"
+    const val EXTRA_RING_CALL = "app.photon.extra.RING_CALL"
 
     // The conversation currently resumed on screen. Message notifications for
     // it are suppressed: the user is already looking at it, and posting would
@@ -189,8 +190,10 @@ object NotificationHelper {
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setTimeoutAfter(INCOMING_CALL_TIMEOUT_MS)
         if (answerCallId != null) {
+            // Tapping opens the ringing call page, in case the shade shows no buttons.
+            builder.setContentIntent(callPageIntent(context, platform, conversationJid, EXTRA_RING_CALL, answerCallId))
             builder.addAction(0, "Decline", CallActionReceiver.declineIntent(context, answerCallId, conversationJid))
-            builder.addAction(0, "Answer", answerIntent(context, platform, conversationJid, answerCallId))
+            builder.addAction(0, "Answer", callPageIntent(context, platform, conversationJid, EXTRA_ANSWER_CALL, answerCallId))
         }
         val notification = builder.build()
         // NotificationCompat.Builder has no setter for FLAG_INSISTENT (and
@@ -316,16 +319,20 @@ object NotificationHelper {
         NotificationManagerCompat.from(context).cancel(WHATSAPP_UPDATE_TAG, WHATSAPP_UPDATE_NOTIF_ID)
     }
 
-    /** Opens Photon on the call page, which answers [callId] (asking for the mic first if needed). */
-    private fun answerIntent(context: Context, platform: Platform, conversationJid: String, callId: String): PendingIntent {
+    /**
+     * Opens Photon on the call page for [callId]: with [EXTRA_ANSWER_CALL] it
+     * answers (asking for the mic first if needed), with [EXTRA_RING_CALL] it
+     * offers ANSWER and DECLINE.
+     */
+    private fun callPageIntent(context: Context, platform: Platform, conversationJid: String, extra: String, callId: String): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra(EXTRA_PLATFORM, platform.name)
             putExtra(EXTRA_CONVERSATION, conversationJid)
-            putExtra(EXTRA_ANSWER_CALL, callId)
+            putExtra(extra, callId)
         }
         return PendingIntent.getActivity(
-            context, "answer:$callId".hashCode(), intent,
+            context, "$extra:$callId".hashCode(), intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
     }

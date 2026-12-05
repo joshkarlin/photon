@@ -55,7 +55,11 @@ class WhatsAppVoice internal constructor(
     private val _call = MutableStateFlow<VoiceCall?>(null)
     val call: StateFlow<VoiceCall?> = _call
 
-    private var audio: CallAudioPort? = null
+    // Calls ringing here that meowcaller can answer, by call id.
+    private val _ringing = MutableStateFlow<Set<String>>(emptySet())
+    val ringing: StateFlow<Set<String>> = _ringing
+
+    @Volatile private var audio: CallAudioPort? = null
     private var clearJob: Job? = null
 
     private var started = false
@@ -67,6 +71,12 @@ class WhatsAppVoice internal constructor(
         started = true
         val states = bridge.subscribeLossless(setOf("voice_state"))
         scope.launch { states.consumeEach { onState(it) } }
+        // A bridge that stops mid-call takes the call with it.
+        scope.launch {
+            bridge.isConnected.collect { connected ->
+                if (!connected && _call.value.let { it != null && it.phase != CallPhase.ENDED }) end("Call dropped")
+            }
+        }
         bridge.voiceAudio = { evt ->
             val current = _call.value
             if (current != null && evt.string("call_id") == current.callId) {
@@ -79,6 +89,7 @@ class WhatsAppVoice internal constructor(
     suspend fun answer(callId: String, conversationJid: String): Boolean {
         if (_call.value.let { it != null && it.phase != CallPhase.ENDED }) return false
         NotificationHelper.cancelIncomingCall(context, conversationJid)
+        _ringing.value -= callId
         begin(VoiceCall(callId, conversationJid, outgoing = false, phase = CallPhase.CONNECTING))
             ?: return false
         return request { bridge.voiceRequest("voice_answer", callId) }
@@ -87,6 +98,7 @@ class WhatsAppVoice internal constructor(
     /** Decline a ringing call: WhatsApp stops ringing everywhere. */
     suspend fun decline(callId: String, conversationJid: String) {
         NotificationHelper.cancelIncomingCall(context, conversationJid)
+        _ringing.value -= callId
         try {
             bridge.voiceRequest("voice_reject", callId).string("error")?.let { Log.w(TAG, "Decline failed: $it") }
         } catch (e: Exception) {
@@ -166,6 +178,10 @@ class WhatsAppVoice internal constructor(
 
     internal fun onState(evt: BridgeEvent) {
         val id = evt.string("call_id") ?: return
+        when (evt.string("state")) {
+            "ringing" -> _ringing.value += id
+            "ended", "connecting", "active" -> _ringing.value -= id
+        }
         var current = _call.value ?: return
         // An outgoing call's events can come before the bridge's reply names it.
         if (current.callId.isEmpty() && current.outgoing && evt.string("conversation_jid") == current.conversationJid) {
