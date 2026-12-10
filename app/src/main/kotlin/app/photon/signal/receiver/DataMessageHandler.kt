@@ -14,7 +14,6 @@ import app.photon.signal.db.updateContactPhone
 import app.photon.signal.db.updateContactProfileKey
 import app.photon.signal.db.updateDmTimer
 import app.photon.signal.db.upsertConversation
-import app.photon.signal.db.upsertParticipant
 import app.photon.signal.incomingTimerUpdate
 import app.photon.signal.notificationContent
 import app.photon.signal.plannedRows
@@ -170,14 +169,12 @@ internal class DataMessageHandler(
             return
         }
 
-        if (isGroup) {
-            // Master key + conversation row already seeded above (before
-            // the body check). Here we only record the sender as a member.
-            messageDb.upsertParticipant(conversationJid, senderAci)
-        } else {
-            // Names are resolved when read (SignalNames), not stored.
-            messageDb.upsertConversation(jid = conversationJid, name = null, isGroup = false)
-        }
+        // A group's row and master key were seeded above (before the body
+        // check), and its members come only from its state: a sender isn't
+        // stored as one, as they may have left since (their name still
+        // shows, from the messages). A DM's name is resolved when read
+        // (SignalNames), not stored.
+        if (!isGroup) messageDb.upsertConversation(jid = conversationJid, name = null, isGroup = false)
 
         // Each message carries its chat's disappearing-messages timer. In a
         // 1:1 chat it can change the chat's timer (by Signal-Android's

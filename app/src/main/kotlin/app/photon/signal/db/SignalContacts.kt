@@ -7,11 +7,12 @@ import org.signal.core.models.ServiceId
 // Contacts (phone, names and profile key per service id) and group members.
 
 /**
- * Record [jid] as a member of a group. Only membership: their name is
- * resolved from the contacts table when read (SignalNames), so
- * participants.display_name is no longer written.
+ * Record [jid] as a member of a group, keeping the others. Membership comes
+ * from the group's state ([replaceGroupMembers]); this adds one row, as a
+ * PNI merge or a test does. Their name is resolved from the contacts table
+ * when read (SignalNames), so participants.display_name is no longer written.
  */
-fun SignalMessageDatabase.upsertParticipant(conversationJid: String, jid: String, role: String = "member") {
+fun SignalMessageDatabase.upsertParticipant(conversationJid: String, jid: String, role: String = ROLE_MEMBER) {
     writableDatabase.execSQL(
         """
         INSERT INTO participants (conversation_jid, jid, role) VALUES (?, ?, ?)
@@ -21,6 +22,60 @@ fun SignalMessageDatabase.upsertParticipant(conversationJid: String, jid: String
     )
     notifyChanged()
 }
+
+const val ROLE_MEMBER = "member"
+const val ROLE_ADMIN = "admin"
+
+/** A member of a Signal group, by ACI, as its group state lists them. */
+data class SignalGroupMember(val aci: String, val admin: Boolean = false)
+
+/**
+ * Make group [conversationJid]'s participants the [members] its state lists
+ * at group [revision], with their roles, in one transaction: anyone who left
+ * or was removed goes. A state older than the one last read
+ * (`timer_revision`, which the same fetch moves on with the timer) is
+ * ignored. The group's `group_revision` is raised to [revision] if it was
+ * behind, so a send carries the revision it was addressed at. Returns
+ * whether the members were replaced.
+ */
+fun SignalMessageDatabase.replaceGroupMembers(
+    conversationJid: String,
+    revision: Int,
+    members: List<SignalGroupMember>,
+): Boolean {
+    val db = writableDatabase
+    db.beginTransaction()
+    try {
+        val readAt = db.rawQuery("SELECT timer_revision FROM conversations WHERE jid = ?", arrayOf(conversationJid))
+            .use { if (it.moveToFirst()) it.getInt(0) else -1 }
+        if (revision < readAt) return false
+        db.execSQL("DELETE FROM participants WHERE conversation_jid = ?", arrayOf(conversationJid))
+        for (m in members.distinctBy { it.aci }) {
+            db.execSQL(
+                "INSERT INTO participants (conversation_jid, jid, role) VALUES (?, ?, ?)",
+                arrayOf<Any?>(conversationJid, m.aci, if (m.admin) ROLE_ADMIN else ROLE_MEMBER),
+            )
+        }
+        db.execSQL(
+            "UPDATE conversations SET group_revision = MAX(group_revision, ?) WHERE jid = ?",
+            arrayOf<Any?>(revision, conversationJid),
+        )
+        db.setTransactionSuccessful()
+    } finally {
+        db.endTransaction()
+    }
+    notifyChanged()
+    return true
+}
+
+/** Group [conversationJid]'s members as its state last listed them (nothing until it's been read). */
+fun SignalMessageDatabase.getGroupMembers(conversationJid: String): List<SignalGroupMember> =
+    readableDatabase.rawQuery(
+        "SELECT jid, role FROM participants WHERE conversation_jid = ? ORDER BY jid",
+        arrayOf(conversationJid),
+    ).use { c ->
+        buildList { while (c.moveToNext()) add(SignalGroupMember(c.getString(0), c.getString(1) == ROLE_ADMIN)) }
+    }
 
 /**
  * The people of a group, with their name sources: its members, plus anyone

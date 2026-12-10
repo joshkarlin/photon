@@ -19,7 +19,6 @@ import app.photon.signal.db.markCallRowsRead
 import app.photon.signal.db.updateContactPhone
 import app.photon.signal.db.upsertCallRow
 import app.photon.signal.db.upsertConversation
-import app.photon.signal.db.upsertParticipant
 import org.whispersystems.signalservice.api.crypto.EnvelopeMetadata
 import org.whispersystems.signalservice.api.messages.EnvelopeResponse
 import org.whispersystems.signalservice.internal.push.CallMessage
@@ -293,7 +292,6 @@ internal class CallHandler(
         timestampMs: Long,
         stale: Boolean = false,
     ) {
-        messageDb.upsertParticipant(groupJid, senderAci)
         val id = SignalCalls.groupRowId(groupJid, eraId?.takeIf { it.isNotBlank() } ?: timestampMs.toString())
         val inserted = messageDb.insertIncomingMessage(
             id = id,

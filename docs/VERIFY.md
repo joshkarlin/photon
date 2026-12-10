@@ -10,7 +10,8 @@ Each check has an id (A1, W3, …) so a result can be reported in one line, for 
 2. [C6](#c6-no-on-a-call-left-after-a-call) No "On a call" notification after a call.
 3. [I1](#i1-a-chats-info-page) Tap a chat's title: its info page.
 4. [I2](#i2-a-groups-members) A group's members, and calling or messaging one.
-5. [C1](#c1-answer-a-whatsapp-voice-call) The call page's bottom bar and the Call Screen setting.
+5. [S17](#s17-signal-group-members-follow-the-group) Signal group members follow the group: removed people get nothing.
+6. [C1](#c1-answer-a-whatsapp-voice-call) The call page's bottom bar and the Call Screen setting.
 
 ## v0.6.0-rc.3
 
@@ -34,8 +35,19 @@ Each check has an id (A1, W3, …) so a result can be reported in one line, for 
 
 #### I2. A group's members
 - **Do:** in a WhatsApp group and a Signal group, tap the group name. Tap a member.
-- **Expect:** WhatsApp: "N members" under the name, every current member by name (admins marked "admin"), you last and greyed. A member's page has Message (opens your DM with them), Call, Call by Phone and the contact row. Signal: the people Photon has seen in the group.
-- **Caveats:** WhatsApp offline lists only people seen in the chat. Signal's list may include people who have left.
+- **Expect:** "N members" under the name, every current member by name (admins marked "admin"), you last and greyed. A member's page has Message (opens your DM with them), Call (WhatsApp only), Call by Phone and the contact row.
+- **Caveats:** WhatsApp offline lists only people seen in the chat. A Signal group whose state hasn't been read yet lists the people seen in it. Signal's membership is checked in [S17](#s17-signal-group-members-follow-the-group).
+
+### Signal
+
+#### S17. Signal group members follow the group
+- **Was:** Photon kept everyone it had ever seen in a Signal group as a member, so messages kept going to people who had left or been removed, and the info page listed them.
+- **Do:** install over an older build and connect. In a Signal group, from the primary, remove someone (or have someone leave) and make someone an admin. Without any message arriving, send a message from Photon. Then open the group's info page.
+- **Expect:**
+  - After the upgrade, connect upkeep refetches every group once (`Refreshing metadata for N Signal group(s)`, then `Resolved group …: <title> (N members, revision R)` for each).
+  - The send fetches the group first (`Resolved group …` just before it) and goes to the current members only: the person removed doesn't get it (`Group send had failures` doesn't name them as unregistered or failed).
+  - The info page lists the current members, the new admin marked "admin", you last. Someone who left and had written in the group still has their name on their old messages.
+  - `adb shell "run-as app.photon sqlite3 databases/signal_messages.db \"SELECT jid, role FROM participants WHERE conversation_jid = '<group>'\""` matches the group's members on the primary.
 
 ## Start here (v0.6.0-rc.1)
 

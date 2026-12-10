@@ -4,12 +4,9 @@ import android.util.Log
 import app.photon.signal.db.SignalMessageDatabase
 import app.photon.signal.db.findMessageByPrefix
 import app.photon.signal.db.getContact
+import app.photon.signal.db.getGroupMembers
 import app.photon.signal.db.getGroupMeta
-import app.photon.signal.db.getParticipants
-import app.photon.signal.db.updateGroupMeta
-import app.photon.signal.db.updateGroupTimer
-import app.photon.signal.db.upsertConversation
-import app.photon.signal.db.upsertParticipant
+import app.photon.signal.db.groupStateCurrent
 import app.photon.signal.store.PhotonIdentityKeyStore
 import com.fasterxml.jackson.databind.JsonNode
 import org.signal.core.models.ServiceId
@@ -196,9 +193,8 @@ internal class LibraryTransport(
         val members = groupMembers(recipient)
 
         val masterKey = GroupMasterKey(groupMeta.masterKey)
-        // The stored revision is either what we last saw on incoming or
-        // what the bootstrap in groupMembers just fetched. Re-read from DB
-        // so both paths use the same source.
+        // The stored revision: the highest seen on an incoming message or
+        // read by a fetch (in groupMembers, just now, or earlier).
         val currentRevision = messageDb.getGroupMeta(conversationJid)?.revision ?: groupMeta.revision
         val groupContext = SignalServiceGroupV2.newBuilder(masterKey)
             .withRevision(currentRevision)
@@ -265,44 +261,30 @@ internal class LibraryTransport(
     }
 
     /**
-     * The other members, from the cached participants table. Signal bumps
-     * the group revision on every membership/title change, and the receiver
-     * refetches whenever an incoming message carries a higher revision than
-     * what we've stored — so the cache is current unless the group has
-     * changed without us seeing a message yet (rare, and self-correcting on
-     * the next inbound).
-     *
-     * First-send-to-group fallback: if the participants table is empty
-     * (e.g. this group was seeded by an outgoing-only send and no incoming
-     * message has populated members yet), do one fetch here to bootstrap
-     * and write the result back. This is the only path that hits the
-     * network — subsequent sends use the cache.
+     * The other members, as the group's state last listed them (the
+     * participants table, which every fetch replaces). Signal bumps the
+     * group revision on every membership change, and an incoming message
+     * at a higher revision, or a send (the timer in [SignalMessageSender]
+     * rides the same fetch), finds the state behind; so does a group never
+     * read (no members stored). Then it's fetched here first. If that
+     * fails, the members last read get it; a group never read can't be
+     * sent to. Senders who aren't members are never sent to.
      */
     private fun groupMembers(recipient: Recipient.Group): List<ServiceId.ACI> {
         val conversationJid = recipient.conversationJid
         val myAci = credentials.aci
             ?: throw IllegalStateException("No local ACI available")
-        val cachedMembers = messageDb.getParticipants(conversationJid)
-            .mapNotNull { p ->
-                try { ServiceId.ACI.parseOrNull(p.jid) } catch (_: Exception) { null }
+        if (!messageDb.groupStateCurrent(conversationJid) || messageDb.getGroupMembers(conversationJid).isEmpty()) {
+            val group = groupManager()?.fetchGroup(recipient.meta.masterKey)
+            if (group != null) {
+                messageDb.applyGroupState(conversationJid, group)
+            } else {
+                Log.w(TAG, "Couldn't fetch group state for ${conversationJid.take(12)}…; sending to its members as last read")
             }
-        val members = if (cachedMembers.isNotEmpty()) {
-            cachedMembers.filter { it != myAci }
-        } else {
-            val groupManager = groupManager()
-                ?: throw IllegalStateException("Group manager not ready — receiver not connected?")
-            val group = groupManager.fetchGroup(recipient.meta.masterKey)
-                ?: throw IllegalStateException("Couldn't fetch group state for $conversationJid")
-            group.title?.takeIf { it.isNotBlank() }?.let { title ->
-                messageDb.upsertConversation(jid = conversationJid, name = title, isGroup = true)
-            }
-            messageDb.updateGroupMeta(conversationJid, recipient.meta.masterKey, group.revision)
-            messageDb.updateGroupTimer(conversationJid, group.disappearingMessagesTimer?.duration ?: 0, group.revision)
-            for (memberAci in groupManager.memberAcis(group)) {
-                messageDb.upsertParticipant(conversationJid, memberAci.toString())
-            }
-            groupManager.memberAcis(group).filter { it != myAci }
         }
+        val members = messageDb.getGroupMembers(conversationJid)
+            .mapNotNull { m -> runCatching { ServiceId.ACI.parseOrNull(m.aci) }.getOrNull() }
+            .filter { it != myAci }
         if (members.isEmpty()) {
             throw IllegalStateException("Group has no other members to send to")
         }

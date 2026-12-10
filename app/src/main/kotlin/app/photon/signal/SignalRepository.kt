@@ -12,6 +12,7 @@ import app.photon.signal.db.getAciForPhone
 import app.photon.signal.db.getContact
 import app.photon.signal.db.getConversationWithContact
 import app.photon.signal.db.getConversationsWithContacts
+import app.photon.signal.db.getGroupMembers
 import app.photon.signal.db.getGroupPeople
 import app.photon.signal.db.getMessages
 import app.photon.signal.db.getReactions
@@ -40,7 +41,7 @@ class SignalRepository(
     private val sender: SignalMessageSender?,
     scope: CoroutineScope,
     localContacts: LocalContacts,
-    selfAci: () -> String?,
+    private val selfAci: () -> String?,
 ) {
     companion object {
         private const val TAG = "SignalRepository"
@@ -92,6 +93,20 @@ class SignalRepository(
                 }
             }
             .distinctUntilChanged()
+
+    /** A group member, named, for the group's info page. */
+    data class Member(val aci: String, val name: String, val admin: Boolean, val isMe: Boolean)
+
+    /**
+     * Group [conversationJid]'s members as its state last listed them (empty
+     * until it's been read), named as their chats would be, the user marked.
+     */
+    fun groupMembers(conversationJid: String): List<Member> {
+        val me = selfAci()
+        return db.getGroupMembers(conversationJid).map { m ->
+            Member(m.aci, names.person(m.aci), m.admin, isMe = m.aci == me)
+        }
+    }
 
     // Each send returns whether it went out. A message that didn't is left
     // "failed" in its thread for the user to retry.

@@ -21,7 +21,7 @@ import org.whispersystems.signalservice.internal.push.AttachmentPointer
  * SignalStorageMutes, SignalTimers and SignalEdits.
  */
 class SignalMessageDatabase(context: Context) : SQLiteOpenHelper(
-    context, DATABASE_NAME, null, 8,
+    context, DATABASE_NAME, null, 9,
 ) {
     companion object {
         const val DATABASE_NAME = "signal_messages.db"
@@ -184,6 +184,21 @@ class SignalMessageDatabase(context: Context) : SQLiteOpenHelper(
         if (oldVersion < 8) {
             upgradeToV8(db)
         }
+        if (oldVersion < 9) {
+            upgradeToV9(db)
+        }
+    }
+
+    /**
+     * v9: a group's participants are its members as its state lists them,
+     * replaced on every fetch. Until now senders were added too and no one
+     * was ever removed, so every group's state is fetched again
+     * (`timer_revision = -1`, which the members ride on) and its rows
+     * replaced; until then a send fetches it first.
+     */
+    private fun upgradeToV9(db: SQLiteDatabase) {
+        db.execSQL("UPDATE conversations SET timer_revision = -1 WHERE is_group = 1")
+        Log.i(TAG, "Signal group members to be fetched again")
     }
 
     /**
