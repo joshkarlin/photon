@@ -65,6 +65,10 @@ type Bridge struct {
 	// CheckOnWhatsApp). Nil uses the client; tests answer instead.
 	isOnWhatsApp func(ctx context.Context, phones []string) ([]types.IsOnWhatsAppResponse, error)
 
+	// groupInfoFetcher fetches a group's info for GroupMembers. Nil uses
+	// the client; tests answer instead.
+	groupInfoFetcher func(ctx context.Context, jid types.JID) (*types.GroupInfo, error)
+
 	// mediaUploader and messageSender reach WhatsApp for media sends and
 	// retries (see uploadMedia and sendWithID). Nil uses the client; tests
 	// stand in for WhatsApp instead.

@@ -123,7 +123,8 @@ class WhatsAppVoiceTest {
         state("CALL1", "ended", "rejected")
         val ended = awaitPhase(CallPhase.ENDED)
         assertEquals("Declined", ended?.endReason)
-        assertTrue(audio.stopped)
+        // Stopped once the end tone has played (at once, with no tones).
+        withTimeout(3_000) { while (!audio.stopped) kotlinx.coroutines.delay(10) }
         // It lingers, then goes.
         withTimeout(WhatsAppVoice.ENDED_LINGER_MS + 2_000) { voice.call.first { it == null } }
         Unit
@@ -222,7 +223,7 @@ class WhatsAppVoiceTest {
         bridgeOut.close()
         val ended = awaitPhase(CallPhase.ENDED)
         assertEquals("Call dropped", ended?.endReason)
-        assertTrue(audio.stopped)
+        withTimeout(3_000) { while (!audio.stopped) kotlinx.coroutines.delay(10) }
     }
 
     @Test
@@ -296,5 +297,58 @@ class WhatsAppVoiceTest {
         state("R3", "ended", "accepted_elsewhere")
         withTimeout(3_000) { voice.ringing.first { "R3" !in it } }
         assertEquals("Answered on another device", WhatsAppVoice.endReasonText("accepted_elsewhere"))
+    }
+
+    class FakeTones : CallTonesPort {
+        val events = mutableListOf<String>()
+        var pendingEnd: (() -> Unit)? = null
+        override fun startRingback() { events += "ringback" }
+        override fun stopRingback() { if (events.lastOrNull() == "ringback") events += "stop ringback" }
+        override fun playEnd(then: () -> Unit) { events += "end"; pendingEnd = then }
+        override fun cancelEnd() { pendingEnd?.invoke(); pendingEnd = null }
+    }
+
+    @Test
+    fun anOutgoingCallRingsBackUntilAnsweredAndEndsWithATone() = runBlocking {
+        val tones = FakeTones()
+        voice = WhatsAppVoice(context, client, scope, tones) { onMic -> FakeAudio(onMic).also { audio = it } }
+        voice.start()
+        val placing = async { voice.place(alice) }
+        val req = nextRequest()
+        bridgePrints("""{"id":"${req.str("id")}","type":"voice_call_response","payload":{"call_id":"OUT2"}}""")
+        assertTrue(placing.await())
+        assertEquals(listOf("ringback"), tones.events)
+
+        // The far end ringing is our call ringing, not a call to answer.
+        state("OUT2", "ringing")
+        withTimeout(3_000) { voice.call.first { it?.farEndRinging == true } }
+        assertTrue(voice.ringing.value.isEmpty())
+
+        state("OUT2", "active")
+        awaitPhase(CallPhase.ACTIVE)
+        assertEquals(listOf("ringback", "stop ringback"), tones.events)
+
+        state("OUT2", "ended", "hangup")
+        awaitPhase(CallPhase.ENDED)
+        assertEquals("end", tones.events.last())
+        // The audio route stays until the tone has played.
+        assertFalse(audio.stopped)
+        assertTrue(audio.muted)
+        tones.pendingEnd!!.invoke()
+        assertTrue(audio.stopped)
+    }
+
+    @Test
+    fun aCallEndedBeforeItsAnsweredStopsTheRingback() = runBlocking {
+        val tones = FakeTones()
+        voice = WhatsAppVoice(context, client, scope, tones) { onMic -> FakeAudio(onMic).also { audio = it } }
+        voice.start()
+        val placing = async { voice.place(alice) }
+        val req = nextRequest()
+        bridgePrints("""{"id":"${req.str("id")}","type":"voice_call_response","payload":{"call_id":"OUT3"}}""")
+        placing.await()
+        state("OUT3", "ended", "timeout")
+        awaitPhase(CallPhase.ENDED)
+        assertEquals(listOf("ringback", "stop ringback", "end"), tones.events)
     }
 }

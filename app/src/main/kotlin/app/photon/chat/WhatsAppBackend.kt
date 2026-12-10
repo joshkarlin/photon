@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
@@ -118,6 +119,25 @@ class WhatsAppBackend(
         return Reach.Reachable(jid, existing = result["existing"]?.jsonPrimitive?.booleanOrNull == true)
     }
 
+    // The members WhatsApp lists now; offline, the people seen in the chat.
+    override suspend fun groupMembers(jid: String): List<GroupMember> {
+        val seen = participantNames(jid).first()
+        val response = try {
+            withTimeout(REACH_TIMEOUT_MS) { bridge.groupMembers(jid) }
+        } catch (e: CancellationException) {
+            if (e !is TimeoutCancellationException) throw e
+            null
+        } catch (_: Exception) {
+            null
+        }
+        val members = response?.takeIf { it.string("error") == null }?.payload?.get("members") as? JsonArray
+            ?: return seen.map { (member, name) -> GroupMember(member, name) }
+        return whatsAppGroupMembers(members) { member, bridgeName ->
+            if (bridgeName == null) seen[member] ?: repository.names.person(member, null)
+            else repository.names.person(member, bridgeName)
+        }
+    }
+
     // A mark-read whose receipt failed goes out again once WhatsApp is back.
     override val reconnects: Flow<Unit> = bridge.whatsappState.filter { it == "connected" }.map { }
 
@@ -150,3 +170,17 @@ class WhatsAppBackend(
         const val REACH_TIMEOUT_MS = 10_000L
     }
 }
+
+/** The bridge's `group_members` list, each named by [name] (jid, the bridge's name or null). */
+internal fun whatsAppGroupMembers(members: JsonArray, name: (String, String?) -> String): List<GroupMember> =
+    members.mapNotNull { element ->
+        val o = element as? JsonObject ?: return@mapNotNull null
+        val jid = o["jid"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        val me = o["me"]?.jsonPrimitive?.booleanOrNull == true
+        GroupMember(
+            jid = jid,
+            name = if (me) "You" else name(jid, o["name"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }),
+            admin = o["admin"]?.jsonPrimitive?.booleanOrNull == true,
+            isMe = me,
+        )
+    }

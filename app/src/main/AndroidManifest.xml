@@ -4,6 +4,7 @@
 
     <!-- sdk-ui declares these for its QR scanner, which Photon does not use. -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.CAMERA" tools:node="remove" />
     <uses-feature android:name="android.hardware.camera" tools:node="remove" />
 

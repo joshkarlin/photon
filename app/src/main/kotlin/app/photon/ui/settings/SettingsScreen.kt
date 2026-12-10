@@ -3,21 +3,26 @@ package app.photon.ui.settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import app.photon.ui.call.CallScreenAccess
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
+import app.photon.data.CallSounds
 import app.photon.data.ComposeStyle
 import app.photon.data.KeyboardStyle
 import app.photon.data.NotificationLevel
 import app.photon.data.PhotonPreferences
 import app.photon.data.ScrollDial
 import app.photon.service.BridgeClient
+import app.photon.service.CallSoundsPreview
 import app.photon.service.GoBridge
 import app.photon.service.Sessions
 import app.photon.service.WhatsAppUpdate
@@ -35,7 +40,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-private enum class Page { HOME, CONNECTIONS, WHATSAPP, SIGNAL, CHAT, STORAGE }
+private enum class Page { HOME, CONNECTIONS, WHATSAPP, SIGNAL, CHAT, CALLS, STORAGE }
 
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onResetWhatsApp: () -> Unit = {}, onResetSignal: () -> Unit = {}) {
@@ -47,6 +52,7 @@ fun SettingsScreen(onBack: () -> Unit, onResetWhatsApp: () -> Unit = {}, onReset
         Page.WHATSAPP -> WhatsAppPage(onBack = { page = Page.CONNECTIONS }, onReset = onResetWhatsApp)
         Page.SIGNAL -> SignalPage(onBack = { page = Page.CONNECTIONS }, onReset = onResetSignal)
         Page.CHAT -> ChatPage(onBack = { page = Page.HOME })
+        Page.CALLS -> CallsPage(onBack = { page = Page.HOME })
         Page.STORAGE -> StoragePage(onBack = { page = Page.HOME })
     }
 }
@@ -68,6 +74,7 @@ private fun SettingsHomeContent(version: String?, onBack: () -> Unit, onNav: (Pa
     MenuScreen("Settings", onBack) {
         MenuRow("Connections") { onNav(Page.CONNECTIONS) }
         MenuRow("Chat") { onNav(Page.CHAT) }
+        MenuRow("Calls") { onNav(Page.CALLS) }
         MenuRow("Storage") { onNav(Page.STORAGE) }
         if (version != null) {
             LightText(
@@ -263,28 +270,23 @@ private fun ChatPage(onBack: () -> Unit) {
     // Null until read, so no default flashes before the stored value.
     val showThumbnails = prefs.showThumbnails.collectAsState(initial = null).value
     val messageLevel = prefs.messageLevel.collectAsState(initial = null).value
-    val callLevel = prefs.callLevel.collectAsState(initial = null).value
     val scrollDial = prefs.scrollDial.collectAsState(initial = null).value
     val composeStyle = prefs.composeStyle.collectAsState(initial = null).value
     val keyboardStyle = prefs.keyboardStyle.collectAsState(initial = null).value
 
     BackHandler { onBack() }
-    if (showThumbnails == null || messageLevel == null || callLevel == null || scrollDial == null ||
-        composeStyle == null || keyboardStyle == null
-    ) {
+    if (showThumbnails == null || messageLevel == null || scrollDial == null || composeStyle == null || keyboardStyle == null) {
         MenuScreen("Chat", onBack) {}
         return
     }
     ChatSettingsContent(
         messageLevel = messageLevel,
-        callLevel = callLevel,
         showThumbnails = showThumbnails,
         scrollDial = scrollDial,
         composeStyle = composeStyle,
         keyboardStyle = keyboardStyle,
         onBack = onBack,
         onCycleMessages = { scope.launch { prefs.setMessageLevel(messageLevel.next()) } },
-        onCycleCalls = { scope.launch { prefs.setCallLevel(callLevel.next()) } },
         onToggleThumbnails = { scope.launch { prefs.setShowThumbnails(!showThumbnails) } },
         onCycleScrollDial = { scope.launch { prefs.setScrollDial(scrollDial.next()) } },
         onCycleComposeStyle = { scope.launch { prefs.setComposeStyle(composeStyle.next()) } },
@@ -292,22 +294,16 @@ private fun ChatPage(onBack: () -> Unit) {
     )
 }
 
-/**
- * Settings › Chat. Messages and Calls are how each kind of notification
- * alerts (Sound / Vibrate / Silent / Off), so calls can still come through
- * with messages off.
- */
+/** Settings › Chat. Messages is how message notifications alert (Sound / Vibrate / Silent / Off). */
 @Composable
 internal fun ChatSettingsContent(
     messageLevel: NotificationLevel,
-    callLevel: NotificationLevel,
     showThumbnails: Boolean,
     scrollDial: ScrollDial,
     composeStyle: ComposeStyle,
     keyboardStyle: KeyboardStyle,
     onBack: () -> Unit,
     onCycleMessages: () -> Unit,
-    onCycleCalls: () -> Unit,
     onToggleThumbnails: () -> Unit,
     onCycleScrollDial: () -> Unit,
     onCycleComposeStyle: () -> Unit,
@@ -315,11 +311,74 @@ internal fun ChatSettingsContent(
 ) {
     MenuScreen("Chat", onBack) {
         MenuRow("Messages", sentenceCase(messageLevel.label), onClick = onCycleMessages)
-        MenuRow("Calls", sentenceCase(callLevel.label), onClick = onCycleCalls)
         MenuRow("Thumbnails", if (showThumbnails) "On" else "Off", onClick = onToggleThumbnails)
         MenuRow("Scroll Dial", sentenceCase(scrollDial.label), onClick = onCycleScrollDial)
         MenuRow("Compose", sentenceCase(composeStyle.label), onClick = onCycleComposeStyle)
         MenuRow("Keyboard", sentenceCase(keyboardStyle.label), onClick = onCycleKeyboardStyle)
+    }
+}
+
+// ─── Calls Settings ─────────────────────────────────────────────
+
+@Composable
+private fun CallsPage(onBack: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val prefs = remember { PhotonPreferences(context) }
+
+    // Null until read, so no default flashes before the stored value.
+    val callLevel = prefs.callLevel.collectAsState(initial = null).value
+    val callSounds = prefs.callSounds.collectAsState(initial = null).value
+
+    // Re-read on every return, as the user may have just switched it in Android's settings.
+    var callScreen by remember { mutableStateOf(CallScreenAccess.of(context)) }
+    LifecycleResumeEffect(Unit) {
+        callScreen = CallScreenAccess.of(context)
+        onPauseOrDispose {}
+    }
+
+    BackHandler { onBack() }
+    DisposableEffect(Unit) { onDispose { CallSoundsPreview.stop() } }
+    if (callLevel == null || callSounds == null) {
+        MenuScreen("Calls", onBack) {}
+        return
+    }
+    CallsSettingsContent(
+        callLevel = callLevel,
+        callSounds = callSounds,
+        callScreen = callScreen,
+        onBack = onBack,
+        onCycleCalls = { scope.launch { prefs.setCallLevel(callLevel.next()) } },
+        onCycleCallSounds = {
+            val next = callSounds.next()
+            CallSoundsPreview.play(context, next)
+            scope.launch { prefs.setCallSounds(next) }
+        },
+        onCallScreen = { callScreen.settingsIntent(context)?.let { context.startActivity(it) } },
+    )
+}
+
+/**
+ * Settings › Calls. Notifications is how ringing, missed and group-call
+ * notifications alert, apart from messages, so calls can still come
+ * through with messages off. Sounds are heard while calling and as a call
+ * ends; picking a set plays it.
+ */
+@Composable
+internal fun CallsSettingsContent(
+    callLevel: NotificationLevel,
+    callSounds: CallSounds,
+    callScreen: CallScreenAccess,
+    onBack: () -> Unit,
+    onCycleCalls: () -> Unit,
+    onCycleCallSounds: () -> Unit,
+    onCallScreen: () -> Unit,
+) {
+    MenuScreen("Calls", onBack) {
+        MenuRow("Notifications", sentenceCase(callLevel.label), onClick = onCycleCalls)
+        MenuRow("Sounds", callSounds.label, onClick = onCycleCallSounds)
+        // LightOS shows no other app's notifications, so a ringing call has to open its own page.
+        MenuRow("Call Screen", callScreen.value, onClick = onCallScreen.takeIf { callScreen != CallScreenAccess.ON })
     }
 }
 
@@ -394,23 +453,35 @@ private fun SettingsHomePreview() = PhotonTheme {
 @Composable
 private fun ChatSettingsPreview() = PhotonTheme { ChatSettingsSample() }
 
-/** Settings › Chat with messages off and calls on vibrate. */
+/** Settings › Chat with messages off. */
 @Composable
 internal fun ChatSettingsSample() {
     ChatSettingsContent(
         messageLevel = NotificationLevel.OFF,
-        callLevel = NotificationLevel.VIBRATE,
         showThumbnails = false,
         scrollDial = ScrollDial.MEDIUM,
         composeStyle = ComposeStyle.INLINE,
         keyboardStyle = KeyboardStyle.SYSTEM,
         onBack = {},
         onCycleMessages = {},
-        onCycleCalls = {},
         onToggleThumbnails = {},
         onCycleScrollDial = {},
         onCycleComposeStyle = {},
         onCycleKeyboardStyle = {},
+    )
+}
+
+@Preview(name = "Settings – calls", widthDp = 360, heightDp = 413, showBackground = true, backgroundColor = 0xFF000000)
+@Composable
+private fun CallsSettingsPreview() = PhotonTheme {
+    CallsSettingsContent(
+        callLevel = NotificationLevel.VIBRATE,
+        callSounds = CallSounds.ANALOG,
+        callScreen = CallScreenAccess.NEEDS_OVERLAY,
+        onBack = {},
+        onCycleCalls = {},
+        onCycleCallSounds = {},
+        onCallScreen = {},
     )
 }
 

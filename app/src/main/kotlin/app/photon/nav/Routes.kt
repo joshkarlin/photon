@@ -11,6 +11,12 @@ object Routes {
     /** One conversation, on any platform. */
     const val CHAT = "chat/{platform}/{jid}"
 
+    /**
+     * A chat's info page ([info]); a person's from a group has their [name]
+     * and `member=true`, which adds Message.
+     */
+    const val INFO = "info/{platform}/{jid}?name={name}&member={member}"
+
     const val PLATFORMS = "platforms"
 
     /** Chats archived on the user's phone, every platform's ([openArchived]). */
@@ -26,6 +32,9 @@ object Routes {
     fun chats(filter: Platform?) = if (filter == null) "chats" else "chats?platform=${filter.name}"
 
     fun chat(platform: Platform, jid: String) = "chat/${platform.name}/${Uri.encode(jid)}"
+
+    fun info(platform: Platform, jid: String, name: String? = null, member: Boolean = false): String =
+        "info/${platform.name}/${Uri.encode(jid)}?member=$member" + (name?.let { "&name=${Uri.encode(it)}" } ?: "")
 
     fun contact(phone: String, name: String) = "contact/$phone/$name"
 

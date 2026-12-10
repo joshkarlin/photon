@@ -75,6 +75,26 @@ class CallActivity : ComponentActivity() {
             }
 
         const val EXTRA_PLACE_CALL = "app.photon.extra.PLACE_CALL"
+
+        /**
+         * Opens a ringing call's page from the background. LightOS shows no
+         * other app's notifications, so neither the ringing notification nor
+         * (with the phone in use) its full-screen intent is seen: the page
+         * must open itself, which Android allows from the background only
+         * with "display over other apps" (SYSTEM_ALERT_WINDOW; see
+         * [CallScreenAccess]).
+         */
+        fun openRinging(context: Context, jid: String, callId: String) {
+            if (!android.provider.Settings.canDrawOverlays(context)) {
+                android.util.Log.w("PhotonService", "Can't open the ringing page: display over other apps is off")
+                return
+            }
+            try {
+                context.startActivity(intent(context, jid, CallRequest.Ring(callId)))
+            } catch (e: RuntimeException) {
+                android.util.Log.w("PhotonService", "Couldn't open the ringing page", e)
+            }
+        }
     }
 }
 

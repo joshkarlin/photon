@@ -39,13 +39,13 @@ class ChatScreenTest {
         status = if (fromMe) MessageStatus.SENT else MessageStatus.UNREAD,
     )
 
-    private val contacts = mutableListOf<Pair<String, String>>()
+    private var infoOpened = 0
 
     private fun show(fake: FakeChatBackend, backend: ChatBackend = fake) {
         fake.conversations.value = listOf(FakeChatBackend.conversation(JID, "Mum"))
         rule.setContent {
             PhotonTheme {
-                ChatScreen(backend, JID, onContact = { phone, name -> contacts += phone to name }, onBack = {})
+                ChatScreen(backend, JID, onBack = {}, onInfo = { infoOpened++ })
             }
         }
         // The input appears once the compose settings have loaded.
@@ -67,11 +67,11 @@ class ChatScreenTest {
     }
 
     @Test
-    fun theTitleOpensTheContactEditorWithTheChatsNumber() {
+    fun theTitleOpensTheChatsInfo() {
         val backend = FakeChatBackend(Platform.SIGNAL, FakeChatBackend.FULL, phone = "+447700900123")
         show(backend)
         rule.onNodeWithText("Mum").performClick()
-        assertEquals(listOf("+447700900123" to "Mum"), contacts)
+        assertEquals(1, infoOpened)
         assertEquals(listOf(JID to false), backend.opened)
     }
 
@@ -106,7 +106,7 @@ class ChatScreenTest {
         val backend = FakeChatBackend(Platform.SMS, FakeChatBackend.TEXT_ONLY, phone = JID)
         backend.newChatTitles[JID] = "Mo Salah"
         rule.setContent {
-            PhotonTheme { ChatScreen(backend, JID, onContact = { _, _ -> }, onBack = {}) }
+            PhotonTheme { ChatScreen(backend, JID, onBack = {}) }
         }
         rule.waitUntil(5_000) { rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Mo Salah").assertExists()

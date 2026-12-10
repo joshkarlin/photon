@@ -315,6 +315,11 @@ class BridgeClient(private val bridge: GoBridge) {
         })
     }
 
+    /** A group's members, fetched from WhatsApp: `members` of {jid, name, admin, me}. */
+    suspend fun groupMembers(jid: String): BridgeEvent {
+        return request("group_members", buildJsonObject { put("jid", jid) })
+    }
+
     suspend fun requestPairingCode(phone: String): BridgeEvent {
         return request("get_pairing_code", buildJsonObject {
             put("phone", phone)

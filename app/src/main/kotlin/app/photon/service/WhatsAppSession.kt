@@ -1,5 +1,6 @@
 package app.photon.service
 
+import app.photon.ui.call.CallActivity
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
@@ -243,12 +244,14 @@ class WhatsAppSession internal constructor(
             "call_incoming" -> {
                 val convJid = evt.string("conversation_jid") ?: return
                 val isVideo = evt.boolean("is_video") == true
+                // meowcaller answers 1:1 voice calls; video and group calls ring only.
+                val answerCallId = evt.string("call_id")?.takeIf { evt.boolean("answerable") == true }
                 NotificationHelper.showIncomingCall(
                     context, callerName(evt, convJid), Platform.WHATSAPP, convJid,
                     isVideo = isVideo,
-                    // meowcaller answers 1:1 voice calls; video and group calls ring only.
-                    answerCallId = evt.string("call_id")?.takeIf { evt.boolean("answerable") == true },
+                    answerCallId = answerCallId,
                 )
+                if (answerCallId != null) CallActivity.openRinging(context, convJid, answerCallId)
             }
             "call_ended" -> {
                 val convJid = evt.string("conversation_jid") ?: return

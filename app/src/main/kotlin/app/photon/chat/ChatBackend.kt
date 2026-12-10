@@ -10,6 +10,7 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 
 /**
  * One messaging platform as the chat screens use it. Each session wraps its
@@ -36,6 +37,14 @@ interface ChatBackend {
 
     /** A group's sender names by JID, resolved again as names are learned. */
     fun participantNames(jid: String): Flow<Map<String, String>>
+
+    /**
+     * A group's members, for its info page, names resolved. By default the
+     * people Photon has seen in it ([participantNames]); a platform that can
+     * ask for its real membership does. Throws [ChatBackendException].
+     */
+    suspend fun groupMembers(jid: String): List<GroupMember> =
+        participantNames(jid).first().map { (member, name) -> GroupMember(member, name) }
 
     suspend fun sendText(jid: String, text: String, replyToId: String?)
 
@@ -121,6 +130,12 @@ data class ChatCapabilities(
     /** Whether a DM can be called from Photon (WhatsApp, through meowcaller). */
     val voiceCalls: Boolean = false,
 )
+
+/**
+ * One member of a group ([ChatBackend.groupMembers]). [jid] is the DM to
+ * open with them, [isMe] the user.
+ */
+data class GroupMember(val jid: String, val name: String, val admin: Boolean = false, val isMe: Boolean = false)
 
 /** Whether a person can be messaged on a platform ([ChatBackend.reach]). */
 sealed interface Reach {

@@ -26,26 +26,26 @@ import kotlinx.coroutines.launch
 fun ChatScreen(
     platform: Platform,
     jid: String,
-    onContact: (phone: String, name: String) -> Unit,
     onBack: () -> Unit,
     onCall: () -> Unit = {},
+    onInfo: () -> Unit = {},
 ) {
     val backend = Sessions.backend(platform) ?: return
-    ChatScreen(backend, jid, onContact, onBack, onCall)
+    ChatScreen(backend, jid, onBack, onCall, onInfo)
 }
 
 /**
  * A conversation through its platform's [backend]: the shared thread
  * ([ChatScreenContent]) with what the platform supports, the media viewer,
- * and the contact editor from a DM's title.
+ * and the chat's info page from its title.
  */
 @Composable
 internal fun ChatScreen(
     backend: ChatBackend,
     jid: String,
-    onContact: (phone: String, name: String) -> Unit,
     onBack: () -> Unit,
     onCall: () -> Unit = {},
+    onInfo: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val capabilities = backend.capabilities
@@ -117,11 +117,10 @@ internal fun ChatScreen(
             { message, forEveryone -> act { backend.delete(jid, message.id, forEveryone) } }
         } else null,
         canDeleteForEveryone = capabilities.deleteForEveryone,
-        // A DM's title opens the contact editor with its number, looked up
-        // when tapped (Signal learns numbers from contact sync).
-        onTitleClick = if (!isGroup && capabilities.contactEditing && backend.mayHaveContactPhone(jid)) {
-            { backend.contactPhone(jid)?.let { phone -> onContact(phone, title) } }
-        } else null,
+        // The title opens the chat's info page: a group's members, or what
+        // can be done with the person. A DM with neither a call nor a number
+        // (an SMS from "HSBC UK") has nothing to show.
+        onTitleClick = if (isGroup || capabilities.voiceCalls || backend.mayHaveContactPhone(jid)) onInfo else null,
         supportsReply = capabilities.reply,
         onCall = if (!isGroup && capabilities.voiceCalls) onCall else null,
         disappearingSeconds = conversation?.disappearingSeconds ?: 0,

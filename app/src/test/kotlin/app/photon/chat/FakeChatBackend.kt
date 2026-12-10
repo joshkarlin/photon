@@ -59,6 +59,10 @@ internal class FakeChatBackend(
 
     override fun contactPhone(jid: String) = phone
 
+    var members: List<GroupMember>? = null
+    override suspend fun groupMembers(jid: String): List<GroupMember> =
+        members ?: throw ChatBackendException("offline")
+
     /** This one with a header, as Signal's safety-number notice. */
     fun withHeader(header: String): ChatBackend = object : ChatBackend by this {
         @Composable

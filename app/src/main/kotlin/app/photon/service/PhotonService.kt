@@ -118,7 +118,11 @@ class PhotonService : Service() {
             if (!onCall) return
             onCall = false
             lastNotifiedStatus = null
+            // The call has its own id: re-posting id 1 on the hidden service
+            // channel doesn't replace a shown notification, which left
+            // "On a call" up after the call. Cancel it outright instead.
             startForeground(NOTIFICATION_ID, buildNotification("Running"), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            getSystemService(NotificationManager::class.java).cancel(CALL_NOTIFICATION_ID)
             return
         }
         val name = whatsapp.repository.names.title(
@@ -145,7 +149,7 @@ class PhotonService : Service() {
             .build()
         try {
             startForeground(
-                NOTIFICATION_ID, notification,
+                CALL_NOTIFICATION_ID, notification,
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE,
             )
             onCall = true
@@ -197,5 +201,7 @@ class PhotonService : Service() {
     private companion object {
         const val TAG = "PhotonService"
         const val NOTIFICATION_ID = 1
+        // Untagged, so apart from NotificationHelper's per-chat ids.
+        const val CALL_NOTIFICATION_ID = 5
     }
 }

@@ -50,6 +50,8 @@ func (b *Bridge) handleRequest(ctx context.Context, msg Envelope) Envelope {
 		payload, err = b.handleVoiceRequest(ctx, msg.Type, msg.Payload)
 	case "check_on_whatsapp":
 		payload, err = b.handleCheckOnWhatsApp(ctx, msg.Payload)
+	case "group_members":
+		payload, err = b.handleGroupMembers(ctx, msg.Payload)
 	default:
 		err = fmt.Errorf("unknown request type: %s", msg.Type)
 	}

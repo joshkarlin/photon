@@ -4,6 +4,39 @@ Fixes that are implemented (with tests where practical) but not yet confirmed on
 
 Each check has an id (A1, W3, …) so a result can be reported in one line, for example "W3 fails: no missed-call row".
 
+## Start here (v0.6.0-rc.3)
+
+1. [C5](#c5-call-sounds) The ringback while calling, the end tone, and Settings › Calls › Sounds.
+2. [C6](#c6-no-on-a-call-left-after-a-call) No "On a call" notification after a call.
+3. [I1](#i1-a-chats-info-page) Tap a chat's title: its info page.
+4. [I2](#i2-a-groups-members) A group's members, and calling or messaging one.
+5. [C1](#c1-answer-a-whatsapp-voice-call) The call page's bottom bar and the Call Screen setting.
+
+## v0.6.0-rc.3
+
+### Calls
+
+#### C5. Call sounds
+- **Do:** call someone from a WhatsApp DM and let it ring, then have them answer; hang up. Then Settings › Calls › Sounds: tap through the sets.
+- **Expect:** a ringback from the moment the call is placed (Analog by default: a soft double ring), on the earpiece, louder on SPEAKER. "calling…" becomes "ringing…" once their phone rings. The ringback stops when they answer. As the call ends, the end tone plays once, then the page closes. Each tap in Settings plays the new set's ringback, then its end tone.
+- **Caveats:** a decline or no answer plays the end tone too.
+
+#### C6. No "On a call" left after a call
+- **Was:** after a call ended, Android's notifications still showed "<name> · WhatsApp, On a call".
+- **Do:** make or answer a call, hang up, and check the notification shade (`adb shell dumpsys notification | grep -A12 pkg=app.photon`).
+- **Expect:** the call's notification goes when the call ends.
+
+### Chat info
+
+#### I1. A chat's info page
+- **Do:** in a WhatsApp DM, a Signal DM and an SMS chat, tap the name at the top.
+- **Expect:** a page titled with the name (with "muted" or "disappearing 1 week" beneath when true). WhatsApp: Call, Call by Phone (the number), Add Contact or Edit Contact. Signal and SMS: no Call. Call by Phone opens LightOS Phone with the number filled in, not calling yet. Call places a WhatsApp call. Back returns to the chat. In a DM, tapping a "Missed voice call" line calls them back.
+
+#### I2. A group's members
+- **Do:** in a WhatsApp group and a Signal group, tap the group name. Tap a member.
+- **Expect:** WhatsApp: "N members" under the name, every current member by name (admins marked "admin"), you last and greyed. A member's page has Message (opens your DM with them), Call, Call by Phone and the contact row. Signal: the people Photon has seen in the group.
+- **Caveats:** WhatsApp offline lists only people seen in the chat. Signal's list may include people who have left.
+
 ## Start here (v0.6.0-rc.1)
 
 WhatsApp calls are new and only tested off the phone. Someone else must call your WhatsApp number: your own phone shares the account, so it can't call the LP3. Watch `adb logcat -s GoBridge PhotonService | grep -iE "voice|call"` while testing.
@@ -22,7 +55,8 @@ WhatsApp calls are new and only tested off the phone. Someone else must call you
 - **Do:** have someone call your WhatsApp number (a voice call, one to one), three times: with the LP3 locked (fingerprint lock on), with Photon open, and with another app open. Answer from whatever appears. Once, wait 5–10 seconds before answering.
 - **Expect:**
   - Locked: the screen turns on and shows the ringing page (the caller, "incoming call", DECLINE and ANSWER) over the lock screen, without unlocking. After the call it returns to the lock screen.
-  - Photon open: the ringing page opens by itself. Another app open: a notification with Decline and Answer.
+  - Photon open or another app open: the ringing page opens by itself. This needs Settings › Calls › Call Screen to read "On"; otherwise tap it and allow what it names.
+  - A live call's bottom bar fits: the mic icon, END and the speaker icon, with "muted · speaker" under the time.
   - **Was (rc.1):** only a notification, even locked, and nothing in Photon to answer with.
   - Tapping the notification also opens the ringing page.
   - Answering asks for the microphone the first time, then shows "connecting…", then a running m:ss. Your main phone stops ringing.
