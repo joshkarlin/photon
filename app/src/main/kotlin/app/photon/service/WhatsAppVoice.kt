@@ -36,6 +36,7 @@ data class VoiceCall(
     val speaker: Boolean = false,
     val activeSince: Long? = null,
     val endReason: String? = null,
+    val farEndRinging: Boolean = false,
 )
 
 /**
@@ -51,10 +52,11 @@ class WhatsAppVoice internal constructor(
     private val context: Context,
     private val bridge: BridgeClient,
     private val scope: CoroutineScope,
+    private val tones: CallTonesPort = SilentCallTones,
     private val audioFactory: (onMic: (String) -> Unit) -> CallAudioPort,
 ) {
     constructor(context: Context, bridge: BridgeClient, scope: CoroutineScope) :
-        this(context, bridge, scope, { onMic -> AndroidCallAudio(CallAudio(context, onMic)) })
+        this(context, bridge, scope, CallTones(context, scope), { onMic -> AndroidCallAudio(CallAudio(context, onMic)) })
 
     private val _call = MutableStateFlow<VoiceCall?>(null)
     val call: StateFlow<VoiceCall?> = _call
@@ -126,6 +128,8 @@ class WhatsAppVoice internal constructor(
     suspend fun place(jid: String): Boolean = withContext(NonCancellable) {
         if (_call.value.let { it != null && it.phase != CallPhase.ENDED }) return@withContext false
         val placing = begin(VoiceCall("", jid, outgoing = true, phase = CallPhase.CALLING)) ?: return@withContext false
+        // Until it's answered: without it, calling sounds like nothing is happening.
+        tones.startRingback()
         request {
             bridge.placeVoiceCall(jid).also { resp ->
                 resp.string("call_id")?.takeIf { it.isNotEmpty() }?.let { id -> named(placing, id) }
@@ -185,6 +189,8 @@ class WhatsAppVoice internal constructor(
     // Starts audio for a new call; null (and the call ended) if the mic won't open.
     private fun begin(call: VoiceCall): VoiceCall? {
         clearJob?.cancel()
+        // The last call's end tone holds its audio until it finishes.
+        tones.cancelEnd()
         audio?.stop()
         _call.value = call
         val a = audioFactory { pcm -> _call.value?.callId?.takeIf { it.isNotEmpty() }?.let { bridge.sendVoiceMic(it, pcm) } }
@@ -215,11 +221,16 @@ class WhatsAppVoice internal constructor(
         val state = evt.string("state")
         // Only an end stops a call ringing: meowcaller may start its media
         // (connecting, even active) while it still rings.
+        val current = _call.value
+        // An outgoing call reports "ringing" too, once the far end rings.
+        val ours = current != null && current.outgoing &&
+            (current.callId == id || (current.callId.isEmpty() && evt.string("conversation_jid") == current.conversationJid))
         when (state) {
-            "ringing" -> evt.string("conversation_jid")?.let { _ringing.value += id to it }
+            "ringing" -> if (ours) _call.update { c -> if (c != null && c.phase != CallPhase.ENDED) c.copy(farEndRinging = true) else c }
+                else evt.string("conversation_jid")?.let { _ringing.value += id to it }
             "ended" -> _ringing.value -= id
         }
-        val current = _call.value ?: return
+        if (current == null) return
         // An outgoing call's events can come before the bridge's reply names it.
         if (current.callId.isEmpty() && current.outgoing && evt.string("conversation_jid") == current.conversationJid) {
             named(current, id)
@@ -232,17 +243,25 @@ class WhatsAppVoice internal constructor(
                 else -> c
             }
         }
+        if (state == "active" && _call.value?.callId == id) tones.stopRingback()
         if (state == "ended" && _call.value?.callId == id) end(endReasonText(evt.string("reason")))
     }
 
     private fun end(reason: String) {
-        audio?.stop()
+        tones.stopRingback()
+        val a = audio
         audio = null
         var changed = false
         val ended = _call.updateAndGet { c ->
             if (c == null || c.phase == CallPhase.ENDED) c else c.copy(phase = CallPhase.ENDED, endReason = reason).also { changed = true }
         }
-        if (!changed || ended == null) return
+        if (!changed || ended == null) {
+            a?.stop()
+            return
+        }
+        // The end tone plays on the call's audio route, which it keeps until done.
+        a?.muted = true
+        tones.playEnd { a?.stop() }
         clearJob?.cancel()
         clearJob = scope.launch {
             delay(ENDED_LINGER_MS)

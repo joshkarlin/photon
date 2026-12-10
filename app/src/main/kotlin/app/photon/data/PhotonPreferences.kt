@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.map
 internal val Context.dataStore: DataStore<Preferences> by preferencesDataStore("photon_prefs")
 
 /**
- * How notifications alert: Settings › Chat › Messages and Calls each pick
+ * How notifications alert: Settings › Chat › Messages and Settings › Calls › Notifications each pick
  * one. Each level but [OFF] posts to its own channel (`PhotonApp`), because a
  * channel's sound, vibration and importance are fixed once it exists.
  *
@@ -127,6 +127,28 @@ enum class KeyboardStyle(val label: String) {
     }
 }
 
+/**
+ * Settings › Calls › Sounds: the ringback heard while calling and the
+ * tone as a call ends, played by `CallTones`. Each set is synthesised by
+ * `tools/call-tones/make_tones.py` into `res/raw/call_<set>_*.ogg`.
+ */
+enum class CallSounds(val label: String) {
+    ANALOG("Analog"),
+    PULSE("Pulse"),
+    MARIMBA("Marimba"),
+    BREATH("Breath"),
+    ARCADE("Arcade"),
+    CAT("Cat");
+
+    fun next(): CallSounds = entries[(ordinal + 1) % entries.size]
+
+    companion object {
+        val DEFAULT = ANALOG
+
+        fun resolve(stored: String?): CallSounds = entries.firstOrNull { it.name == stored } ?: DEFAULT
+    }
+}
+
 class PhotonPreferences(private val context: Context) {
 
     private val maxMessagesKey = intPreferencesKey("max_messages")
@@ -135,6 +157,7 @@ class PhotonPreferences(private val context: Context) {
     // Messages keeps the key from when it was the one NOTIFICATIONS setting.
     private val messageLevelKey = stringPreferencesKey("notification_level")
     private val callLevelKey = stringPreferencesKey("call_level")
+    private val callSoundsKey = stringPreferencesKey("call_sounds")
     private val scrollDialKey = stringPreferencesKey("scroll_dial")
     private val composeStyleKey = stringPreferencesKey("compose_style")
     private val keyboardStyleKey = stringPreferencesKey("keyboard_style")
@@ -150,10 +173,17 @@ class PhotonPreferences(private val context: Context) {
     /** Settings › Chat › Messages: how message notifications alert. */
     val messageLevel: Flow<NotificationLevel> = context.dataStore.data.map(::messageLevelOf)
 
-    /** Settings › Chat › Calls: how ringing, missed and group-call notifications alert. */
+    /** Settings › Calls › Notifications: how ringing, missed and group-call notifications alert. */
     val callLevel: Flow<NotificationLevel> = context.dataStore.data.map {
         NotificationLevel.resolveCalls(it[callLevelKey], messageLevelOf(it))
     }
+    /** Settings › Calls › Sounds. */
+    val callSounds: Flow<CallSounds> = context.dataStore.data.map { CallSounds.resolve(it[callSoundsKey]) }
+
+    suspend fun setCallSounds(value: CallSounds) {
+        context.dataStore.edit { it[callSoundsKey] = value.name }
+    }
+
     val scrollDial: Flow<ScrollDial> = context.dataStore.data.map {
         ScrollDial.resolve(it[scrollDialKey], it[legacyChatScrollSpeedKey], it[legacyMenuScrollSpeedKey])
     }

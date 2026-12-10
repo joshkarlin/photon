@@ -13,6 +13,7 @@ import androidx.navigation.navArgument
 import app.photon.data.model.Platform
 import app.photon.service.Sessions
 import app.photon.ui.chat.ArchivedChatsScreen
+import app.photon.ui.chat.ChatInfoScreen
 import app.photon.ui.chat.ChatListScreen
 import app.photon.ui.chat.ChatScreen
 import app.photon.ui.contact.ContactScreen
@@ -136,6 +137,36 @@ fun PhotonNavGraph(
                 platform = platform,
                 jid = jid,
                 onCall = { context.startActivity(CallActivity.intent(context, jid, CallRequest.Place)) },
+                onInfo = { navController.navigate(Routes.info(platform, jid)) },
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable(
+            route = Routes.INFO,
+            arguments = listOf(
+                navArgument("platform") { type = NavType.StringType },
+                navArgument("jid") { type = NavType.StringType },
+                navArgument("name") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+                navArgument("member") {
+                    type = NavType.BoolType
+                    defaultValue = false
+                },
+            ),
+        ) { backStackEntry ->
+            val platform = Routes.platformOf(backStackEntry.arguments?.getString("platform")) ?: return@composable
+            val jid = Uri.decode(backStackEntry.arguments?.getString("jid") ?: "")
+            ChatInfoScreen(
+                platform = platform,
+                jid = jid,
+                name = backStackEntry.arguments?.getString("name")?.let(Uri::decode),
+                member = backStackEntry.arguments?.getBoolean("member") == true,
+                onMessage = ::openChat,
+                onCall = { callee -> context.startActivity(CallActivity.intent(context, callee, CallRequest.Place)) },
+                onMember = { member, name -> navController.navigate(Routes.info(platform, member, name, member = true)) },
                 onContact = { phone, name ->
                     navController.navigate(Routes.contact(Uri.encode(phone), Uri.encode(name)))
                 },

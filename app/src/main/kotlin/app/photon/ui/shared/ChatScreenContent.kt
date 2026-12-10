@@ -324,6 +324,8 @@ internal fun ChatThread(
                                 }
                             },
                             onRetry = onRetry?.let { cb -> { cb(msg.id) } },
+                            // A call line in a chat Photon can call calls back.
+                            onCallBack = onCall,
                         )
                     }
                 }
@@ -393,9 +395,10 @@ private fun MessageItem(
     onLongPress: (() -> Unit)?,
     onReplyPreviewTap: (() -> Unit)?,
     onRetry: (() -> Unit)?,
+    onCallBack: (() -> Unit)? = null,
 ) {
     if (isCall(msg)) {
-        CallRow(msg, onLongPress = onLongPress)
+        CallRow(msg, onClick = onCallBack, onLongPress = onLongPress)
         return
     }
     if (isSystem(msg)) {

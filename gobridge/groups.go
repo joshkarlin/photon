@@ -105,6 +105,13 @@ func (b *Bridge) groupEntry(jid types.JID, needAdmins bool) cachedGroupName {
 	if groupInfo.Name == "" {
 		b.log.Warnf("GetGroupInfo returned empty name for %s", key)
 	}
+	return b.cacheGroupInfo(jid, groupInfo, fetchedAt)
+}
+
+// cacheGroupInfo records fetched group info: its timer, and its subject
+// and admins in the cache. fetchedAt is when the fetch began.
+func (b *Bridge) cacheGroupInfo(jid types.JID, groupInfo *types.GroupInfo, fetchedAt int64) cachedGroupName {
+	key := jid.String()
 	b.applyGroupTimer(jid, groupInfo, fetchedAt)
 	entry := cachedGroupName{name: groupInfo.Name, admins: map[string]bool{}, fetched: time.Now()}
 	for _, p := range groupInfo.Participants {

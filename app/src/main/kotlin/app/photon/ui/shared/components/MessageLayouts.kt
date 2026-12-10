@@ -365,10 +365,11 @@ fun SystemRow(msg: Message) {
 
 /**
  * A call log entry: one centred line, e.g. "Missed voice call · 14:02". No
- * reply or reaction; long-press offers delete only.
+ * reply or reaction; long-press offers delete only. A tap calls back
+ * ([onClick]) where the chat can be called.
  */
 @Composable
-fun CallRow(msg: Message, onLongPress: (() -> Unit)? = null) {
+fun CallRow(msg: Message, onClick: (() -> Unit)? = null, onLongPress: (() -> Unit)? = null) {
     LightText(
         text = "${formatContent(msg)} · ${formatMessageTime(msg.timestamp)}",
         variant = LightTextVariant.Detail,
@@ -376,7 +377,7 @@ fun CallRow(msg: Message, onLongPress: (() -> Unit)? = null) {
         align = TextAlign.Center,
         modifier = Modifier
             .fillMaxWidth()
-            .lightCombinedClickable(onClick = {}, onLongClick = onLongPress),
+            .lightCombinedClickable(onClick = onClick ?: {}, onLongClick = onLongPress),
     )
 }
 

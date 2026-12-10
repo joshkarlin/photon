@@ -26,6 +26,13 @@ adb install -r app-release.apk
 
 `-r` upgrades an existing install in place and keeps your chats and links. Downgrading isn't supported: an older build can't open the newer Signal database.
 
+### Upgrading to 0.6.0
+
+No re-pair is needed.
+
+- **Allow the call screen**: LightOS shows no other app's notifications, so for a WhatsApp call to ring on screen, open Settings › Calls › Call Screen and allow what it names (display over other apps, then full-screen notifications).
+- **Calls have their own settings page**: Settings › Calls holds Notifications (the old Settings › Chat › Calls), Sounds and Call Screen.
+
 ### Upgrading to 0.5.0
 
 No re-pair is needed.
@@ -212,7 +219,8 @@ This section lists open bugs and by-design limitations, one line each. Fixes wai
 
 ### Limitations
 
-- **WhatsApp calls are voice and one-to-one only**: video and group calls ring but can't be answered in Photon. Signal calls can't be answered at all.
+- **WhatsApp calls are voice and one-to-one only**: video and group calls ring but can't be answered in Photon. Signal calls can't be answered or placed at all; a Signal chat offers Call by Phone instead.
+- **Signal group members can be out of date**: a Signal group's info page lists everyone Photon has seen in the group, including people who have since left.
 - **Calls placed from Photon aren't in the chat**: a WhatsApp call you make from Photon leaves no call row in the thread.
 - **WhatsApp calls rely on an unofficial library**: [meowcaller](https://github.com/purpshell/meowcaller), pinned at its last commit on upstream whatsmeow. A WhatsApp protocol change or a whatsmeow update can break calls.
 - **Signal call edge cases**: a hangup that arrives without its offer is ignored, outgoing calls placed on the primary aren't recorded, and clearing the call log on the primary doesn't clear Photon's call rows.

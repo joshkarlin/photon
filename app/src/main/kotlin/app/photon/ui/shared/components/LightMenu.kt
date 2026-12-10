@@ -23,13 +23,14 @@ import com.thelightphone.sdk.ui.lightClickable
 
 /**
  * A LightOS-style menu page: top bar (Back on the left when [onBack] is set,
- * centred [title]) over a scrolling column of [MenuRow]s ([PageScrollView])
+ * centred [title], with [subtitle] in Detail beneath it) over a scrolling column of [MenuRow]s ([PageScrollView])
  * that the scroll dial steps through.
  */
 @Composable
 fun MenuScreen(
     title: String?,
     onBack: (() -> Unit)?,
+    subtitle: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scrollState = rememberScrollState()
@@ -41,7 +42,7 @@ fun MenuScreen(
     ) {
         LightTopBar(
             leftButton = onBack?.let(::backButton),
-            center = title?.let { LightTopBarCenter.Text(it) },
+            center = title?.let { if (subtitle != null) LightTopBarCenter.TwoLineDetail(it, subtitle) else LightTopBarCenter.Text(it) },
         )
         PageScrollView(modifier = Modifier.weight(1f), scrollState = scrollState, content = content)
     }

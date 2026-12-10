@@ -69,7 +69,7 @@ object NotificationHelper {
 
     fun isVisible(conversationJid: String): Boolean = visibleConversation == conversationJid
 
-    // Settings › Chat › Messages and Calls, cached so posting doesn't wait on
+    // Settings › Chat › Messages and Settings › Calls › Notifications, cached so posting doesn't wait on
     // DataStore. Null while nothing keeps them current.
     @Volatile private var cachedMessageLevel: NotificationLevel? = null
     @Volatile private var cachedCallLevel: NotificationLevel? = null

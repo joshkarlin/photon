@@ -33,6 +33,7 @@ import app.photon.ui.shared.components.backButton
 import app.photon.ui.theme.PhotonGrid
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
+import com.thelightphone.sdk.ui.LightIcons
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightThemeTokens
@@ -161,8 +162,11 @@ fun CallScreen(
                     variant = LightTextVariant.Copy,
                     align = TextAlign.Center,
                 )
-                if (live && current!!.muted) {
-                    LightText("muted", variant = LightTextVariant.Detail, lighten = true, align = TextAlign.Center)
+                if (live) {
+                    val notes = listOfNotNull("muted".takeIf { current!!.muted }, "speaker".takeIf { current!!.speaker })
+                    if (notes.isNotEmpty()) {
+                        LightText(notes.joinToString(" · "), variant = LightTextVariant.Detail, lighten = true, align = TextAlign.Center)
+                    }
                 }
             }
         }
@@ -185,9 +189,19 @@ fun CallScreen(
         } else if (live) {
             LightBottomBar(
                 items = listOf(
-                    LightBarButton.Text(text = if (current!!.muted) "UNMUTE" else "MUTE", onClick = { voice?.setMuted(!current.muted) }),
+                    // Icons, as three words don't fit the LP3's bar. Each shows
+                    // the state it's in; the lines above say so in words.
+                    LightBarButton.LightIcon(
+                        icon = if (current!!.muted) LightIcons.MUTE else LightIcons.MICROPHONE,
+                        contentDescription = if (current.muted) "Unmute" else "Mute",
+                        onClick = { voice?.setMuted(!current.muted) },
+                    ),
                     LightBarButton.Text(text = "END", onClick = { voice?.hangUp() }),
-                    LightBarButton.Text(text = if (current.speaker) "EARPIECE" else "SPEAKER", onClick = { voice?.setSpeaker(!current.speaker) }),
+                    LightBarButton.LightIcon(
+                        icon = if (current.speaker) LightIcons.SPEAKER_ON else LightIcons.SPEAKER,
+                        contentDescription = if (current.speaker) "Earpiece" else "Speaker",
+                        onClick = { voice?.setSpeaker(!current.speaker) },
+                    ),
                 ),
             )
         }
@@ -206,8 +220,9 @@ private fun callStatus(call: VoiceCall?, request: CallRequest): String {
         }
     }
     return when (call.phase) {
-        CallPhase.CALLING -> "calling…"
-        CallPhase.CONNECTING -> "connecting…"
+        CallPhase.CALLING -> if (call.farEndRinging) "ringing…" else "calling…"
+        // An outgoing call's media can start before it's answered.
+        CallPhase.CONNECTING -> if (call.outgoing && call.farEndRinging) "ringing…" else "connecting…"
         CallPhase.ACTIVE -> elapsed(call.activeSince ?: SystemClock.elapsedRealtime())
         CallPhase.ENDED -> call.endReason ?: "Call ended"
     }
