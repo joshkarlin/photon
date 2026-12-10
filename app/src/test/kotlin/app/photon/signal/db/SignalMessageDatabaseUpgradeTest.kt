@@ -130,7 +130,7 @@ class SignalMessageDatabaseUpgradeTest {
 
         val db = SignalMessageDatabase(context)
         try {
-            assertEquals(8, db.readableDatabase.version)
+            assertEquals(9, db.readableDatabase.version)
             val dm = db.getConversation("aci-dm")
             assertEquals(false, dm?.isMuted)
             assertEquals(2, dm?.unreadCount)
@@ -186,7 +186,7 @@ class SignalMessageDatabaseUpgradeTest {
 
         val db = SignalMessageDatabase(context)
         try {
-            assertEquals(8, db.readableDatabase.version)
+            assertEquals(9, db.readableDatabase.version)
             assertEquals("Minutes.pdf", db.getMessage("aci-dm_1_a")?.textBody)
             assertEquals("see attached", db.getMessage("aci-dm_2_b")?.textBody)
             assertNull(db.getMessage("aci-dm_3_c")?.textBody)
@@ -204,7 +204,7 @@ class SignalMessageDatabaseUpgradeTest {
             assertEquals(MessageStatus.UNREAD, db.getMessage("aci-dm_1_a")?.status)
 
             // Every group's state (and so its timer) is fetched once.
-            assertFalse(db.groupTimerCurrent("grp"))
+            assertFalse(db.groupStateCurrent("grp"))
             assertEquals(listOf("grp"), db.getGroupsNeedingMetadataRefresh().map { it.first })
 
             // Storage is read again from scratch.
@@ -297,9 +297,9 @@ class SignalMessageDatabaseUpgradeTest {
 
         val db = SignalMessageDatabase(context)
         try {
-            assertEquals(8, db.readableDatabase.version)
+            assertEquals(9, db.readableDatabase.version)
             assertNull(db.chatTimer("aci-dm"))
-            assertFalse(db.groupTimerCurrent("grp"))
+            assertFalse(db.groupStateCurrent("grp"))
             assertNull(db.chatTimer("grp"))
             assertEquals(listOf("grp"), db.getGroupsNeedingMetadataRefresh().map { it.first })
             val dm = db.getConversation("aci-dm")
@@ -322,6 +322,35 @@ class SignalMessageDatabaseUpgradeTest {
                 setOf("expire_timer" to false, "expire_timer_version" to false),
                 columns(db.readableDatabase, "conversations").filter { it.first.startsWith("expire_timer") }.toSet(),
             )
+        } finally {
+            db.close()
+        }
+    }
+
+    /**
+     * v8 → v9: senders were stored as group members and no one was removed,
+     * so every group's state is read again, its members replaced; until
+     * then a send fetches it first. DMs and the stored rows are untouched.
+     */
+    @Test
+    fun upgradeToV9FetchesEveryGroupsMembersAgain() {
+        SignalMessageDatabase(context).use { v8 ->
+            v8.upsertConversation(jid = "aci-dm", name = null, isGroup = false)
+            v8.upsertConversation(jid = "grp", name = "Climbing", isGroup = true)
+            v8.updateGroupMeta("grp", ByteArray(32) { 1 }, 4)
+            v8.updateGroupTimer("grp", 0, 4)
+            v8.upsertParticipant("grp", "aci-left")
+            assertTrue(v8.groupStateCurrent("grp"))
+            v8.writableDatabase.version = 8
+        }
+
+        val db = SignalMessageDatabase(context)
+        try {
+            assertEquals(9, db.readableDatabase.version)
+            assertFalse(db.groupStateCurrent("grp"))
+            assertTrue(db.groupStateCurrent("aci-dm"))
+            assertEquals(listOf("grp"), db.getGroupsNeedingMetadataRefresh().map { it.first })
+            assertEquals(listOf("aci-left"), db.getGroupMembers("grp").map { it.aci })
         } finally {
             db.close()
         }

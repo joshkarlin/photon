@@ -44,6 +44,16 @@ class SignalBackend(
 
     override fun participantNames(jid: String): Flow<Map<String, String>> = repository.participantNames(jid)
 
+    // The members the group's state last listed, with its admins and the
+    // user; a group not read yet falls back to the people seen in it.
+    override suspend fun groupMembers(jid: String): List<GroupMember> {
+        val members = backendCall("Members not available") {
+            withContext(Dispatchers.IO) { repository.groupMembers(jid) }
+        }
+        if (members.isEmpty()) return super.groupMembers(jid)
+        return members.map { GroupMember(it.aci, it.name, admin = it.admin, isMe = it.isMe) }
+    }
+
     override suspend fun sendText(jid: String, text: String, replyToId: String?) {
         succeed("Message not sent") { repository.sendMessage(jid, text, replyToId) }
     }

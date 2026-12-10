@@ -8,12 +8,11 @@ import app.photon.signal.db.deleteMessagesByPrefix
 import app.photon.signal.db.getConversation
 import app.photon.signal.db.getGroupMeta
 import app.photon.signal.db.getMessage
-import app.photon.signal.db.groupTimerCurrent
+import app.photon.signal.db.groupStateCurrent
 import app.photon.signal.db.insertMessage
 import app.photon.signal.db.markOutgoingSent
 import app.photon.signal.db.setExpiresIn
 import app.photon.signal.db.updateConversationLastMessage
-import app.photon.signal.db.updateGroupTimer
 import app.photon.signal.db.updateMessageStatus
 import app.photon.signal.db.upsertConversation
 import app.photon.signal.db.upsertReaction
@@ -167,9 +166,10 @@ class SignalMessageSender internal constructor(
      * version could change the chat's timer). The row disappears after it
      * once sent.
      *
-     * A group whose timer wasn't read at its latest revision (never, or
+     * A group whose state wasn't read at its latest revision (never, or
      * before a group change) is fetched first, so a message sent right
-     * after a timer change carries the new one; if it can't be fetched now,
+     * after a timer change carries the new one (and goes to the members
+     * the fetch lists); if it can't be fetched now,
      * the last timer read goes (groups ignore message timers, so it can't
      * change the group's setting). While a chat's timer isn't known at all
      * (a DM Photon hasn't learned it for, a group never read) the message
@@ -178,11 +178,9 @@ class SignalMessageSender internal constructor(
      * that could tell Photon is often offline.
      */
     private fun sendTimer(messageId: String, recipient: Recipient): ChatTimer {
-        if (recipient is Recipient.Group && !messageDb.groupTimerCurrent(recipient.conversationJid)) {
+        if (recipient is Recipient.Group && !messageDb.groupStateCurrent(recipient.conversationJid)) {
             groupManager()?.fetchGroup(recipient.meta.masterKey)?.let { group ->
-                messageDb.updateGroupTimer(
-                    recipient.conversationJid, group.disappearingMessagesTimer?.duration ?: 0, group.revision,
-                )
+                messageDb.applyGroupState(recipient.conversationJid, group)
             }
         }
         val timer = timerToSend(messageDb.chatTimer(recipient.conversationJid))

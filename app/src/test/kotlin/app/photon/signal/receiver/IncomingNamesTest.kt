@@ -3,7 +3,8 @@ package app.photon.signal.receiver
 import android.util.Base64
 import app.photon.signal.EarlyReadCache
 import app.photon.signal.db.getConversation
-import app.photon.signal.db.getParticipants
+import app.photon.signal.db.getGroupMembers
+import app.photon.signal.db.getGroupPeople
 import app.photon.signal.db.updateContactPhone
 import app.photon.signal.db.updateContactProfileName
 import app.photon.signal.db.upsertConversation
@@ -80,6 +81,9 @@ class IncomingNamesTest {
         receive("see you at 8", 1_700_000_000_000, groupId)
 
         assertEquals(listOf("message:$group:Climbing:Mum: see you at 8"), fx.notifier.events)
-        assertEquals(listOf(mum to null), fx.db.getParticipants(group).map { it.jid to it.displayName })
+        // Named from the message, but not stored as a member: only the
+        // group's state says who's in it.
+        assertEquals(listOf(mum), fx.db.getGroupPeople(group).map { it.first })
+        assertEquals(emptyList(), fx.db.getGroupMembers(group))
     }
 }

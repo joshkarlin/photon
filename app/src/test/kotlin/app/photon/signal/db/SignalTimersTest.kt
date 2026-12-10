@@ -123,11 +123,11 @@ class SignalTimersTest {
     /** A group's first read is silent (a new group, or every group after the upgrade); a change after it shows. */
     @Test
     fun aGroupTimerComesFromItsStateAndOnlyAChangeShows() {
-        assertFalse(db.groupTimerCurrent(group))
+        assertFalse(db.groupStateCurrent(group))
         assertNull(db.chatTimer(group))
 
         assertFalse(db.updateGroupTimer(group, week, revision = 3, nowSeconds = now / 1000))
-        assertTrue(db.groupTimerCurrent(group))
+        assertTrue(db.groupStateCurrent(group))
         assertEquals(ChatTimer(week, 1), db.chatTimer(group))
         assertEquals(emptyList(), lines(group))
 
@@ -145,15 +145,15 @@ class SignalTimersTest {
     fun aGroupTimerIsStaleOnceTheRevisionMoves() {
         db.updateGroupMeta(group, ByteArray(32) { 1 }, 3)
         db.updateGroupTimer(group, week, revision = 3)
-        assertTrue(db.groupTimerCurrent(group))
+        assertTrue(db.groupStateCurrent(group))
         assertEquals(ChatTimer(week, 1), db.chatTimer(group))
 
         db.updateGroupMeta(group, ByteArray(32) { 1 }, 4)
-        assertFalse(db.groupTimerCurrent(group))
+        assertFalse(db.groupStateCurrent(group))
         assertEquals(ChatTimer(week, 1), db.chatTimer(group))
 
         db.updateGroupTimer(group, 3_600, revision = 4)
-        assertTrue(db.groupTimerCurrent(group))
+        assertTrue(db.groupStateCurrent(group))
         assertEquals(ChatTimer(3_600, 1), db.chatTimer(group))
     }
 
@@ -186,8 +186,8 @@ class SignalTimersTest {
 
     @Test
     fun aChatThatIsntAGroupNeedsNoGroupTimer() {
-        assertTrue(db.groupTimerCurrent(alice))
-        assertTrue(db.groupTimerCurrent("no-such-chat"))
+        assertTrue(db.groupStateCurrent(alice))
+        assertTrue(db.groupStateCurrent("no-such-chat"))
     }
 
     /**

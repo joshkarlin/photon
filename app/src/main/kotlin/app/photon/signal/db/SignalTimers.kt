@@ -27,7 +27,7 @@ import java.util.UUID
  * [jid]'s timer, or null when Photon doesn't know it: a chat with no row, a
  * DM whose timer hasn't been learned, or a group whose state has never been
  * read. A group read at an older revision gives the timer it had then
- * ([groupTimerCurrent] says whether it's worth reading again first): groups
+ * ([groupStateCurrent] says whether it's worth reading again first): groups
  * ignore the timer on messages, so a stale one can't change the group's
  * setting, and the message still disappears. A message to a chat with no
  * known timer goes at version 0 (ChatTimer.UNKNOWN).
@@ -97,11 +97,12 @@ fun SignalMessageDatabase.updateDmTimer(
 }
 
 /**
- * Whether group [jid]'s timer has been read at its latest revision (always
- * true for a chat that isn't a group). A group change bumps the revision,
- * so after one the timer may be stale until the group is fetched again.
+ * Whether group [jid]'s state (its timer and members, read by one fetch at
+ * `timer_revision`) has been read at its latest revision (always true for a
+ * chat that isn't a group). A group change bumps the revision, so after one
+ * the timer and members may be stale until the group is fetched again.
  */
-fun SignalMessageDatabase.groupTimerCurrent(jid: String): Boolean =
+fun SignalMessageDatabase.groupStateCurrent(jid: String): Boolean =
     readableDatabase.rawQuery("SELECT is_group, timer_revision, group_revision FROM conversations WHERE jid = ?", arrayOf(jid))
         .use { !it.moveToFirst() || it.getInt(0) == 0 || (it.getInt(1) >= 0 && it.getInt(1) >= it.getInt(2)) }
 

@@ -10,7 +10,12 @@ import app.photon.data.repository.ChatRepository
 import app.photon.service.BridgeClient
 import app.photon.service.GoBridge
 import app.photon.signal.SignalRepository
+import app.photon.signal.db.SignalGroupMember
 import app.photon.signal.db.SignalMessageDatabase
+import app.photon.signal.db.insertIncomingMessage
+import app.photon.signal.db.replaceGroupMembers
+import app.photon.signal.db.updateContactProfileName
+import app.photon.signal.db.upsertConversation
 import app.photon.signal.store.PhotonIdentityKeyStore
 import app.photon.signal.store.SignalProtocolDatabase
 import app.photon.sms.SmsRepository
@@ -159,11 +164,11 @@ class ChatBackendTest {
 
     // ─── Signal ─────────────────────────────────────────────────────
 
-    private fun signal(): SignalBackend {
-        val db = SignalMessageDatabase(context).also { closeables += it }
+    private fun signal(db: SignalMessageDatabase = SignalMessageDatabase(context), selfAci: String? = null): SignalBackend {
+        closeables += db
         val protocolDb = SignalProtocolDatabase(context).also { closeables += it }
         // No sender: every send reports it didn't go out.
-        val repository = SignalRepository(db, null, scope, contacts) { null }
+        val repository = SignalRepository(db, null, scope, contacts) { selfAci }
         return SignalBackend(repository, MutableStateFlow("disconnected"), PhotonIdentityKeyStore(protocolDb)) { null }
     }
 
@@ -176,6 +181,37 @@ class ChatBackendTest {
         assertEquals("Download not available", assertFailsWith<ChatBackendException> { backend.downloadMedia("x") }.message)
         // Nothing waiting to sync: marking read succeeds without a sender.
         backend.markRead("alice", listOf("x"))
+    }
+
+    @Test
+    fun signalGroupMembersAreTheGroupStatesWithAdminsAndTheUser() = runBlocking<Unit> {
+        val me = "00000000-0000-4000-8000-00000000000a"
+        val alice = "00000000-0000-4000-8000-00000000a11c"
+        val bob = "00000000-0000-4000-8000-000000000b0b"
+        val db = SignalMessageDatabase(context)
+        db.upsertConversation(jid = "grp", name = "Climbing", isGroup = true)
+        db.updateContactProfileName(alice, "Alice")
+        db.replaceGroupMembers("grp", 1, listOf(SignalGroupMember(me), SignalGroupMember(alice, admin = true)))
+        // Bob wrote once but isn't a member.
+        db.insertIncomingMessage(id = "${bob}_1_a", conversationJid = "grp", senderJid = bob, timestamp = 1, contentType = "text", textBody = "hi")
+        val backend = signal(db, selfAci = me)
+
+        val members = backend.groupMembers("grp")
+
+        assertEquals(setOf(me, alice), members.map { it.jid }.toSet())
+        assertEquals(listOf(alice), members.filter { it.admin }.map { it.jid })
+        assertEquals(listOf(me), members.filter { it.isMe }.map { it.jid })
+        assertEquals("Alice", members.single { it.jid == alice }.name)
+    }
+
+    @Test
+    fun aSignalGroupNotReadYetListsThePeopleSeenInIt() = runBlocking<Unit> {
+        val bob = "00000000-0000-4000-8000-000000000b0b"
+        val db = SignalMessageDatabase(context)
+        db.upsertConversation(jid = "grp", name = "Climbing", isGroup = true)
+        db.insertIncomingMessage(id = "${bob}_1_a", conversationJid = "grp", senderJid = bob, timestamp = 1, contentType = "text", textBody = "hi")
+
+        assertEquals(listOf(bob), signal(db).groupMembers("grp").map { it.jid })
     }
 
     // ─── SMS ────────────────────────────────────────────────────────
