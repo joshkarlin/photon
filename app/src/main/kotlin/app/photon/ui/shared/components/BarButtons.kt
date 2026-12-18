@@ -9,17 +9,6 @@ fun backButton(onBack: () -> Unit): LightBarButton =
     LightBarButton.LightIcon(icon = LightIcons.BACK, onClick = onBack, contentDescription = "Back")
 
 /**
- * A top bar's right-hand icon (Call, Save). The SDK draws every bar icon in
- * a 2-unit box, but the Back chevron fills only 73% of its box's height
- * (58px) while Call and Save fill all of theirs (80px), so at the default
- * size they stood 38% taller than Back. At 1.5 units they match it.
- */
-internal const val TOP_BAR_ICON_UNITS = 1.5f
-
-fun topBarIcon(icon: LightIconConfiguration, contentDescription: String, onClick: (() -> Unit)?): LightBarButton =
-    LightBarButton.LightIcon(icon = icon, onClick = onClick, contentDescription = contentDescription, sizeUnits = TOP_BAR_ICON_UNITS)
-
-/**
  * Voice note, the same in the inline bar and the full-screen thread's bottom
  * bar: the microphone reads as "record".
  */

@@ -8,7 +8,6 @@ Each check has an id (A1, W3, …) so a result can be reported in one line, for 
 
 1. [C7](#c7-a-ringing-call-has-no-back) A ringing call has no Back.
 2. [C8](#c8-the-chat-list-shows-a-call-under-way) The chat list shows a call under way, and returns to it.
-3. [U1](#u1-top-right-icons-match-back) The phone and Save icons match Back's height.
 
 ## v0.6.1
 
@@ -22,13 +21,6 @@ Each check has an id (A1, W3, …) so a result can be reported in one line, for 
 #### C8. The chat list shows a call under way
 - **Do:** on a call (one you placed and one you answered), press Back. Then, in a chat with someone else, tap the phone icon. Also leave a ringing page with the home button and open Photon.
 - **Expect:** the top of the chat list reads "on a call · <name> · m:ss", ticking ("calling <name>…" before they answer). Tapping it returns to the call page. The phone icon opens the call under way rather than a second call. A ringing call shows "incoming call · <name>", which opens the ringing page. The line goes when the call ends.
-
-### Layout
-
-#### U1. Top-right icons match Back
-- **Was:** the phone icon top right in a WhatsApp chat stood 80px tall against the Back chevron's 58px.
-- **Do:** open a WhatsApp DM, and a photo in any chat.
-- **Expect:** the phone icon (chat) and the Save arrow (photo) are about as tall as Back, on the same centre line.
 
 ## v0.6.0
 
