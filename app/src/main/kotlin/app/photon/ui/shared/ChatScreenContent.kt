@@ -56,6 +56,7 @@ import app.photon.ui.shared.components.startsBurst
 import app.photon.ui.theme.PhotonGrid
 import com.thelightphone.sdk.ui.LightIcon
 import com.thelightphone.sdk.ui.LightBarButton
+import com.thelightphone.sdk.ui.LightBarButtonDefaults
 import com.thelightphone.sdk.ui.LightIcons
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
@@ -436,7 +437,7 @@ private fun ReplyChip(label: String, onCancel: () -> Unit) {
         )
         LightIcon(
             icon = LightIcons.CLOSE,
-            size = 1.5f,
+            size = LightBarButtonDefaults.ICON_SIZE_UNITS,
             contentDescription = "Cancel reply",
             modifier = Modifier
                 .padding(start = 1f.gridUnitsAsDp())
