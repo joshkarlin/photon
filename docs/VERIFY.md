@@ -6,12 +6,13 @@ Each check has an id (A1, W3, …) so a result can be reported in one line, for 
 
 ## Start here (v0.6.0)
 
-WhatsApp calls need someone else to call your WhatsApp number: your own phone shares the account, so it can't call the LP3. Watch `adb logcat -s GoBridge PhotonService | grep -iE "voice|call"` while testing. Confirmed: ringing over the lock screen, answering, talking both ways, placing a call, declining, the call sounds, and the call notification clearing.
+WhatsApp calls need someone else to call your WhatsApp number: your own phone shares the account, so it can't call the LP3. Watch `adb logcat -s GoBridge PhotonService | grep -iE "voice|call"` while testing. Confirmed: ringing over the lock screen, answering, talking both ways, placing a call and cancelling it with END, declining, a caller giving up, mute and speaker, the call sounds, and the call notification clearing.
 
 1. [C1](#c1-a-call-while-photon-or-another-app-is-open-and-the-call-pages-bar) A call while Photon or another app is open, and the call page's bottom bar.
-2. [I1](#i1-a-chats-info-page) Tap a chat's title: its info page.
-3. [I2](#i2-a-groups-members) A group's members, and calling or messaging one.
-4. [S17](#s17-signal-group-members-follow-the-group) Signal group members follow the group: removed people get nothing.
+2. [C3](#c3-a-placed-call-the-other-person-declines) A placed call the other person declines.
+3. [I1](#i1-a-chats-info-page) Tap a chat's title: its info page.
+4. [I2](#i2-a-groups-members) A group's members, and calling or messaging one.
+5. [S17](#s17-signal-group-members-follow-the-group) Signal group members follow the group: removed people get nothing.
 
 ## v0.6.0
 
@@ -25,21 +26,9 @@ WhatsApp calls need someone else to call your WhatsApp number: your own phone sh
   - After hanging up, the chat shows "Voice call", not "Missed voice call", and no missed-call notification appears.
 - **Caveats:** video and group calls (ad-hoc ones too) only ring; they have no Answer.
 
-#### C2. Mute, speaker and the screen off
-- **Do:** during a call, press MUTE, then UNMUTE, then SPEAKER, then EARPIECE. Hold the phone to your ear on the earpiece. Lock the screen for 30 seconds mid-call, then unlock.
-- **Expect:**
-  - While muted the caller hears nothing and the page says "muted". SPEAKER moves the sound to the loudspeaker.
-  - On the earpiece the screen goes dark against your ear.
-  - Audio keeps flowing with the screen locked or Photon in the background.
-- **Caveats:** report choppy audio or delay with what the logcat shows; the LP3's CPU speed for the audio codec is unmeasured.
-
-#### C3. A placed call that's declined or cancelled
-- **Do:** from a one-to-one WhatsApp chat's phone icon, call someone who declines, and cancel one with END before it's answered.
-- **Expect:** A decline shows "Declined", then the page closes. END before an answer cancels it on their phone too, even pressed at once (logcat: `Hanging up call …, cancelled while it was placed`). Back leaves the call running. Group chats have no phone icon.
-
-#### C4. A call the caller gives up on
-- **Do:** open a call's ringing page and let the caller give up.
-- **Expect:** the ringing page closes by itself and the chat shows "Missed voice call".
+#### C3. A placed call the other person declines
+- **Do:** from a one-to-one WhatsApp chat's phone icon, call someone who declines.
+- **Expect:** "Declined", then the page closes. Group chats have no phone icon.
 
 ### Chat info
 
