@@ -185,17 +185,33 @@ func (m *MessageRow) insertArgs() []interface{} {
 // conversation's name and last message after the insert, as before; a row
 // left empty (last_timestamp 0) isn't listed.
 func ensureConversation(ex execer, jid string) error {
-	_, err := ex.Exec(`INSERT INTO conversations (jid, is_group) VALUES (?, ?) ON CONFLICT(jid) DO NOTHING`,
-		jid, isGroupJID(jid))
+	_, err := createConversation(ex, jid)
 	return err
+}
+
+// createConversation is ensureConversation, saying whether the row is new.
+func createConversation(ex execer, jid string) (created bool, err error) {
+	res, err := ex.Exec(`INSERT INTO conversations (jid, is_group) VALUES (?, ?) ON CONFLICT(jid) DO NOTHING`,
+		jid, isGroupJID(jid))
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
 }
 
 // InsertMessage inserts a message record, creating its conversation if it
 // has none. inserted is false when a row with the same ID already exists —
 // a redelivery of something already stored.
 func (b *Bridge) InsertMessage(msg *MessageRow) (inserted bool, err error) {
-	if err := ensureConversation(b.msgDB, msg.ConversationJID); err != nil {
+	created, err := createConversation(b.msgDB, msg.ConversationJID)
+	if err != nil {
 		return false, err
+	}
+	if created {
+		// A chat new to Photon may have been muted before pairing; take its
+		// mute before the message is announced, so it doesn't notify.
+		b.syncMutesFromStore([]string{msg.ConversationJID})
 	}
 	res, err := b.msgDB.Exec(insertMessageSQL, msg.insertArgs()...)
 	if err != nil {

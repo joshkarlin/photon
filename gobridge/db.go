@@ -98,6 +98,7 @@ var migrations = []func(b *Bridge, ctx context.Context, tx *sql.Tx) error{
 	(*Bridge).migrateViewOnce,
 	(*Bridge).migrateLocations,
 	(*Bridge).migrateArchived,
+	(*Bridge).migrateMutesFromStore,
 }
 
 // migrateMessageDB runs the migrations this database hasn't had yet.
@@ -123,6 +124,20 @@ func (b *Bridge) migrateMessageDB(ctx context.Context) error {
 	return nil
 }
 
+// migrateMutesFromStore copies every chat's mute from whatsmeow's chat
+// settings once more. migrateMutedUntil only copied them into databases it
+// added the column to, so a database made since (any pairing or reset) never
+// had the mutes WhatsApp's pairing sync stored without events: those chats
+// notified and showed no mute. syncMutesFromStore now covers new pairings.
+func (b *Bridge) migrateMutesFromStore(ctx context.Context, tx *sql.Tx) error {
+	changed, err := b.backfillMutedUntil(ctx, tx, nil)
+	if err != nil {
+		return err
+	}
+	b.log.Infof("Read the mutes of %d chats from WhatsApp's chat settings", len(changed))
+	return nil
+}
+
 // migrateMutedUntil adds muted_until: 0 = not muted, -1 = muted forever,
 // otherwise the unix second the mute ends. Builds before it kept only the
 // is_muted flag, so a timed mute never lapsed and an "always" mute could read
@@ -140,7 +155,12 @@ func (b *Bridge) migrateMutedUntil(ctx context.Context, tx *sql.Tx) error {
 	if _, err := tx.ExecContext(ctx, `UPDATE conversations SET muted_until = -1 WHERE is_muted = 1`); err != nil {
 		return err
 	}
-	return b.backfillMutedUntil(ctx, tx)
+	changed, err := b.backfillMutedUntil(ctx, tx, nil)
+	if err != nil {
+		return err
+	}
+	b.log.Infof("Backfilled mute end time for %d chats", len(changed))
+	return nil
 }
 
 // migrateIncomingReadState makes each chat's incoming rows agree with its

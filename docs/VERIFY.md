@@ -4,6 +4,21 @@ Fixes that are implemented (with tests where practical) but not yet confirmed on
 
 Each check has an id (A1, W3, …) so a result can be reported in one line, for example "W3 fails: no missed-call row".
 
+## Start here (v0.6.0-rc.4)
+
+1. [W14](#w14-whatsapp-chats-muted-before-pairing-stay-quiet) WhatsApp chats muted on the phone stay quiet, with the muted mark.
+
+## v0.6.0-rc.4
+
+### WhatsApp
+
+#### W14. WhatsApp chats muted before pairing stay quiet
+- **Was:** muted chats notified like any other, and showed no muted mark in the chat list. Mutes set on the phone before Photon was paired never reached Photon; only mutes changed afterwards did.
+- **Do:** install over rc.3 and wait for WhatsApp to connect. Look at the chat list, then have someone message a chat that's muted on your phone (and one that isn't).
+- **Expect:** every chat muted on the phone shows the muted mark (a struck speaker before the time). The muted chat's message posts no notification; the other one does. A chat's info page says "muted".
+- **Logs:** `adb logcat -s GoBridge | grep -i mute`: `Read the mutes of N chats from WhatsApp's chat settings` once after the update (migration 8); after a re-pair, `Mute of <jid> read from WhatsApp's chat settings` for each.
+- **Caveats:** a chat unmuted on the phone whose old mute whatsmeow still holds under its other JID form (LID vs phone) could come back muted once; toggling the mute on the phone fixes it.
+
 ## Start here (v0.6.0-rc.3)
 
 1. [C5](#c5-call-sounds) The ringback while calling, the end tone, and Settings › Calls › Sounds.
