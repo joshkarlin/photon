@@ -208,6 +208,17 @@ class ChatThreadInputTest {
         assertTrue(softKeyboardUp)
     }
 
+    /** The reply's X is a button like any other: the size of the input's attach (+). */
+    @Test
+    fun theReplyXIsTheSizeOfEveryOtherButton() {
+        showDm()
+        message("No rush, I'm at the bar already").performTouchInput { swipeRight() }
+        val x = described("Cancel reply").getBoundsInRoot()
+        val attach = described("Attach").getBoundsInRoot()
+        assertEquals((attach.right - attach.left).value, (x.right - x.left).value, 0.5f)
+        assertEquals((attach.bottom - attach.top).value, (x.bottom - x.top).value, 0.5f)
+    }
+
     /** Long-press opens a full-screen page of actions, which no keyboard covers. */
     @Test
     fun longPressPutsTheKeyboardAwayForTheActions() {

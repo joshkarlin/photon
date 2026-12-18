@@ -8,6 +8,7 @@ Each check has an id (A1, W3, …) so a result can be reported in one line, for 
 
 1. [C7](#c7-a-ringing-call-has-no-back) A ringing call has no Back.
 2. [C8](#c8-the-chat-list-shows-a-call-under-way) The chat list shows a call under way, and returns to it.
+3. [U14](#u14-the-replys-x-is-full-size) The reply's X is full size.
 
 ## v0.6.1
 
@@ -21,6 +22,13 @@ Each check has an id (A1, W3, …) so a result can be reported in one line, for 
 #### C8. The chat list shows a call under way
 - **Do:** on a call (one you placed and one you answered), press Back. Then, in a chat with someone else, tap the phone icon. Also leave a ringing page with the home button and open Photon.
 - **Expect:** the top of the chat list reads "on a call · <name> · m:ss", ticking ("calling <name>…" before they answer). Tapping it returns to the call page. The phone icon opens the call under way rather than a second call. A ringing call shows "incoming call · <name>", which opens the ringing page. The line goes when the call ends.
+
+### Layout
+
+#### U14. The reply's X is full size
+- **Was:** the X that cancels a reply was 1.5 units, smaller than every other button and a small tap target.
+- **Do:** in a chat, swipe a message right to reply.
+- **Expect:** the X at the right of the "Replying to …" line is drawn at the size of the bar's icons, and one tap cancels the reply. The line still fits above the input without crowding it.
 
 ## v0.6.0
 
