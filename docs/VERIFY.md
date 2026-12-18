@@ -6,40 +6,21 @@ Each check has an id (A1, W3, …) so a result can be reported in one line, for 
 
 ## Start here (v0.6.0)
 
-WhatsApp calls need someone else to call your WhatsApp number: your own phone shares the account, so it can't call the LP3. Watch `adb logcat -s GoBridge PhotonService | grep -iE "voice|call"` while testing. Confirmed: ringing over the lock screen, answering, talking both ways, placing a call and cancelling it with END, declining, a caller giving up, mute and speaker, the call sounds, and the call notification clearing.
+Everything else in 0.6.0 is confirmed on the LP3.
 
-1. [C1](#c1-a-call-while-photon-or-another-app-is-open-and-the-call-pages-bar) A call while Photon or another app is open, and the call page's bottom bar.
-2. [C3](#c3-a-placed-call-the-other-person-declines) A placed call the other person declines.
-3. [I1](#i1-a-chats-info-page) Tap a chat's title: its info page.
-4. [I2](#i2-a-groups-members) A group's members, and calling or messaging one.
-5. [S17](#s17-signal-group-members-follow-the-group) Signal group members follow the group: removed people get nothing.
+1. [C1](#c1-a-call-while-photon-is-open-and-the-call-pages-bar) A call while Photon is open, and the call page's bottom bar.
+2. [S17](#s17-signal-group-members-follow-the-group) Signal group members follow the group: removed people get nothing.
 
 ## v0.6.0
 
 ### WhatsApp calls
 
-#### C1. A call while Photon or another app is open, and the call page's bar
-- **Do:** have someone call your WhatsApp number twice: with Photon open, and with another app open. Answer one and press the mic and speaker icons.
+#### C1. A call while Photon is open, and the call page's bar
+- **Do:** have someone call your WhatsApp number with Photon open. Answer, and press the mic and speaker icons.
 - **Expect:**
-  - The ringing page opens by itself. This needs Settings › Calls › Call Screen to read "On"; otherwise tap it and allow what it names.
+  - The ringing page opens by itself.
   - A live call's bottom bar fits: the mic icon, END and the speaker icon, with "muted · speaker" under the time.
   - After hanging up, the chat shows "Voice call", not "Missed voice call", and no missed-call notification appears.
-- **Caveats:** video and group calls (ad-hoc ones too) only ring; they have no Answer.
-
-#### C3. A placed call the other person declines
-- **Do:** from a one-to-one WhatsApp chat's phone icon, call someone who declines.
-- **Expect:** "Declined", then the page closes. Group chats have no phone icon.
-
-### Chat info
-
-#### I1. A chat's info page
-- **Do:** in a WhatsApp DM, a Signal DM and an SMS chat, tap the name at the top.
-- **Expect:** a page titled with the name (with "muted" or "disappearing 1 week" beneath when true). WhatsApp: Call, Call by Phone (the number), Add Contact or Edit Contact. Signal and SMS: no Call. Call by Phone opens LightOS Phone with the number filled in, not calling yet. Call places a WhatsApp call. Back returns to the chat. In a DM, tapping a "Missed voice call" line calls them back.
-
-#### I2. A group's members
-- **Do:** in a WhatsApp group and a Signal group, tap the group name. Tap a member.
-- **Expect:** "N members" under the name, every current member by name (admins marked "admin"), you last and greyed. A member's page has Message (opens your DM with them), Call (WhatsApp only), Call by Phone and the contact row.
-- **Caveats:** WhatsApp offline lists only people seen in the chat. A Signal group whose state hasn't been read yet lists the people seen in it. Signal's membership is checked in [S17](#s17-signal-group-members-follow-the-group).
 
 ### Signal
 
@@ -51,13 +32,6 @@ WhatsApp calls need someone else to call your WhatsApp number: your own phone sh
   - The send fetches the group first (`Resolved group …` just before it) and goes to the current members only: the person removed doesn't get it (`Group send had failures` doesn't name them as unregistered or failed).
   - The info page lists the current members, the new admin marked "admin", you last. Someone who left and had written in the group still has their name on their old messages.
   - `adb shell "run-as app.photon sqlite3 databases/signal_messages.db \"SELECT jid, role FROM participants WHERE conversation_jid = '<group>'\""` matches the group's members on the primary.
-
-### WhatsApp
-
-#### W13. An unlinked WhatsApp always offers Link device
-- **Was:** after Reset, a refused connection left Settings › Connections › WhatsApp showing "Disconnected" with Refresh and Reset. Only Refresh turned it into "Not linked" with Link device.
-- **Do:** Settings › Connections › WhatsApp › Reset, confirm, then go back to Connections.
-- **Expect:** WhatsApp reads "Not linked" at once, and tapping it opens linking.
 
 ## Start here (v0.5.0-rc.4)
 
