@@ -67,7 +67,7 @@ class MediaViewerTest {
         }
         val save = rule.onNodeWithContentDescription("Save").getBoundsInRoot()
         val back = rule.onNodeWithContentDescription("Back").getBoundsInRoot()
-        assertEquals(back.top, save.top)
+        assertEquals(back.top + back.bottom, save.top + save.bottom) // one centre line
         assertTrue(save.left > 300.dp, "save $save should sit top-right")
         rule.onAllNodesWithText("SAVE TO DEVICE").assertCountEquals(0)
 

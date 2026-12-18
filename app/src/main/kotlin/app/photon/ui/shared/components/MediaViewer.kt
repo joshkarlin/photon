@@ -102,17 +102,13 @@ fun MediaViewer(
             leftButton = backButton(onDismiss),
             rightButton = localPath?.let { path ->
                 if (saved) {
-                    LightBarButton.LightIcon(LightIcons.DOWNLOADED_ARROW, onClick = null, contentDescription = "Saved")
+                    topBarIcon(LightIcons.DOWNLOADED_ARROW, "Saved", onClick = null)
                 } else {
-                    LightBarButton.LightIcon(
-                        LightIcons.DOWNLOAD_ARROW,
-                        onClick = {
-                            scope.launch {
-                                saved = withContext(Dispatchers.IO) { saveToDevice(context, path, mediaMime, fileName) }
-                            }
-                        },
-                        contentDescription = "Save",
-                    )
+                    topBarIcon(LightIcons.DOWNLOAD_ARROW, "Save") {
+                        scope.launch {
+                            saved = withContext(Dispatchers.IO) { saveToDevice(context, path, mediaMime, fileName) }
+                        }
+                    }
                 }
             },
         )

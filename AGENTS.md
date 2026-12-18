@@ -78,6 +78,7 @@ Case:
 - **Voice notes stay a top-level mic**, not in the attachment sheet, by the user's preference: inline `[+] [field] [mic/send]`, full screen `[+] [voice] [compose]`. Both use `VoiceNoteIcon` (`LightIcons.MICROPHONE`, "Voice note").
 - **Material `Icon`** draws icons that need the secondary tint (the platform icons and the muted mark in `ConversationRow`).
 - **The Faint colour** (`PhotonColors.Faint`) is beyond the SDK palette.
+- **Top-right icons are drawn at 1.5 units** (`topBarIcon`, `BarButtons.kt`), not the SDK's 2. Call and Save fill their box while the Back chevron fills 73% of its own, so at 2 units they stood 80px tall against Back's 58px.
 
 ## Architecture
 
