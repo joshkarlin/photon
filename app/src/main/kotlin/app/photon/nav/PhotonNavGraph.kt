@@ -19,7 +19,6 @@ import app.photon.ui.chat.ChatScreen
 import app.photon.ui.contact.ContactScreen
 import app.photon.ui.home.PlatformsScreen
 import app.photon.ui.newmessage.NewMessageScreen
-import app.photon.ui.call.CallRequest
 import app.photon.ui.call.CallActivity
 import app.photon.ui.settings.SettingsScreen
 import app.photon.ui.signal.SignalPairingScreen
@@ -136,7 +135,7 @@ fun PhotonNavGraph(
             ChatScreen(
                 platform = platform,
                 jid = jid,
-                onCall = { context.startActivity(CallActivity.intent(context, jid, CallRequest.Place)) },
+                onCall = { CallActivity.callOrReturn(context, jid) },
                 onInfo = { navController.navigate(Routes.info(platform, jid)) },
                 onBack = { navController.popBackStack() },
             )
@@ -165,7 +164,7 @@ fun PhotonNavGraph(
                 name = backStackEntry.arguments?.getString("name")?.let(Uri::decode),
                 member = backStackEntry.arguments?.getBoolean("member") == true,
                 onMessage = ::openChat,
-                onCall = { callee -> context.startActivity(CallActivity.intent(context, callee, CallRequest.Place)) },
+                onCall = { callee -> CallActivity.callOrReturn(context, callee) },
                 onMember = { member, name -> navController.navigate(Routes.info(platform, member, name, member = true)) },
                 onContact = { phone, name ->
                     navController.navigate(Routes.contact(Uri.encode(phone), Uri.encode(name)))

@@ -4,23 +4,25 @@ Fixes that are implemented (with tests where practical) but not yet confirmed on
 
 Each check has an id (A1, W3, …) so a result can be reported in one line, for example "W3 fails: no missed-call row".
 
-## Start here (v0.6.0)
+## Start here (v0.6.1)
 
-Everything else in 0.6.0 is confirmed on the LP3.
+1. [C7](#c7-a-ringing-call-has-no-back) A ringing call has no Back.
+2. [C8](#c8-the-chat-list-shows-a-call-under-way) The chat list shows a call under way, and returns to it.
 
-1. [C1](#c1-a-call-while-photon-is-open-and-the-call-pages-bar) A call while Photon is open, and the call page's bottom bar.
-2. [S17](#s17-signal-group-members-follow-the-group) Signal group members follow the group: removed people get nothing.
-
-## v0.6.0
+## v0.6.1
 
 ### WhatsApp calls
 
-#### C1. A call while Photon is open, and the call page's bar
-- **Do:** have someone call your WhatsApp number with Photon open. Answer, and press the mic and speaker icons.
-- **Expect:**
-  - The ringing page opens by itself.
-  - A live call's bottom bar fits: the mic icon, END and the speaker icon, with "muted · speaker" under the time.
-  - After hanging up, the chat shows "Voice call", not "Missed voice call", and no missed-call notification appears.
+#### C7. A ringing call has no Back
+- **Was:** Back on the ringing page hid it while the call rang on, with nothing on screen to answer it.
+- **Do:** have someone call your WhatsApp number. Look at the ringing page's top bar, and press the phone's back key if it has one.
+- **Expect:** no Back: only the caller's name on top, and DECLINE and ANSWER below. The back key does nothing.
+
+#### C8. The chat list shows a call under way
+- **Do:** on a call (one you placed and one you answered), press Back. Then, in a chat with someone else, tap the phone icon. Also leave a ringing page with the home button and open Photon.
+- **Expect:** the top of the chat list reads "on a call · <name> · m:ss", ticking ("calling <name>…" before they answer). Tapping it returns to the call page. The phone icon opens the call under way rather than a second call. A ringing call shows "incoming call · <name>", which opens the ringing page. The line goes when the call ends.
+
+## v0.6.0
 
 ### Signal
 
