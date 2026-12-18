@@ -305,4 +305,10 @@ Photon will remain fully on-device; a developer-operated messaging relay is out 
 
 ## License
 
-MIT
+Copyright (C) 2026 Josh Karlin
+
+Photon is free software: you can redistribute it and/or modify it under the terms of the [GNU Affero General Public License](LICENSE), version 3 or (at your option) any later version. It's distributed without any warranty; see the licence for details.
+
+Photon is AGPL because it includes [libsignal](https://github.com/signalapp/libsignal), which is AGPL-3.0. Other bundled code keeps its own licence: [whatsmeow](https://github.com/tulir/whatsmeow) (MPL-2.0), the [Light SDK](https://github.com/lightphone/light-sdk) (MIT) and [signal-service-java](https://github.com/Turasa/libsignal-service-java) (GPL-3.0).
+
+Photon isn't affiliated with or endorsed by WhatsApp, Meta, Signal or Light. WhatsApp's terms don't allow unofficial clients, so using Photon with WhatsApp may put your account at risk.
