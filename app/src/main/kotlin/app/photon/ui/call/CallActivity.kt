@@ -77,6 +77,19 @@ class CallActivity : ComponentActivity() {
         const val EXTRA_PLACE_CALL = "app.photon.extra.PLACE_CALL"
 
         /**
+         * Calls [jid], or, with a call already under way (one at a time),
+         * returns to that call's page instead.
+         */
+        fun callOrReturn(context: Context, jid: String) {
+            val live = app.photon.service.Sessions.whatsapp?.voice?.call?.value
+                ?.takeIf { it.phase != app.photon.service.CallPhase.ENDED }
+            context.startActivity(
+                if (live != null) intent(context, live.conversationJid, CallRequest.Show)
+                else intent(context, jid, CallRequest.Place),
+            )
+        }
+
+        /**
          * Opens a ringing call's page from the background. LightOS shows no
          * other app's notifications, so neither the ringing notification nor
          * (with the phone in use) its full-screen intent is seen: the page

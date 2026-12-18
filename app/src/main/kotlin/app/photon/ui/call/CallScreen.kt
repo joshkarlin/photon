@@ -3,6 +3,7 @@ package app.photon.ui.call
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.SystemClock
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -60,9 +61,11 @@ sealed interface CallRequest {
 /**
  * A WhatsApp voice call, LightOS style: Back and the person in the top bar,
  * the call's state or length in the middle, and MUTE, END and SPEAKER in the
- * bottom bar. It asks for the microphone before answering or calling. Back
- * leaves the call running (its notification returns here); the page closes
- * itself once the call has ended.
+ * bottom bar. It asks for the microphone before answering or calling. A
+ * ringing page has no Back: LightOS shows no notification to answer from,
+ * so it's ANSWER or DECLINE. Back from a call under way leaves it running;
+ * the chat list's call line returns here. The page closes itself once the
+ * call has ended.
  */
 @Composable
 fun CallScreen(
@@ -145,7 +148,13 @@ fun CallScreen(
             .fillMaxSize()
             .background(LightThemeTokens.colors.background),
     ) {
-        LightTopBar(leftButton = backButton(onBack), center = LightTopBarCenter.Text(title))
+        // A ringing call has no Back, and the back key does nothing: hidden,
+        // it would ring on with nothing on screen to answer it.
+        BackHandler(enabled = ring != null) {}
+        LightTopBar(
+            leftButton = if (ring != null) null else backButton(onBack),
+            center = LightTopBarCenter.Text(title),
+        )
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -230,7 +239,7 @@ private fun callStatus(call: VoiceCall?, request: CallRequest): String {
 
 /** m:ss since [since] ([SystemClock.elapsedRealtime]), ticking each second. */
 @Composable
-private fun elapsed(since: Long): String {
+internal fun elapsed(since: Long): String {
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     LaunchedEffect(since) {
         while (true) {
