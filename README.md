@@ -32,6 +32,9 @@ No re-pair is needed.
 
 - **Allow the call screen**: LightOS shows no other app's notifications, so for a WhatsApp call to ring on screen, open Settings › Calls › Call Screen and allow what it names (display over other apps, then full-screen notifications).
 - **Calls have their own settings page**: Settings › Calls holds Notifications (the old Settings › Chat › Calls), Sounds and Call Screen.
+- **WhatsApp chats muted before you paired are muted again**: Photon reads those mutes once on the first start after updating.
+- **Signal group members follow each group**: people who left or were removed stop getting your messages, once Photon reads the group's state.
+- **Photon is now AGPL-3.0** (see [License](#license)).
 
 ### Upgrading to 0.5.0
 
@@ -185,7 +188,8 @@ Per-platform status, Refresh Connection, and Reset (clear data + re-pair). Reset
 - [x] View-once media (WhatsApp + Signal) shows as a placeholder to open on your phone, and is never downloaded or saved
 - [x] Locations (WhatsApp): the place's name and coordinates, opened in a map app with a tap
 - [x] Archived chats (WhatsApp + Signal) follow your phone, and open from Archived in the platform picker
-- [x] Calls (WhatsApp + Signal): notifications and call rows for incoming, missed, and answered or declined on another device, including group calls, with their own Calls setting. Photon can't answer calls.
+- [x] Calls (WhatsApp + Signal): notifications and call rows for incoming, missed, and answered or declined on another device, including group calls. WhatsApp one-to-one voice calls can be answered (full screen, over the lock screen) and placed from a chat, with mute, speaker, and a choice of call sounds. Settings › Calls holds their notifications, sounds and Call Screen access.
+- [x] Chat info: tapping a chat's title shows the person or group, with Call, Call by Phone (LightOS Phone) and Add or Edit Contact. A group lists its members, each with Message and Call. Tapping a missed call in a DM calls back.
 - [x] Display names follow one policy everywhere: LP3 contact, then the platform's address book (WhatsApp's synced contact name, or the Signal primary's contact name), then a verified business name, then the profile or push name, then the formatted number. Raw ids are never shown, and edits in the LP3 Contacts app show within seconds.
 - [x] All Chats: default home view; tap the filter in the bottom bar to switch between All / SMS / WhatsApp / Signal
 - [x] Reply-to-message: swipe right on a WhatsApp or Signal message, or long-press → Reply. Quote tap scrolls to the original.
