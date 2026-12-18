@@ -47,6 +47,7 @@ import app.photon.ui.shared.components.SwipeToReply
 import app.photon.ui.shared.components.SystemRow
 import app.photon.ui.shared.components.ThreadBottomBar
 import app.photon.ui.shared.components.backButton
+import app.photon.ui.shared.components.topBarIcon
 import app.photon.ui.shared.components.isCall
 import app.photon.ui.shared.components.isSystem
 import app.photon.ui.shared.components.messageActions
@@ -274,7 +275,7 @@ internal fun ChatThread(
                 leftButton = backButton(onBack),
                 center = chatTitle(title, disappearingSeconds, onTitleClick),
                 rightButton = onCall?.let { call ->
-                    LightBarButton.LightIcon(LightIcons.CALL, onClick = call, contentDescription = "Call")
+                    topBarIcon(LightIcons.CALL, "Call", onClick = call)
                 },
             )
 
