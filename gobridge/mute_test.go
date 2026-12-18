@@ -155,3 +155,74 @@ func TestMigrateMessageDB_freshDatabase(t *testing.T) {
 		t.Errorf("user_version = %d, want %d", v, len(migrations))
 	}
 }
+
+// A full app-state sync (pairing) stores mutes in whatsmeow's chat settings
+// without an event for each. Photon must still learn them: for chats it has
+// when the sync completes, for chats a history sync adds afterwards, and for
+// a chat whose first message arrives live.
+func TestMutesFromAFullSync(t *testing.T) {
+	ctx := context.Background()
+	b := newFKClientBridge(t)
+	log := captureEvents(b)
+	forever := types.NewJID("120363000000000001", types.GroupServer)
+	timed := types.NewJID("447700900002", types.DefaultUserServer)
+	later := types.NewJID("447700900003", types.DefaultUserServer)
+	plain := types.NewJID("447700900004", types.DefaultUserServer)
+	end := time.Unix(1_900_000_000, 0)
+	b.client.Store.ChatSettings.PutMutedUntil(ctx, forever, store.MutedForever)
+	b.client.Store.ChatSettings.PutMutedUntil(ctx, timed, end)
+	b.client.Store.ChatSettings.PutMutedUntil(ctx, later, store.MutedForever)
+
+	// Chats Photon already has when regular_high's sync completes.
+	for _, jid := range []types.JID{forever, timed, plain} {
+		ensureConversation(b.msgDB, jid.String())
+	}
+	b.syncMutesFromStore(nil)
+	for jid, want := range map[types.JID]int64{forever: -1, timed: 1_900_000_000, plain: 0} {
+		if got := mutedUntilColumn(t, b, jid.String()); got != want {
+			t.Errorf("%s muted_until = %d, want %d", jid, got, want)
+		}
+	}
+	if n := len(log.ofType("conversation_updated")); n != 2 {
+		t.Errorf("%d conversation_updated events, want 2 (the chats that changed)", n)
+	}
+
+	// A chat new to Photon takes its mute with its first message, before
+	// the message is announced.
+	if _, err := b.InsertMessage(&MessageRow{ID: "m1", ConversationJID: later.String(), SenderJID: later.String(),
+		Timestamp: time.Now().Unix(), ContentType: "text", TextBody: sql.NullString{String: "hi", Valid: true}, Status: "received"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := mutedUntilColumn(t, b, later.String()); got != -1 {
+		t.Errorf("new chat muted_until = %d, want -1", got)
+	}
+
+	// An existing chat isn't re-read on each message: an unmute stays.
+	b.HandleEvent(&events.Mute{JID: later, Action: &waSyncAction.MuteAction{Muted: proto.Bool(false)}})
+	b.client.Store.ChatSettings.PutMutedUntil(ctx, later, store.MutedForever) // stale
+	b.InsertMessage(&MessageRow{ID: "m2", ConversationJID: later.String(), SenderJID: later.String(),
+		Timestamp: time.Now().Unix(), ContentType: "text", TextBody: sql.NullString{String: "again", Valid: true}, Status: "received"})
+	if got := mutedUntilColumn(t, b, later.String()); got != 0 {
+		t.Errorf("an existing chat was re-muted from the store: %d", got)
+	}
+}
+
+// Migration 8: a database made after migration 1 (a re-pair) picks up the
+// mutes the pairing sync left only in whatsmeow's chat settings.
+func TestMigrateMutesFromStore(t *testing.T) {
+	ctx := context.Background()
+	b := newClientBridge(t)
+	muted := types.NewJID("447700900005", types.DefaultUserServer)
+	b.client.Store.ChatSettings.PutMutedUntil(ctx, muted, store.MutedForever)
+	if err := b.InitMessageDB(ctx); err != nil {
+		t.Fatal(err)
+	}
+	ensureConversation(b.msgDB, muted.String())
+	b.msgDB.Exec(`PRAGMA user_version = 7`)
+	if err := b.InitMessageDB(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := mutedUntilColumn(t, b, muted.String()); got != -1 {
+		t.Errorf("muted_until = %d, want -1", got)
+	}
+}

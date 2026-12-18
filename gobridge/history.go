@@ -162,6 +162,7 @@ func (b *Bridge) handleHistorySync(evt *events.HistorySync) {
 		if conv.Archived != nil {
 			b.SetArchived(jid, conv.GetArchived(), 0)
 		}
+		b.syncMutesFromStore([]string{jid})
 
 		// Name each distinct group sender once, as live messages do, but
 		// from the contact store first: it holds their current push name,

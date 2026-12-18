@@ -42,9 +42,13 @@ func (b *Bridge) HandleEvent(evt interface{}) {
 		// as events.Contact.
 		b.log.Infof("App state sync complete: %s", v.Name)
 		go b.reconcile()
-		if v.Name == appstate.WAPatchRegularLow {
+		switch v.Name {
+		case appstate.WAPatchRegularLow:
 			// Where archive states live; stored without events too.
 			go b.syncArchivedFromStore()
+		case appstate.WAPatchRegularHigh:
+			// Where mutes live: chats muted before pairing.
+			go b.syncMutesFromStore(nil)
 		}
 	case *events.Disconnected:
 		b.log.Infof("Disconnected from WhatsApp")

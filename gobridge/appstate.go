@@ -66,27 +66,39 @@ func mutedUntil(act *waSyncAction.MuteAction) int64 {
 }
 
 // backfillMutedUntil copies each chat's mute end time from whatsmeow's chat
-// settings, for migrateMutedUntil. Without a paired session there are none
-// to copy.
-func (b *Bridge) backfillMutedUntil(ctx context.Context, tx *sql.Tx) error {
+// settings, which hold every mute WhatsApp has told this device about. A full
+// app-state sync (pairing, or recovery) stores mutes there without an event
+// for each, so this runs after one, and for the chats a history sync or a
+// first message adds. Not on every connect: a DM's stale entry under its
+// other JID form could re-mute a chat unmuted since (see storedMutedUntil).
+// only limits it to those chats (nil = all).
+// Without a paired session there are none to copy. Returns the chats whose
+// mute changed.
+func (b *Bridge) backfillMutedUntil(ctx context.Context, tx *sql.Tx, only []string) (changed []string, err error) {
 	if b.client == nil || b.client.Store.ID == nil {
-		return nil
+		return nil, nil
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT jid, muted_until FROM conversations`)
 	if err != nil {
-		return err
+		return nil, err
+	}
+	var wanted map[string]bool
+	if only != nil {
+		wanted = map[string]bool{}
+		for _, jid := range only {
+			wanted[jid] = true
+		}
 	}
 	stored := map[string]int64{}
 	for rows.Next() {
 		var jid string
 		var until int64
-		if rows.Scan(&jid, &until) == nil {
+		if rows.Scan(&jid, &until) == nil && (wanted == nil || wanted[jid]) {
 			stored[jid] = until
 		}
 	}
 	rows.Close()
 
-	fixed := 0
 	for jid, until := range stored {
 		parsed, err := types.ParseJID(jid)
 		if err != nil {
@@ -97,12 +109,33 @@ func (b *Bridge) backfillMutedUntil(ctx context.Context, tx *sql.Tx) error {
 			continue
 		}
 		if err := updateMute(tx, jid, want); err != nil {
-			return err
+			return nil, err
 		}
-		fixed++
+		changed = append(changed, jid)
 	}
-	b.log.Infof("Backfilled mute end time for %d chats", fixed)
-	return nil
+	return changed, nil
+}
+
+// syncMutesFromStore runs backfillMutedUntil and announces the chats whose
+// mute changed, so the lists show the mark and notifications follow it.
+func (b *Bridge) syncMutesFromStore(only []string) {
+	if only != nil && len(only) == 0 {
+		return
+	}
+	var changed []string
+	err := b.inTx(func(tx *sql.Tx) error {
+		var err error
+		changed, err = b.backfillMutedUntil(context.Background(), tx, only)
+		return err
+	})
+	if err != nil {
+		b.log.Errorf("Failed to read mutes: %v", err)
+		return
+	}
+	for _, jid := range changed {
+		b.log.Infof("Mute of %s read from WhatsApp's chat settings", jid)
+		b.BroadcastEvent("conversation_updated", ConversationUpdatedEvent{JID: jid})
+	}
 }
 
 // storedMutedUntil reads whatsmeow's mute for a chat. A DM's settings may sit
