@@ -4,18 +4,52 @@ Fixes that are implemented (with tests where practical) but not yet confirmed on
 
 Each check has an id (A1, W3, …) so a result can be reported in one line, for example "W3 fails: no missed-call row".
 
-## Start here (v0.6.0-rc.3)
+## Start here (v0.6.0)
 
-1. [C5](#c5-call-sounds) The ringback while calling, the end tone, and Settings › Calls › Sounds.
-2. [C6](#c6-no-on-a-call-left-after-a-call) No "On a call" notification after a call.
-3. [I1](#i1-a-chats-info-page) Tap a chat's title: its info page.
-4. [I2](#i2-a-groups-members) A group's members, and calling or messaging one.
-5. [S17](#s17-signal-group-members-follow-the-group) Signal group members follow the group: removed people get nothing.
-6. [C1](#c1-answer-a-whatsapp-voice-call) The call page's bottom bar and the Call Screen setting.
+WhatsApp calls need someone else to call your WhatsApp number: your own phone shares the account, so it can't call the LP3. Watch `adb logcat -s GoBridge PhotonService | grep -iE "voice|call"` while testing. Answering, talking both ways and placing a call are confirmed.
 
-## v0.6.0-rc.3
+1. [C1](#c1-answer-a-whatsapp-voice-call) A call rings full screen over the lock screen, and the call page's bottom bar fits.
+2. [C5](#c5-call-sounds) The ringback while calling, the end tone, and Settings › Calls › Sounds.
+3. [C6](#c6-no-on-a-call-left-after-a-call) No "On a call" notification after a call.
+4. [I1](#i1-a-chats-info-page) Tap a chat's title: its info page.
+5. [I2](#i2-a-groups-members) A group's members, and calling or messaging one.
+6. [S17](#s17-signal-group-members-follow-the-group) Signal group members follow the group: removed people get nothing.
 
-### Calls
+## v0.6.0
+
+### WhatsApp calls
+
+#### C1. Answer a WhatsApp voice call
+- **Do:** have someone call your WhatsApp number (a voice call, one to one), three times: with the LP3 locked (fingerprint lock on), with Photon open, and with another app open. Answer from whatever appears. Once, wait 5–10 seconds before answering.
+- **Expect:**
+  - Locked: the screen turns on and shows the ringing page (the caller, "incoming call", DECLINE and ANSWER) over the lock screen, without unlocking. After the call it returns to the lock screen.
+  - Photon open or another app open: the ringing page opens by itself. This needs Settings › Calls › Call Screen to read "On"; otherwise tap it and allow what it names.
+  - A live call's bottom bar fits: the mic icon, END and the speaker icon, with "muted · speaker" under the time.
+  - **Was (rc.1):** only a notification, even locked, and nothing in Photon to answer with.
+  - Tapping the notification also opens the ringing page.
+  - Answering asks for the microphone the first time, then shows "connecting…", then a running m:ss. Your main phone stops ringing.
+  - The notification becomes "<name> · WhatsApp, On a call" with Hang up.
+  - After hanging up, the chat shows "Voice call", not "Missed voice call", and no missed-call notification appears.
+  - Logcat shows `Voice: call … is ringing here` and no `decrypt callKey failed` or `raw call adapter is unavailable`.
+  - An answer sends WhatsApp's accept once: either meowcaller's `sending deferred accept`, or, when the caller's mute_v2 came before Answer, `Voice: accepted call … (its mute_v2 came before Answer)`. A call stuck on "connecting…" while the caller still rings means neither went.
+  - A call picked up on your main phone closes the ringing page at once.
+- **Caveats:** video and group calls (ad-hoc ones too) only ring; they have no Answer.
+
+#### C2. Mute, speaker and the screen off
+- **Do:** during a call, press MUTE, then UNMUTE, then SPEAKER, then EARPIECE. Hold the phone to your ear on the earpiece. Lock the screen for 30 seconds mid-call, then unlock.
+- **Expect:**
+  - While muted the caller hears nothing and the page says "muted". SPEAKER moves the sound to the loudspeaker.
+  - On the earpiece the screen goes dark against your ear.
+  - Audio keeps flowing with the screen locked or Photon in the background.
+- **Caveats:** report choppy audio or delay with what the logcat shows; the LP3's CPU speed for the audio codec is unmeasured.
+
+#### C3. A placed call that's declined or cancelled
+- **Do:** from a one-to-one WhatsApp chat's phone icon, call someone who declines, and cancel one with END before it's answered.
+- **Expect:** A decline shows "Declined", then the page closes. END before an answer cancels it on their phone too, even pressed at once (logcat: `Hanging up call …, cancelled while it was placed`). Back leaves the call running. Group chats have no phone icon.
+
+#### C4. Decline, and calls that end before you answer
+- **Do:** decline one call with the notification's Decline and one with DECLINE on the ringing page. Open another call's ringing page and let the caller give up.
+- **Expect:** a declined call stops ringing everywhere and the chat shows "Declined voice call", unread count unchanged. When the caller gives up, the ringing page closes by itself and the chat shows "Missed voice call".
 
 #### C5. Call sounds
 - **Do:** call someone from a WhatsApp DM and let it ring, then have them answer; hang up. Then Settings › Calls › Sounds: tap through the sets.
@@ -48,55 +82,6 @@ Each check has an id (A1, W3, …) so a result can be reported in one line, for 
   - The send fetches the group first (`Resolved group …` just before it) and goes to the current members only: the person removed doesn't get it (`Group send had failures` doesn't name them as unregistered or failed).
   - The info page lists the current members, the new admin marked "admin", you last. Someone who left and had written in the group still has their name on their old messages.
   - `adb shell "run-as app.photon sqlite3 databases/signal_messages.db \"SELECT jid, role FROM participants WHERE conversation_jid = '<group>'\""` matches the group's members on the primary.
-
-## Start here (v0.6.0-rc.1)
-
-WhatsApp calls are new and only tested off the phone. Someone else must call your WhatsApp number: your own phone shares the account, so it can't call the LP3. Watch `adb logcat -s GoBridge PhotonService | grep -iE "voice|call"` while testing.
-
-1. [C1](#c1-answer-a-whatsapp-voice-call) Answer a call from the notification.
-2. [C2](#c2-call-quality-mute-and-speaker) Audio both ways, MUTE and SPEAKER, the screen off.
-3. [C3](#c3-place-a-whatsapp-voice-call) Place a call from a chat.
-4. [C4](#c4-decline-and-calls-that-end-before-you-answer) Decline, and a call the caller gives up on.
-5. [W13](#w13-an-unlinked-whatsapp-always-offers-link-device) Not linked after Reset.
-
-## v0.6.0-rc.1
-
-### WhatsApp calls
-
-#### C1. Answer a WhatsApp voice call
-- **Do:** have someone call your WhatsApp number (a voice call, one to one), three times: with the LP3 locked (fingerprint lock on), with Photon open, and with another app open. Answer from whatever appears. Once, wait 5–10 seconds before answering.
-- **Expect:**
-  - Locked: the screen turns on and shows the ringing page (the caller, "incoming call", DECLINE and ANSWER) over the lock screen, without unlocking. After the call it returns to the lock screen.
-  - Photon open or another app open: the ringing page opens by itself. This needs Settings › Calls › Call Screen to read "On"; otherwise tap it and allow what it names.
-  - A live call's bottom bar fits: the mic icon, END and the speaker icon, with "muted · speaker" under the time.
-  - **Was (rc.1):** only a notification, even locked, and nothing in Photon to answer with.
-  - Tapping the notification also opens the ringing page.
-  - Answering asks for the microphone the first time, then shows "connecting…", then a running m:ss. Your main phone stops ringing.
-  - The notification becomes "<name> · WhatsApp, On a call" with Hang up.
-  - After hanging up, the chat shows "Voice call", not "Missed voice call", and no missed-call notification appears.
-  - Logcat shows `Voice: call … is ringing here` and no `decrypt callKey failed` or `raw call adapter is unavailable`.
-  - An answer sends WhatsApp's accept once: either meowcaller's `sending deferred accept`, or, when the caller's mute_v2 came before Answer, `Voice: accepted call … (its mute_v2 came before Answer)`. A call stuck on "connecting…" while the caller still rings means neither went.
-  - A call picked up on your main phone closes the ringing page at once.
-- **Caveats:** video and group calls (ad-hoc ones too) only ring; they have no Answer.
-
-#### C2. Call quality, mute and speaker
-- **Do:** during a call, talk for a minute each way. Press MUTE, then UNMUTE, then SPEAKER, then EARPIECE. Hold the phone to your ear on the earpiece. Lock the screen for 30 seconds mid-call, then unlock.
-- **Expect:**
-  - Both sides hear each other clearly, with no echo of the caller's own voice and under about half a second of delay.
-  - While muted the caller hears nothing and the page says "muted". SPEAKER moves the sound to the loudspeaker.
-  - On the earpiece the screen goes dark against your ear.
-  - Audio keeps flowing with the screen locked or Photon in the background.
-- **Caveats:** report choppy audio or delay with what the logcat shows; the LP3's CPU speed for the audio codec is unmeasured.
-
-#### C3. Place a WhatsApp voice call
-- **Do:** open a one-to-one WhatsApp chat, tap the phone icon top right, and let them answer. Also call someone who declines, and cancel one with END before it's answered.
-- **Expect:** "calling…", then a running m:ss once answered. A decline shows "Declined", then the page closes. END before an answer cancels it on their phone too, even pressed at once (logcat: `Hanging up call …, cancelled while it was placed`). Back leaves the call running. Group chats have no phone icon.
-
-#### C4. Decline, and calls that end before you answer
-- **Do:** decline one call with the notification's Decline and one with DECLINE on the ringing page. Open another call's ringing page and let the caller give up.
-- **Expect:** a declined call stops ringing everywhere and the chat shows "Declined voice call", unread count unchanged. When the caller gives up, the ringing page closes by itself and the chat shows "Missed voice call".
-
-## Unreleased
 
 ### WhatsApp
 
