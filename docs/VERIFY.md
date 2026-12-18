@@ -6,33 +6,23 @@ Each check has an id (A1, W3, …) so a result can be reported in one line, for 
 
 ## Start here (v0.6.0)
 
-WhatsApp calls need someone else to call your WhatsApp number: your own phone shares the account, so it can't call the LP3. Watch `adb logcat -s GoBridge PhotonService | grep -iE "voice|call"` while testing. Answering, talking both ways and placing a call are confirmed.
+WhatsApp calls need someone else to call your WhatsApp number: your own phone shares the account, so it can't call the LP3. Watch `adb logcat -s GoBridge PhotonService | grep -iE "voice|call"` while testing. Confirmed: ringing over the lock screen, answering, talking both ways, placing a call, declining, the call sounds, and the call notification clearing.
 
-1. [C1](#c1-answer-a-whatsapp-voice-call) A call rings full screen over the lock screen, and the call page's bottom bar fits.
-2. [C5](#c5-call-sounds) The ringback while calling, the end tone, and Settings › Calls › Sounds.
-3. [C6](#c6-no-on-a-call-left-after-a-call) No "On a call" notification after a call.
-4. [I1](#i1-a-chats-info-page) Tap a chat's title: its info page.
-5. [I2](#i2-a-groups-members) A group's members, and calling or messaging one.
-6. [S17](#s17-signal-group-members-follow-the-group) Signal group members follow the group: removed people get nothing.
+1. [C1](#c1-a-call-while-photon-or-another-app-is-open-and-the-call-pages-bar) A call while Photon or another app is open, and the call page's bottom bar.
+2. [I1](#i1-a-chats-info-page) Tap a chat's title: its info page.
+3. [I2](#i2-a-groups-members) A group's members, and calling or messaging one.
+4. [S17](#s17-signal-group-members-follow-the-group) Signal group members follow the group: removed people get nothing.
 
 ## v0.6.0
 
 ### WhatsApp calls
 
-#### C1. Answer a WhatsApp voice call
-- **Do:** have someone call your WhatsApp number (a voice call, one to one), three times: with the LP3 locked (fingerprint lock on), with Photon open, and with another app open. Answer from whatever appears. Once, wait 5–10 seconds before answering.
+#### C1. A call while Photon or another app is open, and the call page's bar
+- **Do:** have someone call your WhatsApp number twice: with Photon open, and with another app open. Answer one and press the mic and speaker icons.
 - **Expect:**
-  - Locked: the screen turns on and shows the ringing page (the caller, "incoming call", DECLINE and ANSWER) over the lock screen, without unlocking. After the call it returns to the lock screen.
-  - Photon open or another app open: the ringing page opens by itself. This needs Settings › Calls › Call Screen to read "On"; otherwise tap it and allow what it names.
+  - The ringing page opens by itself. This needs Settings › Calls › Call Screen to read "On"; otherwise tap it and allow what it names.
   - A live call's bottom bar fits: the mic icon, END and the speaker icon, with "muted · speaker" under the time.
-  - **Was (rc.1):** only a notification, even locked, and nothing in Photon to answer with.
-  - Tapping the notification also opens the ringing page.
-  - Answering asks for the microphone the first time, then shows "connecting…", then a running m:ss. Your main phone stops ringing.
-  - The notification becomes "<name> · WhatsApp, On a call" with Hang up.
   - After hanging up, the chat shows "Voice call", not "Missed voice call", and no missed-call notification appears.
-  - Logcat shows `Voice: call … is ringing here` and no `decrypt callKey failed` or `raw call adapter is unavailable`.
-  - An answer sends WhatsApp's accept once: either meowcaller's `sending deferred accept`, or, when the caller's mute_v2 came before Answer, `Voice: accepted call … (its mute_v2 came before Answer)`. A call stuck on "connecting…" while the caller still rings means neither went.
-  - A call picked up on your main phone closes the ringing page at once.
 - **Caveats:** video and group calls (ad-hoc ones too) only ring; they have no Answer.
 
 #### C2. Mute, speaker and the screen off
@@ -47,19 +37,9 @@ WhatsApp calls need someone else to call your WhatsApp number: your own phone sh
 - **Do:** from a one-to-one WhatsApp chat's phone icon, call someone who declines, and cancel one with END before it's answered.
 - **Expect:** A decline shows "Declined", then the page closes. END before an answer cancels it on their phone too, even pressed at once (logcat: `Hanging up call …, cancelled while it was placed`). Back leaves the call running. Group chats have no phone icon.
 
-#### C4. Decline, and calls that end before you answer
-- **Do:** decline one call with the notification's Decline and one with DECLINE on the ringing page. Open another call's ringing page and let the caller give up.
-- **Expect:** a declined call stops ringing everywhere and the chat shows "Declined voice call", unread count unchanged. When the caller gives up, the ringing page closes by itself and the chat shows "Missed voice call".
-
-#### C5. Call sounds
-- **Do:** call someone from a WhatsApp DM and let it ring, then have them answer; hang up. Then Settings › Calls › Sounds: tap through the sets.
-- **Expect:** a ringback from the moment the call is placed (Analog by default: a soft double ring), on the earpiece, louder on SPEAKER. "calling…" becomes "ringing…" once their phone rings. The ringback stops when they answer. As the call ends, the end tone plays once, then the page closes. Each tap in Settings plays the new set's ringback, then its end tone.
-- **Caveats:** a decline or no answer plays the end tone too.
-
-#### C6. No "On a call" left after a call
-- **Was:** after a call ended, Android's notifications still showed "<name> · WhatsApp, On a call".
-- **Do:** make or answer a call, hang up, and check the notification shade (`adb shell dumpsys notification | grep -A12 pkg=app.photon`).
-- **Expect:** the call's notification goes when the call ends.
+#### C4. A call the caller gives up on
+- **Do:** open a call's ringing page and let the caller give up.
+- **Expect:** the ringing page closes by itself and the chat shows "Missed voice call".
 
 ### Chat info
 
