@@ -19,6 +19,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -92,19 +98,47 @@ internal fun ComposeEditor(
 ) {
     BackHandler(onBack = onBack)
     val submit = { text: CharSequence -> text.toString().trim().takeIf { it.isNotEmpty() }?.let(onSend) }
-    // The microphone sits left of Send; while it listens the keyboard gives
+    // The microphone sits right of Send; while it listens the keyboard gives
     // way to the dictation page.
     val dictation = rememberDictation(draft)
+    PrepareDictation(dictation)
     if (dictation != null && dictation.listening) {
         DictationPage(title, draft, dictation)
         return
     }
     val mic = dictation?.let(::dictationButton)
     val detail = dictation?.failure ?: replyLabel
+    // Bottom left hides the keyboard, to read the draft whole, and brings it
+    // back; top right clears the draft (Undo just after).
+    var keyboardHidden by rememberSaveable { mutableStateOf(false) }
+    val toggle = if (keyboardHidden) {
+        LightBarButton.LightIcon(LightIcons.UP, onClick = { keyboardHidden = false }, contentDescription = SHOW_KEYBOARD)
+    } else {
+        LightBarButton.LightIcon(LightIcons.DOWN, onClick = { keyboardHidden = true }, contentDescription = HIDE_KEYBOARD)
+    }
+    val clear = rememberDraftClear(draft).button()
+    val send = LightBarButton.LightIcon(LightIcons.SEND, onClick = { submit(draft.text) }, contentDescription = "Send")
+    if (keyboard == KeyboardStyle.LIGHT && keyboardHidden) {
+        DraftPage(
+            title = title,
+            detail = detail,
+            draft = draft,
+            leftButton = backButton(onBack),
+            rightButton = clear,
+            bottomItems = listOf(toggle, send, mic),
+            onTapDraft = { keyboardHidden = false },
+        )
+        return
+    }
     Box(modifier = Modifier.fillMaxSize()) {
         when (keyboard) {
-            KeyboardStyle.LIGHT -> LightComposeEditor(draft, mic, onSubmit = { submit(it) }, onBack = onBack)
-            KeyboardStyle.SYSTEM -> SystemComposeEditor(draft, mic, onSubmit = { submit(draft.text) })
+            KeyboardStyle.LIGHT -> LightComposeEditor(draft, toggle, mic, onSubmit = { submit(it) }, onBack = onBack)
+            KeyboardStyle.SYSTEM -> SystemComposeEditor(
+                draft,
+                keyboardHidden = keyboardHidden,
+                onFocused = { keyboardHidden = false },
+                bottomItems = listOf(toggle, send, mic),
+            )
         }
         LightTopBar(
             leftButton = backButton(onBack),
@@ -113,6 +147,7 @@ internal fun ComposeEditor(
             } else {
                 LightTopBarCenter.TwoLineDetail(title, detail)
             },
+            rightButton = clear,
         )
     }
 }
@@ -123,7 +158,13 @@ internal fun ComposeEditor(
  * system keyboard never comes up.
  */
 @Composable
-private fun LightComposeEditor(draft: TextFieldState, mic: LightBarButton?, onSubmit: (CharSequence) -> Unit, onBack: () -> Unit) {
+private fun LightComposeEditor(
+    draft: TextFieldState,
+    toggle: LightBarButton,
+    mic: LightBarButton?,
+    onSubmit: (CharSequence) -> Unit,
+    onBack: () -> Unit,
+) {
     val keyboardOptions = remember { MutableStateFlow(defaultKeyboardOptions()) }
     LightTextInputEditor(
         // The editor's own top bar holds one line; ComposeEditor's, drawn
@@ -136,7 +177,8 @@ private fun LightComposeEditor(draft: TextFieldState, mic: LightBarButton?, onSu
         keyboardOptionsFlow = keyboardOptions,
         submitLabel = "Send",
         submitIcon = LightIcons.SEND,
-        leftBottomBarItem = mic,
+        leftBottomBarItem = toggle,
+        rightBottomBarItem = mic,
         // A fresh keyboard per opening (the editor's default), bound to
         // this draft; it starts capitalised when there's nothing yet.
         initialCaps = draft.text.isEmpty(),
@@ -150,13 +192,24 @@ private fun LightComposeEditor(draft: TextFieldState, mic: LightBarButton?, onSu
  * keyboard, on open; ComposeEditor draws the top bar over the empty one here.
  */
 @Composable
-private fun SystemComposeEditor(draft: TextFieldState, mic: LightBarButton?, onSubmit: () -> Unit) {
+private fun SystemComposeEditor(
+    draft: TextFieldState,
+    keyboardHidden: Boolean,
+    onFocused: () -> Unit,
+    bottomItems: List<LightBarButton?>,
+) {
     val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val content = LightThemeTokens.colors.content
-    LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
-        keyboardController?.show()
+    LaunchedEffect(keyboardHidden) {
+        if (keyboardHidden) {
+            keyboardController?.hide()
+            focusManager.clearFocus()
+        } else {
+            focusRequester.requestFocus()
+            keyboardController?.show()
+        }
     }
     // A Surface, like the SDK editor's, so touches don't reach the thread.
     Surface(modifier = Modifier.fillMaxSize()) {
@@ -176,7 +229,9 @@ private fun SystemComposeEditor(draft: TextFieldState, mic: LightBarButton?, onS
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .focusRequester(focusRequester),
+                        .focusRequester(focusRequester)
+                        // Tapping the draft brings the keyboard back.
+                        .onFocusChanged { if (it.isFocused) onFocused() },
                 )
                 Spacer(Modifier.height(0.5f.gridUnitsAsDp()))
                 Spacer(
@@ -186,8 +241,7 @@ private fun SystemComposeEditor(draft: TextFieldState, mic: LightBarButton?, onS
                         .background(content),
                 )
             }
-            val send = LightBarButton.LightIcon(LightIcons.SEND, onClick = onSubmit, contentDescription = "Send")
-            LightBottomBar(items = if (mic == null) listOf(send) else listOf(mic, send, null))
+            LightBottomBar(items = bottomItems)
         }
     }
 }

@@ -23,10 +23,14 @@ Each check has an id (A1, W3, …) so a result can be reported in one line, for 
 #### D2. Dictating under the LP3 keyboard
 - **Do:** Keyboard: Light, Compose: Inline, dictation on. Open a chat, tap the field, and tap the microphone under the keyboard (allow the microphone the first time). Say two sentences with a pause between, type a word, dictate again, then tap Stop. Also tap the thread while it listens.
 - **Expect:** the keys go away while it listens, leaving the row with "listening…" beside a Stop icon. Each phrase appears at the cursor shortly after you pause, spaced from the text around it; the first starts with a capital. Stop brings the keys back and leaves what you said in the draft, ready to edit and send. Putting the keyboard away stops listening. Nothing is sent by itself. The phone doesn't get warm.
-- The first use after opening Photon logs `Loaded parakeet-tdt-110m-en in N ms` (about 2 s; words said meanwhile still arrive). A minute after the last use, `Released parakeet-tdt-110m-en`.
+- Opening the keyboard loads the model (`Loaded parakeet-tdt-110m-en in N ms`, about 2 s). Tap the microphone at once and talk straight away: the bar says "listening · loading…", and the words you said meanwhile still arrive. A minute after the last use, `Released parakeet-tdt-110m-en`.
+
+#### D4. Hiding the keyboard and clearing the draft
+- **Do:** with each Compose and Keyboard setting, write a draft. Tap hide keyboard (bottom left), then bring the keyboard back (Full screen: the up arrow, or tap the draft; Inline: tap the field). Tap Clear (the bin: top right in full screen, the middle of the bar under the LP3 keyboard), then UNDO. Clear again and type a letter.
+- **Expect:** hiding the keyboard shows the whole draft with Send still there. Clear empties the draft at once and UNDO puts it back as it was; once you type, UNDO goes. Clear doesn't show with an empty draft.
 
 #### D3. Dictating in the full-screen editor
-- **Do:** Compose: Full screen, with each Keyboard setting. Open compose and tap the microphone left of Send in the bottom bar. Dictate, then tap Stop. Dictate again and press Back instead. Then press Back again.
+- **Do:** Compose: Full screen, with each Keyboard setting. Open compose and tap the microphone right of Send in the bottom bar. Dictate, then tap Stop. Dictate again and press Back instead. Then press Back again.
 - **Expect:** while it listens the keyboard is gone: the draft fills in under the title, which has "listening…" (then "writing it down…" after Stop) under it, with Stop in the bottom bar. Stop or Back returns to the editor with its keyboard and the words in the draft; the next Back closes the editor, keeping the draft. With dictation off there's no microphone.
 
 ## Start here (v0.6.1)

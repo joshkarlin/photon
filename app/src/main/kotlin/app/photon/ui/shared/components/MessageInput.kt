@@ -67,6 +67,7 @@ fun MessageInputBar(
     // Dictation lives with typing: under the LP3 keyboard while it's up. (The
     // system keyboard brings its own microphone, if it has one.)
     val dictation = rememberDictation(draft).takeIf { keyboard == KeyboardStyle.LIGHT }
+    val clear = rememberDraftClear(draft)
     LaunchedEffect(fieldFocused) { if (!fieldFocused) dictation?.stop() }
     // A voice note replaces the field, which may not report losing focus.
     LaunchedEffect(media.isRecording) { if (media.isRecording) fieldFocused = false }
@@ -130,11 +131,12 @@ fun MessageInputBar(
 
         val docked = lightKeyboard
         if (docked != null && fieldFocused) {
+            val bar = @Composable { KeyboardBar(dictation, clear, onHideKeyboard = { focusManager.clearFocus() }) }
             if (dictation != null && dictation.listening) {
                 // The keys give way while it listens; the row with Stop stays.
-                DictationKeyboardBar(dictation)
+                bar()
             } else {
-                DockedLightKeyboard(docked, bottomBar = dictation?.let { control -> { DictationKeyboardBar(control) } })
+                DockedLightKeyboard(docked, bottomBar = bar)
             }
         }
     }
