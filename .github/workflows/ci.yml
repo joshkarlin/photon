@@ -29,10 +29,9 @@ jobs:
       # Known vulnerabilities the bridge's code can reach, as built for the phone.
       - name: Go vulnerability check
         working-directory: gobridge
-        env:
-          GOOS: android
-          GOARCH: arm64
-        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          GOOS=android GOARCH=arm64 "$(go env GOPATH)/bin/govulncheck" ./...
 
       - name: Set up JDK
         uses: actions/setup-java@v5
