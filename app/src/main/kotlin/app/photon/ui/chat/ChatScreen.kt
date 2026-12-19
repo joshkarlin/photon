@@ -1,5 +1,6 @@
 package app.photon.ui.chat
 
+import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -82,11 +83,14 @@ internal fun ChatScreen(
 
     // What the user asks for. A failure needs nothing more here: a send
     // that failed stays in the thread, marked failed, for a retry.
-    fun act(action: suspend () -> Unit) {
+    // [what] names the action in the log when it fails. A failed send also
+    // shows as a failed row where the platform stored one.
+    fun act(what: String, action: suspend () -> Unit) {
         scope.launch {
             try {
                 action()
-            } catch (_: ChatBackendException) {
+            } catch (e: ChatBackendException) {
+                Log.w(TAG, "$what failed in ${backend.platform.name} chat: ${e.message}", e.cause)
             }
         }
     }
@@ -99,22 +103,22 @@ internal fun ChatScreen(
         isGroup = isGroup,
         participantNames = participantNames,
         headerContent = { backend.Header(jid, isGroup, title, participantNames) },
-        onSendText = { text, replyToId -> act { backend.sendText(jid, text, replyToId) } },
+        onSendText = { text, replyToId -> act("Send") { backend.sendText(jid, text, replyToId) } },
         onSendAudio = if (capabilities.audio) {
-            { path, replyToId -> act { backend.sendAudio(jid, path, replyToId) } }
+            { path, replyToId -> act("Voice note") { backend.sendAudio(jid, path, replyToId) } }
         } else null,
         onSendMedia = if (capabilities.media) {
-            { path, mime, fileName, replyToId -> act { backend.sendMedia(jid, path, mime, replyToId, fileName) } }
+            { path, mime, fileName, replyToId -> act("Media send") { backend.sendMedia(jid, path, mime, replyToId, fileName) } }
         } else null,
         onBack = onBack,
         onMediaTap = { msg -> viewingMedia = msg },
         onMessagesLoaded = markRead::onMessages,
         onReact = if (capabilities.reactions) {
-            { messageId, senderJid, emoji -> act { backend.react(jid, messageId, senderJid, emoji) } }
+            { messageId, senderJid, emoji -> act("Reaction") { backend.react(jid, messageId, senderJid, emoji) } }
         } else null,
-        onRetry = { messageId -> act { backend.retry(messageId) } },
+        onRetry = { messageId -> act("Retry") { backend.retry(messageId) } },
         onDelete = if (capabilities.delete) {
-            { message, forEveryone -> act { backend.delete(jid, message.id, forEveryone) } }
+            { message, forEveryone -> act("Delete") { backend.delete(jid, message.id, forEveryone) } }
         } else null,
         canDeleteForEveryone = capabilities.deleteForEveryone,
         // The title opens the chat's info page: a group's members, or what
@@ -138,3 +142,5 @@ internal fun ChatScreen(
         )
     }
 }
+
+private const val TAG = "ChatScreen"

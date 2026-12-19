@@ -107,4 +107,19 @@ class SignalReconnectTest {
         assertTrue(network.onCapabilities("cell", isValidated = true))
         assertFalse(network.onCapabilities("cell", isValidated = true))
     }
+
+    @Test
+    fun aKeepAliveIsUnansweredUntilTheServerAnswersIt() {
+        val watch = KeepAliveWatch()
+        assertFalse(watch.unanswered)
+
+        watch.sent()
+        assertTrue(watch.unanswered)
+        watch.answered()
+        assertFalse(watch.unanswered)
+
+        // A dead socket: the next one never comes back.
+        watch.sent()
+        assertTrue(watch.unanswered)
+    }
 }

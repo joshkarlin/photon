@@ -184,6 +184,7 @@ func main() {
 	bridge.setupVoice()
 
 	// Start periodic pruning of old messages and temp media
+	bridge.failInterruptedSends()
 	bridge.StartPruning(ctx)
 	bridge.StartConnectionWatchdog(ctx)
 

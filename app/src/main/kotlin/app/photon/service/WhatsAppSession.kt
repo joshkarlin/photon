@@ -1,5 +1,6 @@
 package app.photon.service
 
+import app.photon.signal.receiver.NetworkMonitor
 import app.photon.ui.call.CallActivity
 import android.app.Notification
 import android.app.NotificationManager
@@ -54,6 +55,13 @@ class WhatsAppSession internal constructor(
 
     private var job: Job? = null
 
+    // The bridge can't see Android's networks. A socket made on the old one
+    // looks connected for minutes after WiFi and mobile data swap, so the
+    // bridge is told to replace it.
+    private val networkMonitor = NetworkMonitor(context, TAG) { initial ->
+        if (!initial) scope.launch { networkChanged() }
+    }
+
     /** Start the bridge and keep it running. Starting a running session does nothing. */
     @Synchronized
     fun start() {
@@ -61,6 +69,7 @@ class WhatsAppSession internal constructor(
         // Subscribed before the bridge starts, so no notification is missed.
         val events = bridge.subscribeLossless(NOTIFIED_EVENTS)
         voice.start()
+        networkMonitor.start()
         job = scope.launch {
             try {
                 launch { notify(events) }
@@ -84,6 +93,7 @@ class WhatsAppSession internal constructor(
      * Waits for the bridge, so call it off the main thread.
      */
     suspend fun stop() {
+        networkMonitor.stop()
         val running = synchronized(this) { job.also { job = null } }
         // The supervisor goes first, so it can't restart what's stopped next.
         running?.cancelAndJoin()
@@ -107,6 +117,17 @@ class WhatsAppSession internal constructor(
             database.invalidate()
         }
         clearQrCode()
+    }
+
+    private suspend fun networkChanged() {
+        try {
+            bridge.networkChanged().string("error")?.let { Log.w(TAG, "WhatsApp didn't reconnect after the network changed: $it") }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // A bridge that isn't running connects on the new network when it starts.
+            Log.i(TAG, "Network changed while the bridge wasn't answering (${e.message})")
+        }
     }
 
     // Tell WhatsApp first, so the phone drops Photon from Linked devices.

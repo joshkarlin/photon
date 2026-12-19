@@ -364,3 +364,17 @@ func (b *Bridge) UpdateThumbnailPath(msgID, path string) error {
 	_, err := b.msgDB.Exec(`UPDATE messages SET thumbnail_path = ? WHERE id = ?`, path, msgID)
 	return err
 }
+
+// failInterruptedSends marks messages a previous bridge was still sending
+// when it stopped as failed, so they offer Retry instead of showing as
+// sending for ever. Run once at startup, before anything can send.
+func (b *Bridge) failInterruptedSends() {
+	res, err := b.msgDB.Exec(`UPDATE messages SET status = 'failed' WHERE status = 'sending' AND is_from_me = 1`)
+	if err != nil {
+		b.log.Warnf("Couldn't fail interrupted sends: %v", err)
+		return
+	}
+	if n, _ := res.RowsAffected(); n > 0 {
+		b.log.Infof("Marked %d interrupted sends as failed", n)
+	}
+}

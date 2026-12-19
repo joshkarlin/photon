@@ -417,6 +417,10 @@ func (b *Bridge) RetryMessage(ctx context.Context, messageID string) error {
 			return fmt.Errorf("retry: text row has empty body")
 		}
 		msg = buildTextMessage(text, ctxInfo)
+		// As a first send: an upload may take longer, a text may not.
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, sendTimeout)
+		defer cancel()
 	} else {
 		if mediaURL == "" {
 			b.markMessageFailed(jid, messageID)

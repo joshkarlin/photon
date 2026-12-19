@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -164,7 +165,12 @@ class BridgeClient(private val bridge: GoBridge) {
         if (event.type == "connection_state") {
             synchronized(writeLock) {
                 if (attached !== from) return
-                _whatsappState.value = event.string("state") ?: "disconnected"
+                val state = event.string("state") ?: "disconnected"
+                if (state != _whatsappState.value) {
+                    val reason = event.string("reason").orEmpty()
+                    Log.i("BridgeClient", "WhatsApp is $state${if (reason.isEmpty()) "" else " ($reason)"}")
+                }
+                _whatsappState.value = state
             }
         }
         if (event.type == "voice_audio") {
@@ -200,7 +206,12 @@ class BridgeClient(private val bridge: GoBridge) {
         try {
             val line = json.encodeToString(BridgeRequest(id, type, payload))
             withContext(Dispatchers.IO) { send(line) }
-            return withTimeout(30_000) { deferred.await() }
+            return try {
+                withTimeout(30_000) { deferred.await() }
+            } catch (e: TimeoutCancellationException) {
+                Log.w("BridgeClient", "The bridge didn't answer $type within 30s")
+                throw e
+            }
         } finally {
             pendingRequests.remove(id)
         }
@@ -214,6 +225,13 @@ class BridgeClient(private val bridge: GoBridge) {
             w.flush()
         }
     }
+
+    /**
+     * Tell the bridge that Android's default network changed, so it replaces
+     * a socket made on the old one. Unlike [reconnectWhatsApp] it leaves a
+     * paused reconnect (a replaced stream, a ban) alone.
+     */
+    suspend fun networkChanged(): BridgeEvent = request("network_changed")
 
     /** Ask the Go bridge to repair the WhatsApp socket/session connection. */
     suspend fun reconnectWhatsApp(): BridgeEvent {

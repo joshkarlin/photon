@@ -114,12 +114,14 @@ object SignalConfig {
      * WebSocketFactory for an OkHttp connection to Signal. Authenticated
      * when [credentials] is non-null, unauthenticated otherwise.
      * [onMessageError] hooks the HealthMonitor callback for callers that
-     * want to log message errors; keep-alives are always ignored.
+     * want to log message errors, and [onKeepAliveResponse] runs when the
+     * server answers a keepalive.
      */
     fun webSocketFactory(
         config: SignalServiceConfiguration,
         name: String,
         credentials: CredentialsProvider?,
+        onKeepAliveResponse: (() -> Unit)? = null,
         onMessageError: ((Int) -> Unit)? = null,
     ): WebSocketFactory {
         val creds: Optional<CredentialsProvider> =
@@ -131,7 +133,9 @@ object SignalConfig {
                 creds,
                 USER_AGENT,
                 object : HealthMonitor {
-                    override fun onKeepAliveResponse(sentTimestamp: Long, isIdentifiedWebSocket: Boolean) {}
+                    override fun onKeepAliveResponse(sentTimestamp: Long, isIdentifiedWebSocket: Boolean) {
+                        onKeepAliveResponse?.invoke()
+                    }
                     override fun onMessageError(status: Int, isIdentifiedWebSocket: Boolean) {
                         onMessageError?.invoke(status)
                     }

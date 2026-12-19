@@ -57,6 +57,7 @@ class SignalSession(private val context: Context, private val scope: CoroutineSc
     val sender: SignalMessageSender = SignalMessageSender(
         credentials, protocolStore, messageDb,
         groupManager = { receiver.groupManager },
+        onSendFailed = { receiver.checkConnection() },
     )
     val receiver = SignalMessageReceiver(context, credentials, protocolStore, messageDb, sender)
     val repository = SignalRepository(messageDb, sender, scope, LocalContacts.get(context)) { credentials.aciString }
