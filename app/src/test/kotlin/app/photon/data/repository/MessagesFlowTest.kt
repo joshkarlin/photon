@@ -1,5 +1,10 @@
 package app.photon.data.repository
 
+import org.robolectric.annotation.Config
+import org.robolectric.RobolectricTestRunner
+import org.junit.runner.RunWith
+import kotlinx.coroutines.delay
+import java.util.concurrent.atomic.AtomicInteger
 import app.photon.data.model.Message
 import app.photon.data.model.MessageStatus
 import kotlinx.coroutines.channels.Channel
@@ -11,6 +16,9 @@ import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
+// Under Robolectric for android.util.Log, which the flow uses on a read error.
+@RunWith(RobolectricTestRunner::class)
+@Config(manifest = Config.NONE, sdk = [34])
 class MessagesFlowTest {
 
     private fun message(id: String, text: String, replyTo: String? = null) = Message(
@@ -54,15 +62,20 @@ class MessagesFlowTest {
 
     @Test
     fun aReadErrorKeepsTheFlowAliveForTheNextChange() {
-        var fail = false
-        var text = "hello"
-        collecting(load = { if (fail) error("database is locked") else listOf(message("a", text)) }, lookupReply = { null }) { changes, next ->
+        // The second read fails, whenever it runs; the flow must survive it.
+        val reads = AtomicInteger()
+        val load = {
+            when (reads.incrementAndGet()) {
+                1 -> listOf(message("a", "hello"))
+                2 -> error("database is locked")
+                else -> listOf(message("a", "hello again"))
+            }
+        }
+        collecting(load = load, lookupReply = { null }) { changes, next ->
             assertEquals("hello", next().single().textBody)
 
-            fail = true
             changes.emit(Unit)
-            fail = false
-            text = "hello again"
+            withTimeout(5_000) { while (reads.get() < 2) delay(10) }
             changes.emit(Unit)
             assertEquals("hello again", next().single().textBody)
         }

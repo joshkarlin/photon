@@ -3,6 +3,8 @@ package app.photon.service
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import app.photon.ui.call.formatCallLength
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -349,6 +351,9 @@ class WhatsAppVoiceTest {
         placing.await()
         state("OUT3", "ended", "timeout")
         awaitPhase(CallPhase.ENDED)
-        assertEquals(listOf("ringback", "stop ringback", "end"), tones.events)
+        // The tones follow the phase change, a moment later.
+        val expected = listOf("ringback", "stop ringback", "end")
+        withTimeoutOrNull(3_000) { while (tones.events != expected) delay(10) }
+        assertEquals(expected, tones.events)
     }
 }
