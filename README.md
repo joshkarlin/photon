@@ -55,7 +55,7 @@ After installing, re-pair WhatsApp: Settings → Connections → WhatsApp → Re
 
 ### Prerequisites
 
-- Go 1.25+ (for the WhatsApp bridge)
+- Go 1.26+ (for the WhatsApp bridge)
 - JDK 17 (Android Studio's bundled JBR works) and the Android SDK (compileSdk 36)
 - ADB (included with the Android SDK)
 

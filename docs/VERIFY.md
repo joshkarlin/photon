@@ -13,8 +13,9 @@ Each check has an id (A1, W3, …) so a result can be reported in one line, for 
 5. [C7](#c7-a-ringing-call-has-no-back) A ringing call has no Back.
 6. [C8](#c8-the-chat-list-shows-a-call-under-way) The chat list shows a call under way, and returns to it.
 7. [U14](#u14-the-replys-x-is-full-size) The reply's X is full size.
-8. [CN1](#cn1-switching-between-wifi-and-mobile-data) Switching between WiFi and mobile data.
-9. [CN2](#cn2-a-dead-connection-is-noticed) A dead connection is noticed.
+8. [RP1](#rp1-a-voice-note-stopped-at-once) to [RP8](#rp8-dictation-says-why-it-stopped): the pre-release fixes in rc.3, RP7 (starting offline) first.
+9. [CN1](#cn1-switching-between-wifi-and-mobile-data) Switching between WiFi and mobile data.
+10. [CN2](#cn2-a-dead-connection-is-noticed) A dead connection is noticed.
 
 ## v0.7.0
 
@@ -51,6 +52,48 @@ Each check has an id (A1, W3, …) so a result can be reported in one line, for 
 - **Do:** leave Photon connected on a network that stops working without dropping (WiFi whose router loses its uplink, or a weak signal), then send a message.
 - **Expect:** within about a minute both platforms reconnect by themselves once there's a working network. A send that can't go shows as failed with Retry within 30 seconds, never "sending" for minutes, and never vanishes.
 - Logs: `Replacing the Signal connection: keepalive unanswered after 10s`, `WhatsApp keepalive unanswered 2 times; replacing the socket`. A failed action logs `ChatScreen: Send failed in WHATSAPP chat: …`, and the bridge `Request send_message failed: …`.
+
+### Pre-release fixes (rc.3)
+
+#### RP1. A voice note stopped at once
+- **Was:** Send or Cancel tapped right after starting a voice note could crash Photon.
+- **Do:** in a WhatsApp or Signal chat, tap the voice-note microphone and tap Send immediately. Again with Cancel. Then record a few seconds and send.
+- **Expect:** no crash. The instant ones send nothing; the real one sends.
+
+#### RP2. Pairing WhatsApp by code *(needs a re-pair)*
+- **Was:** asking for a pairing code after the QR page had opened failed, with a confusing error.
+- **Do:** Settings › Connections › WhatsApp › Reset, then on the pairing page choose the pairing code, enter your number, and enter the code on your phone (Linked devices › Link with phone number).
+- **Expect:** a code appears and pairing completes. Offline, the page says why instead of doing nothing.
+
+#### RP3. Reset runs to the end
+- **Was:** Back during a reset's logout (up to 10s) could stop it half-way, and nothing showed it was working.
+- **Do:** Settings › Connections › a platform › Reset › RESET, and press Back at once.
+- **Expect:** Status reads "Resetting…" until it's done; the platform ends up Not linked whether or not you left the page, and your phone no longer lists Photon.
+
+#### RP4. Storage limits ask before deleting
+- **Was:** the limits cycled on a tap, so one tap too many went from 30 days to 1 and deleted history.
+- **Do:** Settings › Storage. Open Message History and pick a larger value, then a smaller one and press Back on the question, then a smaller one and DELETE. Same for Messages per Chat.
+- **Expect:** each row shows its value with a unit ("50 messages", "7 days") and opens a page of values, the current one marked. Larger applies at once; smaller asks first and Back keeps everything. After DELETE, within 5 minutes WhatsApp and Signal chats shrink to the limit, and their unread counts and previews still match what's left.
+
+#### RP5. A quote follows its message
+- **Was:** a reply kept showing a quoted message's old text after it was edited, deleted for everyone, or had disappeared, until the chat was reopened.
+- **Do:** in a chat that's open, have someone send a message, reply to it, then have them edit it and then delete it for everyone.
+- **Expect:** the quote in your reply changes with the edit, and loses the text when it's deleted.
+
+#### RP6. Failures say so
+- **Do:** in airplane mode, react to a message, retry a failed one, and delete one for everyone; send a text and a photo.
+- **Expect:** "Reaction failed", "Retry failed", "Delete failed" appear briefly. The text shows as failed with Retry within 30 seconds, the photo within about 3 minutes; neither stays "sending".
+- `adb logcat -s ChatScreen GoBridge` shows `Send failed in WHATSAPP chat: …` and `Request send_message failed: …`.
+
+#### RP7. Starting offline, and slow networks
+- **Was:** while offline the bridge started a new reconnect loop every 15 seconds, so its backoff never applied.
+- **Do:** restart the phone in airplane mode, open Photon, wait a minute, then turn airplane mode off. Also make a WhatsApp call (its media library was updated).
+- **Expect:** WhatsApp connects within about a minute of the network returning (Settings › Connections shows Connected), and the call connects with audio both ways.
+- `adb logcat -s GoBridge` shows `retrying in 5s`, then 10s, up to 1m, with no pile of `Error reconnecting` lines. No phone numbers appear in full in the bridge's lines (`…1234@s.whatsapp.net`).
+
+#### RP8. Dictation says why it stopped
+- **Do:** Compose: Inline, Keyboard: Light. Deny the microphone when dictation first asks (or revoke it in Android's app settings) and tap the microphone.
+- **Expect:** the bar under the keyboard reads "microphone not allowed" until tapped; nothing looks like it's listening.
 
 ### From v0.6.1-rc.1
 
