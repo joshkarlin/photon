@@ -136,11 +136,11 @@ func (b *Bridge) existingChatFor(ctx context.Context, digits string) (string, bo
 	}
 	merged, err := b.mergeConversation(lid.String(), pn.String())
 	if err != nil {
-		b.log.Errorf("Failed to merge LID conversation %s into %s: %v", lid, pn, err)
+		b.log.Errorf("Failed to merge LID conversation %s into %s: %v", redact(lid), redact(pn), err)
 		return lid.String(), true
 	}
 	if merged {
-		b.log.Infof("Merged LID conversation %s into %s", lid, pn)
+		b.log.Infof("Merged LID conversation %s into %s", redact(lid), redact(pn))
 		b.BroadcastEvent("conversation_updated", struct{}{})
 	}
 	return pn.String(), true
@@ -152,7 +152,7 @@ func (b *Bridge) chatHasMessages(jid string) bool {
 	var ts int64
 	err := b.msgDB.QueryRow(`SELECT last_timestamp FROM conversations WHERE jid = ?`, jid).Scan(&ts)
 	if err != nil && err != sql.ErrNoRows {
-		b.log.Warnf("Reading conversation %s: %v", jid, err)
+		b.log.Warnf("Reading conversation %s: %v", redact(jid), err)
 	}
 	return ts > 0
 }

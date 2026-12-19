@@ -31,10 +31,7 @@ func (b *Bridge) HandleEvent(evt interface{}) {
 		// Reconcile once the connection has settled: LID mappings learned
 		// since the last run, and names that changed while the bridge was
 		// down. A session already synced gets no AppStateSyncComplete.
-		go func() {
-			time.Sleep(60 * time.Second)
-			b.reconcile()
-		}()
+		b.scheduleReconcile()
 	case *events.AppStateSyncComplete:
 		// Only a full sync (pairing, or recovery from a broken app state)
 		// ends with this, and it stores contacts without an event for each,
@@ -52,6 +49,7 @@ func (b *Bridge) HandleEvent(evt interface{}) {
 		}
 	case *events.Disconnected:
 		b.log.Infof("Disconnected from WhatsApp")
+		b.clearLoginPending()
 		state, _ := b.currentConnectionState()
 		if state != "logged_out" {
 			b.setConnectionState("connecting", "WhatsApp socket disconnected; reconnecting")
@@ -76,7 +74,8 @@ func (b *Bridge) HandleEvent(evt interface{}) {
 		b.pauseReconnect(reason)
 		b.setConnectionState("disconnected", reason)
 	case *events.PairSuccess:
-		b.log.Infof("Pair success: %s on %s", v.ID, v.Platform)
+		b.log.Infof("Pair success on %s", v.Platform)
+		b.log.Debugf("Paired as %s", v.ID)
 		b.BroadcastEvent("pair_success", PairSuccessEvent{
 			JID:      v.ID.String(),
 			Platform: v.Platform,
@@ -102,6 +101,31 @@ func (b *Bridge) HandleEvent(evt interface{}) {
 		b.handleMarkChatAsRead(v)
 	case *events.BusinessName:
 		b.handleBusinessName(v)
+	}
+}
+
+// reconcileDelay is how long after a connect the reconcile runs.
+const reconcileDelay = 60 * time.Second
+
+// scheduleReconcile runs reconcile reconcileDelay from now, on one timer:
+// a reconnect before it fires pushes it back.
+func (b *Bridge) scheduleReconcile() {
+	b.reconcileTimerMu.Lock()
+	defer b.reconcileTimerMu.Unlock()
+	if b.reconcileTimer == nil {
+		b.reconcileTimer = time.AfterFunc(reconcileDelay, b.reconcile)
+	} else {
+		b.reconcileTimer.Reset(reconcileDelay)
+	}
+}
+
+// stopScheduledReconcile cancels a reconcile that hasn't started, as the
+// bridge shuts down.
+func (b *Bridge) stopScheduledReconcile() {
+	b.reconcileTimerMu.Lock()
+	defer b.reconcileTimerMu.Unlock()
+	if b.reconcileTimer != nil {
+		b.reconcileTimer.Stop()
 	}
 }
 

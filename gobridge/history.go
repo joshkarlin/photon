@@ -150,7 +150,7 @@ func (b *Bridge) handleHistorySync(evt *events.HistorySync) {
 		// One transaction per conversation — per-row implicit transactions
 		// mean thousands of WAL commits during initial pairing.
 		if err := b.InsertMessages(pending); err != nil {
-			b.log.Errorf("Failed to store history for %s: %v", jid, err)
+			b.log.Errorf("Failed to store history for %s: %v", redact(jid), err)
 		}
 		for _, e := range edits {
 			b.applyEdit(jid, e.targetID, e.edited, e.by)
