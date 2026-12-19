@@ -1,6 +1,8 @@
 package app.photon.ui.chat
 
 import android.util.Log
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -81,16 +83,17 @@ internal fun ChatScreen(
     }
     VisibleConversationEffect(jid)
 
-    // What the user asks for. A failure needs nothing more here: a send
-    // that failed stays in the thread, marked failed, for a retry.
-    // [what] names the action in the log when it fails. A failed send also
-    // shows as a failed row where the platform stored one.
+    val context = LocalContext.current
+    // What the user asks for. A failure is logged with the platform's reason
+    // and said on screen: a failed send usually leaves a failed row to retry,
+    // but a reaction, a delete or a retry that fails leaves nothing behind.
     fun act(what: String, action: suspend () -> Unit) {
         scope.launch {
             try {
                 action()
             } catch (e: ChatBackendException) {
                 Log.w(TAG, "$what failed in ${backend.platform.name} chat: ${e.message}", e.cause)
+                Toast.makeText(context, "$what failed", Toast.LENGTH_SHORT).show()
             }
         }
     }

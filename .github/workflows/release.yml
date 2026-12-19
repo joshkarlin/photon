@@ -104,13 +104,16 @@ jobs:
               key=lambda path: tuple(map(int, re.findall(r"\d+", path.parent.name))),
           )
           subprocess.run([str(aapt.with_name("apksigner")), "verify", str(apk)], check=True)
-          package = subprocess.check_output([str(aapt), "dump", "badging", str(apk)], text=True).splitlines()[0]
+          badging = subprocess.check_output([str(aapt), "dump", "badging", str(apk)], text=True)
+          package = badging.splitlines()[0]
+          assert "application-debuggable" not in badging, "Release APK is debuggable"
           assert "name='app.photon'" in package, package
           assert f"versionName='{os.environ['EXPECTED_VERSION_NAME']}'" in package, package
           assert f"versionCode='{os.environ['EXPECTED_VERSION_CODE']}'" in package, package
           permissions = subprocess.check_output([str(aapt), "dump", "permissions", str(apk)], text=True)
-          assert "android.permission.CAMERA" not in permissions, "Unexpected CAMERA permission in release APK"
-          print("Verified signed APK, package/version and absence of CAMERA permission")
+          for unwanted in ("CAMERA", "READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE"):
+              assert f"android.permission.{unwanted}" not in permissions, f"Unexpected {unwanted} permission in release APK"
+          print("Verified signed APK, package/version, not debuggable, and no camera or storage permissions")
           PY
 
       - name: Rename APK

@@ -117,7 +117,7 @@ class SignalProfileFetcher(
         // (Escaped explicitly -- this used to be a raw \u0000 in the source,
         // which rendered as an invisible "space" and invited bad edits.)
         val name = decrypted.split('\u0000').filter { it.isNotBlank() }.joinToString(" ").trim()
-        Log.i(TAG, "Resolved profile name for $aci: $name")
+        Log.i(TAG, "Resolved profile name for ${aci.take(8)}…")
         return name.ifBlank { null }
     }
 }

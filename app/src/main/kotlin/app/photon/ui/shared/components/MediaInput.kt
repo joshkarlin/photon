@@ -1,5 +1,6 @@
 package app.photon.ui.shared.components
 
+import android.util.Log
 import android.Manifest
 import android.content.ContentResolver
 import android.content.Context
@@ -100,11 +101,14 @@ class MediaInput internal constructor(
     }
 
     fun sendRecording() {
-        stopRecorder()
+        val recorded = stopRecorder()
         val path = recordingPath
         val file = path?.let { File(it) }
-        if (path != null && file != null && file.exists() && file.length() > 0) {
+        if (recorded && path != null && file != null && file.length() > 0) {
             sendAudio.value?.invoke(path)
+        } else {
+            // Stopped before anything was captured: there's nothing to send.
+            file?.delete()
         }
         isRecording = false
     }
@@ -114,13 +118,31 @@ class MediaInput internal constructor(
         val path = File(context.filesDir, "voice_${System.currentTimeMillis()}.ogg").absolutePath
         recordingPath = path
         recorder = startRecording(context, path)
-        if (recorder != null) isRecording = true
+        if (recorder != null) {
+            isRecording = true
+        } else {
+            File(path).delete()
+            Toast.makeText(context, "Couldn't use the microphone", Toast.LENGTH_SHORT).show()
+        }
     }
 
-    private fun stopRecorder() {
-        recorder?.stop()
-        recorder?.release()
+    /**
+     * Stops and releases the recorder. False when nothing usable was
+     * recorded: `MediaRecorder.stop` throws if it's stopped before any audio
+     * arrived, as a Send or Cancel tapped at once does.
+     */
+    private fun stopRecorder(): Boolean {
+        val current = recorder ?: return false
         recorder = null
+        return try {
+            current.stop()
+            true
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Voice note stopped before any audio was recorded", e)
+            false
+        } finally {
+            current.release()
+        }
     }
 
     internal fun release() {
@@ -148,7 +170,7 @@ class MediaInput internal constructor(
                     input.use { i -> outFile.outputStream().use { o -> i.copyTo(o) } }
                     outFile.exists() && outFile.length() > 0
                 } catch (e: Exception) {
-                    android.util.Log.e("MediaInput", "Failed to copy media", e)
+                    Log.e(TAG, "Failed to copy media", e)
                     false
                 }
             }
@@ -293,7 +315,9 @@ private fun startRecording(context: Context, path: String): MediaRecorder? {
             start()
         }
     } catch (e: Exception) {
-        android.util.Log.e("VoiceNote", "startRecording failed", e)
+        Log.e(TAG, "startRecording failed", e)
         null
     }
 }
+
+private const val TAG = "MediaInput"

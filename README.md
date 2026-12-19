@@ -154,7 +154,6 @@ Organized into sub-pages:
 |---|---|---|
 | Messages | Sound / Vibrate / Silent / Off | Sound |
 | Calls | Sound / Vibrate / Silent / Off | Your Messages level |
-| Thumbnails | On / Off | On |
 | Scroll Dial | Off / Slow / Medium / Fast | Medium |
 | Compose | Inline / Full screen | Inline |
 | Keyboard | System / Light | System |

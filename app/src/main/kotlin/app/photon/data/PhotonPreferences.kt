@@ -153,7 +153,6 @@ class PhotonPreferences(private val context: Context) {
 
     private val maxMessagesKey = intPreferencesKey("max_messages")
     private val maxDaysKey = intPreferencesKey("max_days")
-    private val showThumbnailsKey = booleanPreferencesKey("show_thumbnails")
     // Messages keeps the key from when it was the one NOTIFICATIONS setting.
     private val messageLevelKey = stringPreferencesKey("notification_level")
     private val callLevelKey = stringPreferencesKey("call_level")
@@ -169,7 +168,6 @@ class PhotonPreferences(private val context: Context) {
 
     val maxMessages: Flow<Int> = context.dataStore.data.map { it[maxMessagesKey] ?: 50 }
     val maxDays: Flow<Int> = context.dataStore.data.map { it[maxDaysKey] ?: 7 }
-    val showThumbnails: Flow<Boolean> = context.dataStore.data.map { it[showThumbnailsKey] ?: true }
     /** Settings › Chat › Messages: how message notifications alert. */
     val messageLevel: Flow<NotificationLevel> = context.dataStore.data.map(::messageLevelOf)
 
@@ -196,10 +194,6 @@ class PhotonPreferences(private val context: Context) {
 
     suspend fun setMaxDays(value: Int) {
         context.dataStore.edit { it[maxDaysKey] = value }
-    }
-
-    suspend fun setShowThumbnails(value: Boolean) {
-        context.dataStore.edit { it[showThumbnailsKey] = value }
     }
 
     /**

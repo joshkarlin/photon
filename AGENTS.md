@@ -344,7 +344,7 @@ A group shows its subject, else `WhatsApp group` / `Signal group`. Raw JIDs, LID
 ## Speech/voice on LP3
 
 - **Text-to-speech**: `com.lightos.speech` provides TTS engine (standard LP3). It offers no speech recognition.
-- **Speech-to-text**: LP3 has no built-in STT and no Google Speech Services, so Photon brings its own (below). The manifest keeps a `<queries>` block for `android.speech.RecognitionService`.
+- **Speech-to-text**: LP3 has no built-in STT and no Google Speech Services, so Photon brings its own (below).
 - **Dictation** (`dictation/`): opt-in, English, entirely on the phone.
   - Engine: sherpa-onnx (Apache-2.0). Its Kotlin API is vendored verbatim in `com.k2fsa.sherpa.onnx` (the JNI library reads those classes' fields by name, so don't rename or trim them). Its two native libraries, `libsherpa-onnx-jni.so` and `libonnxruntime.so` (~12 MB compressed), come from the project's v2.0.4 Android archive: Gradle's `fetchSherpaOnnx` downloads it, checks its pinned SHA-256 and unpacks them into `build/generated/sherpa-onnx/jniLibs`. Nothing binary is committed.
   - Model (`DictationModel`): NVIDIA Parakeet TDT 110M int8 (CC-BY-4.0) from k2-fsa's `asr-models` release, plus the Silero VAD (MIT). Not bundled: `DictationInstaller` downloads both from Settings › Chat › Dictation, checks each against its pinned size and SHA-256, keeps only `encoder/decoder/joiner.int8.onnx` and `tokens.txt` from the `.tar.bz2` (commons-compress), and moves the folder into `files/dictation/parakeet-tdt-110m-en` only when it's whole. Settings shows the download and the unpacking (bzip2, slow on the LP3) as percentages. Off deletes `files/dictation`.

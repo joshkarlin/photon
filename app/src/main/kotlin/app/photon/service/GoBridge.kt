@@ -1,5 +1,6 @@
 package app.photon.service
 
+import android.content.pm.ApplicationInfo
 import android.content.Context
 import android.util.Log
 import app.photon.data.PhotonPreferences
@@ -101,7 +102,10 @@ private suspend fun launchBridge(context: Context): Process? {
 
     val prefs = PhotonPreferences(context)
     val pb = ProcessBuilder(
-        bridgeArgs(binary.absolutePath, dataDir, prefs.maxMessages.first(), prefs.maxDays.first()),
+        bridgeArgs(
+            binary.absolutePath, dataDir, prefs.maxMessages.first(), prefs.maxDays.first(),
+            verbose = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0,
+        ),
     )
         .directory(context.filesDir)
 
@@ -118,15 +122,17 @@ private suspend fun launchBridge(context: Context): Process? {
 /**
  * The bridge's command line. Retention rides along so a restart keeps the
  * user's settings (the bridge otherwise falls back to 50 messages / 7 days
- * until the next set_retention).
+ * until the next set_retention). Only a debug build is [verbose]: at DEBUG
+ * whatsmeow logs every protocol message, with the numbers and names in it.
  */
-internal fun bridgeArgs(binary: String, dataDir: String, maxMessages: Int, maxDays: Int): List<String> =
+internal fun bridgeArgs(binary: String, dataDir: String, maxMessages: Int, maxDays: Int, verbose: Boolean): List<String> =
     listOf(
         binary,
         "--data-dir", dataDir,
         "--max-messages", maxMessages.toString(),
         "--max-days", maxDays.toString(),
         "--media-ttl-mins", GoBridge.MEDIA_TTL_MINS.toString(),
+        "--log-level", if (verbose) "DEBUG" else "INFO",
     )
 
 /**

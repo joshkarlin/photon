@@ -4,6 +4,7 @@ import android.util.Log
 import app.photon.data.model.Conversation
 import app.photon.data.model.Message
 import app.photon.data.model.Reaction
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -22,7 +23,7 @@ import kotlinx.coroutines.flow.stateIn
  * SignalRepository. A re-query runs on each change signal — conflated, so a
  * burst of events (history sync) collapses into one read — plus a slow
  * fallback tick so a missed event means a briefly-stale list rather than a
- * permanently-stale one. Like the 500ms poll this replaces, everything stops
+ * permanently-stale one. Everything stops
  * a few seconds after the last subscriber leaves.
  */
 private const val FALLBACK_REFRESH_MS = 45_000L
@@ -69,7 +70,9 @@ fun conversationsFlow(
             }
             last = current
             emit(current)
-        } catch (e: Throwable) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
             consecutiveErrors++
             if (consecutiveErrors == 1 || consecutiveErrors % 20 == 0) {
                 Log.w(tag, "DB read error #$consecutiveErrors (last had ${last?.size} convs): ${e.message}")
@@ -83,33 +86,39 @@ fun conversationsFlow(
 
 /**
  * Per-conversation message flow with reaction + reply-preview enrichment.
- * The reply cache is scoped to the collector: quoted messages don't change
- * content, so caching by reply key avoids the N+1 lookup on every refresh.
+ * Quoted messages are looked up afresh on every refresh (once per quoted
+ * message), because they change: an edit rewrites one, and a delete or an
+ * expiry must take its text out of the quotes that show it.
  */
 fun messagesFlow(
     changes: Flow<Unit>,
     load: () -> List<Message>,
     loadReactions: (List<String>) -> Map<String, List<Reaction>>,
     lookupReply: (String) -> Message?,
+    tag: String = "RefreshFlows",
 ): Flow<List<Message>> = flow {
-    val replyCache = HashMap<String, Message?>()
+    var consecutiveErrors = 0
     triggers(changes).collect {
-        try {
+        val enriched = try {
             val messages = load()
             val reactions = loadReactions(messages.map { it.id })
-            val enriched = messages.map { msg ->
-                val preview = msg.replyToId?.let { key ->
-                    replyCache.getOrPut(key) { lookupReply(key) }
-                }
+            val quoted = HashMap<String, Message?>()
+            messages.map { msg ->
                 msg.copy(
                     reactions = reactions[msg.id] ?: emptyList(),
-                    replyToPreview = preview,
+                    replyToPreview = msg.replyToId?.let { key -> quoted.getOrPut(key) { lookupReply(key) } },
                 )
+            }.also { consecutiveErrors = 0 }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // A transient read error: keep what's shown and retry on the next trigger.
+            consecutiveErrors++
+            if (consecutiveErrors == 1 || consecutiveErrors % 20 == 0) {
+                Log.w(tag, "Message read error #$consecutiveErrors: ${e.message}")
             }
-            emit(enriched)
-        } catch (_: Throwable) {
-            // Transient DB error — keep the flow alive and retry on the
-            // next trigger.
+            null
         }
+        if (enriched != null) emit(enriched)
     }
 }.flowOn(Dispatchers.IO).distinctUntilChanged()

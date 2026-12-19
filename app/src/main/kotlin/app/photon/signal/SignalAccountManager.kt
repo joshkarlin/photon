@@ -86,7 +86,7 @@ class SignalAccountManager(
             val provisionMsg = extractProvisionMessage(result)
                 ?: throw IllegalStateException("Could not extract provision message from result: ${result?.javaClass?.name}")
 
-            Log.i(TAG, "Provision message: number=${provisionMsg.number}, aci=${provisionMsg.aci}, " +
+            Log.i(TAG, "Provision message: " +
                 "hasAciPub=${provisionMsg.aciIdentityKeyPublic != null}, " +
                 "hasAciPriv=${provisionMsg.aciIdentityKeyPrivate != null}, " +
                 "hasAccountEntropyPool=${provisionMsg.accountEntropyPool != null}")
@@ -178,7 +178,7 @@ class SignalAccountManager(
             // They'll be uploaded when the message receiver connects via KeysApi.
             generateAndStoreOneTimePreKeys()
 
-            Log.i(TAG, "Device linked: $phoneNumber, device $deviceId")
+            Log.i(TAG, "Device linked as device $deviceId")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to finish provisioning", e)
             credentials.clear() // Clear partial credentials so we don't appear "registered"
