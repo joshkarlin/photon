@@ -6,55 +6,53 @@ Each check has an id (A1, W3, …) so a result can be reported in one line, for 
 
 ## Start here (v0.7.0)
 
-1. [D1](#d1-dictation-downloads-on-request) Dictation downloads on request.
-2. [D2](#d2-dictating-under-the-lp3-keyboard) Dictating under the LP3 keyboard.
-3. [D3](#d3-dictating-in-the-full-screen-editor) Dictating in the full-screen editor.
+1. [DI1](#di1-dictation-downloads-on-request) Dictation downloads on request.
+2. [DI2](#di2-dictating-under-the-lp3-keyboard) Dictating under the LP3 keyboard.
+3. [DI3](#di3-dictating-in-the-full-screen-editor) Dictating in the full-screen editor.
+4. [DI4](#di4-hiding-the-keyboard-and-clearing-the-draft) Hiding the keyboard and clearing the draft.
+5. [C7](#c7-a-ringing-call-has-no-back) A ringing call has no Back.
+6. [C8](#c8-the-chat-list-shows-a-call-under-way) The chat list shows a call under way, and returns to it.
+7. [U14](#u14-the-replys-x-is-full-size) The reply's X is full size.
 
 ## v0.7.0
 
 ### Dictation
 
-#### D1. Dictation downloads on request
+#### DI1. Dictation downloads on request
 - **Was:** the LP3 has no speech-to-text, so Photon had no dictation.
 - **Do:** Settings › Chat › Dictation. Read the page, tap English, leave the page and come back while it downloads. Then tap Off, and English again.
 - **Expect:** the page says the microphone is under the LP3 keyboard and in the full-screen editor, and that the one beside the field still records voice notes. English reads "108 MB download", then "downloading… N%" rising (it carries on with the page closed), "unpacking… N%" rising, then "On"; Chat shows Dictation "English". Off deletes it (Chat shows "Off", and no microphone appears anywhere). Without a network, English reads "couldn't download · tap to retry".
 - `adb logcat -s Dictation` shows `Installed parakeet-tdt-110m-en` and `Removed parakeet-tdt-110m-en`. `adb shell run-as app.photon ls files/dictation/parakeet-tdt-110m-en` lists the four model files and `silero_vad.onnx`.
 
-#### D2. Dictating under the LP3 keyboard
+#### DI2. Dictating under the LP3 keyboard
 - **Do:** Keyboard: Light, Compose: Inline, dictation on. Open a chat, tap the field, and tap the microphone under the keyboard (allow the microphone the first time). Say two sentences with a pause between, type a word, dictate again, then tap Stop. Also tap the thread while it listens.
 - **Expect:** the keys go away while it listens, leaving the row with "listening…" beside a Stop icon. Each phrase appears at the cursor shortly after you pause, spaced from the text around it; the first starts with a capital. Stop brings the keys back and leaves what you said in the draft, ready to edit and send. Putting the keyboard away stops listening. Nothing is sent by itself. The phone doesn't get warm.
 - Opening the keyboard loads the model (`Loaded parakeet-tdt-110m-en in N ms`, about 2 s). Tap the microphone at once and talk straight away: the bar says "listening · loading…", and the words you said meanwhile still arrive. A minute after the last use, `Released parakeet-tdt-110m-en`.
 
-#### D4. Hiding the keyboard and clearing the draft
-- **Do:** with each Compose and Keyboard setting, write a draft. Tap hide keyboard (bottom left), then bring the keyboard back (Full screen: the up arrow, or tap the draft; Inline: tap the field). Tap Clear (the bin: top right in full screen, the middle of the bar under the LP3 keyboard), then UNDO. Clear again and type a letter.
-- **Expect:** hiding the keyboard shows the whole draft with Send still there. Clear empties the draft at once and UNDO puts it back as it was; once you type, UNDO goes. Clear doesn't show with an empty draft.
-
-#### D3. Dictating in the full-screen editor
+#### DI3. Dictating in the full-screen editor
 - **Do:** Compose: Full screen, with each Keyboard setting. Open compose and tap the microphone right of Send in the bottom bar. Dictate, then tap Stop. Dictate again and press Back instead. Then press Back again.
 - **Expect:** while it listens the keyboard is gone: the draft fills in under the title, which has "listening…" (then "writing it down…" after Stop) under it, with Stop in the bottom bar. Stop or Back returns to the editor with its keyboard and the words in the draft; the next Back closes the editor, keeping the draft. With dictation off there's no microphone.
 
-## Start here (v0.6.1)
+#### DI4. Hiding the keyboard and clearing the draft
+- **Do:** with each Compose and Keyboard setting, write a draft. Tap hide keyboard (bottom left), then bring the keyboard back (Full screen: the up arrow, or tap the draft; Inline: tap the field). Tap Clear (the bin: top right in full screen, the middle of the bar under the LP3 keyboard), then UNDO. Clear again and type a letter.
+- **Expect:** hiding the keyboard shows the whole draft with Send still there. Clear empties the draft at once and UNDO puts it back as it was; once you type, UNDO goes. Clear doesn't show with an empty draft.
 
-1. [C7](#c7-a-ringing-call-has-no-back) A ringing call has no Back.
-2. [C8](#c8-the-chat-list-shows-a-call-under-way) The chat list shows a call under way, and returns to it.
-3. [U14](#u14-the-replys-x-is-full-size) The reply's X is full size.
+### From v0.6.1-rc.1
 
-## v0.6.1
+#### WhatsApp calls
 
-### WhatsApp calls
-
-#### C7. A ringing call has no Back
+##### C7. A ringing call has no Back
 - **Was:** Back on the ringing page hid it while the call rang on, with nothing on screen to answer it.
 - **Do:** have someone call your WhatsApp number. Look at the ringing page's top bar, and press the phone's back key if it has one.
 - **Expect:** no Back: only the caller's name on top, and DECLINE and ANSWER below. The back key does nothing.
 
-#### C8. The chat list shows a call under way
+##### C8. The chat list shows a call under way
 - **Do:** on a call (one you placed and one you answered), press Back. Then, in a chat with someone else, tap the phone icon. Also leave a ringing page with the home button and open Photon.
 - **Expect:** the top of the chat list reads "on a call · <name> · m:ss", ticking ("calling <name>…" before they answer). Tapping it returns to the call page. The phone icon opens the call under way rather than a second call. A ringing call shows "incoming call · <name>", which opens the ringing page. The line goes when the call ends.
 
-### Layout
+#### Layout
 
-#### U14. The reply's X is full size
+##### U14. The reply's X is full size
 - **Was:** the X that cancels a reply was 1.5 units, smaller than every other button and a small tap target.
 - **Do:** in a chat, swipe a message right to reply.
 - **Expect:** the X at the right of the "Replying to …" line is drawn at the size of the bar's icons, and one tap cancels the reply. The line still fits above the input without crowding it.
