@@ -158,12 +158,14 @@ Organized into sub-pages:
 | Scroll Dial | Off / Slow / Medium / Fast | Medium |
 | Compose | Inline / Full screen | Inline |
 | Keyboard | System / Light | System |
+| Dictation | Off / English | Off |
 
 - **Messages** sets how message notifications alert. Sound, Vibrate and Silent each post through their own Android channel ("Messages", "Messages (vibrate)", "Messages (silent)"), so any system settings you made for "Messages" still apply.
 - **Calls** sets how ringing, missed and group calls alert, through the "Calls", "Calls (vibrate)" and "Calls (silent)" channels. At Sound or Vibrate a ringing call keeps ringing or buzzing until it ends or 60 seconds pass. Every level but Off shows a call heads-up, even Silent. With Messages Off and Calls on Vibrate, messages stay quiet but you still know when someone calls.
 - **Scroll Dial** sets how far one turn of the dial scrolls chats and menus. Off hands the dial back to LightOS, which uses it for brightness.
 - **Compose: Full screen** follows LightOS Messages: the thread has a bottom bar with attach (+), voice note and compose, and compose opens a full-screen editor. Inline keeps a text field under the thread.
 - **Keyboard: Light** is the LP3 keyboard from the Light SDK. System is the phone's installed keyboard (Gboard, for example). Tap the text field to show the keyboard; tap the thread or turn the dial to hide it.
+- **Dictation: English** downloads a speech model (108 MB) and adds a microphone under the LP3 keyboard and to the full-screen editor's top bar. Words go in at the cursor as you pause. It runs on the phone: nothing you say leaves it. Off deletes the model.
 
 ### Storage
 | Setting | Options | Default |
@@ -189,6 +191,7 @@ Per-platform status, Refresh Connection, and Reset (clear data + re-pair). Reset
 - [x] Locations (WhatsApp): the place's name and coordinates, opened in a map app with a tap
 - [x] Archived chats (WhatsApp + Signal) follow your phone, and open from Archived in the platform picker
 - [x] Calls (WhatsApp + Signal): notifications and call rows for incoming, missed, and answered or declined on another device, including group calls. WhatsApp one-to-one voice calls can be answered (full screen, over the lock screen) and placed from a chat, with mute, speaker, and a choice of call sounds. Settings › Calls holds their notifications, sounds and Call Screen access.
+- [x] Dictation (English, opt-in): type by speaking, from the LP3 keyboard or the full-screen editor, entirely on the phone
 - [x] Chat info: tapping a chat's title shows the person or group, with Call, Call by Phone (LightOS Phone) and Add or Edit Contact. A group lists its members, each with Message and Call. Tapping a missed call in a DM calls back.
 - [x] Display names follow one policy everywhere: LP3 contact, then the platform's address book (WhatsApp's synced contact name, or the Signal primary's contact name), then a verified business name, then the profile or push name, then the formatted number. Raw ids are never shown, and edits in the LP3 Contacts app show within seconds.
 - [x] All Chats: default home view; tap the filter in the bottom bar to switch between All / SMS / WhatsApp / Signal
@@ -266,14 +269,14 @@ This section lists open bugs and by-design limitations, one line each. Fixes wai
 - **Fictional UK numbers written nationally aren't recognised** (low priority): Android's number parser rejects the reserved `07700 900xxx` range unless it's written with +44, so New message offers no "Send to" row for it.
 - **The LP3 keyboard has empty space above it**: docked inline, the Light keyboard leaves about 30dp of blank space above its first row.
 - **Media re-download expires**: viewed media is deleted after 5 minutes and downloaded again on tap. That fails once WhatsApp's CDN copy expires or Signal's attachment pointer lapses (about 45 days).
-- **Dictation unavailable**: the LP3 has no built-in speech-to-text, and the framework's `RecognitionService` permission check rejected third-party recognisers with error 9 (`ERROR_INSUFFICIENT_PERMISSIONS`) even with RECORD_AUDIO granted. This hasn't been retested since the LP3 moved to Android 14.
+- **No dictation with the system keyboard inline**: Photon's microphone sits under the LP3 keyboard and in the full-screen editor, so Keyboard: System with Compose: Inline has none, and the system keyboard's own microphone can't use Photon's model.
 
 ## Planned features
 
 - [ ] Signal history sync (backup download + restore)
 - [ ] Signal group admin: create, leave, add/remove members, edit title
 - [ ] MMS support (picture messages)
-- [ ] Dictation (requires system-level STT or alternative approach)
+- [ ] Dictation in other languages, and for other apps (as Android's speech recogniser)
 - [ ] Sticker rendering
 - [ ] Option to set Photon as default SMS app (enables writing `read`/`seen` to the Android SMS provider so read state syncs with other SMS clients; currently tracked locally via SharedPreferences)
 - [ ] Message search
@@ -313,6 +316,8 @@ Copyright (C) 2026 Josh Karlin
 
 Photon is free software: you can redistribute it and/or modify it under the terms of the [GNU Affero General Public License](LICENSE), version 3 or (at your option) any later version. It's distributed without any warranty; see the licence for details.
 
-Photon is AGPL because it includes [libsignal](https://github.com/signalapp/libsignal), which is AGPL-3.0. Other bundled code keeps its own licence: [whatsmeow](https://github.com/tulir/whatsmeow) (MPL-2.0), the [Light SDK](https://github.com/lightphone/light-sdk) (MIT) and [signal-service-java](https://github.com/Turasa/libsignal-service-java) (GPL-3.0).
+Photon is AGPL because it includes [libsignal](https://github.com/signalapp/libsignal), which is AGPL-3.0. Other bundled code keeps its own licence: [whatsmeow](https://github.com/tulir/whatsmeow) (MPL-2.0), the [Light SDK](https://github.com/lightphone/light-sdk) (MIT) [signal-service-java](https://github.com/Turasa/libsignal-service-java) (GPL-3.0) and [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with [ONNX Runtime](https://github.com/microsoft/onnxruntime) (Apache-2.0, MIT).
+
+Dictation's model isn't bundled: turning it on downloads NVIDIA's [Parakeet TDT 110M](https://huggingface.co/nvidia/parakeet-tdt_ctc-110m) (CC-BY-4.0), as packaged by k2-fsa, and the [Silero VAD](https://github.com/snakers4/silero-vad) (MIT).
 
 Photon isn't affiliated with or endorsed by WhatsApp, Meta, Signal or Light. WhatsApp's terms don't allow unofficial clients, so using Photon with WhatsApp may put your account at risk.

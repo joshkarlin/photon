@@ -1,3 +1,5 @@
+import java.net.URI
+import java.security.MessageDigest
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -12,6 +14,11 @@ val keystoreProps = Properties().also { props ->
     val propsFile = rootProject.file("keystore.properties")
     if (propsFile.exists()) props.load(propsFile.inputStream())
 }
+
+// Dictation runs on sherpa-onnx (Apache-2.0, k2-fsa): see fetchSherpaOnnx.
+val sherpaOnnxVersion = "2.0.4"
+val sherpaOnnxSha256 = "f173fd0253aba5a2258816a72dc2789e34f9a7ac27d29994e347adb9bdfe7305"
+val sherpaJniLibs: Provider<Directory> = layout.buildDirectory.dir("generated/sherpa-onnx/jniLibs")
 
 android {
     namespace = "app.photon"
@@ -95,7 +102,45 @@ android {
         }
     }
 
+    // sherpa-onnx's native libraries, for dictation (see fetchSherpaOnnx).
+    sourceSets["main"].jniLibs.srcDir(sherpaJniLibs)
 }
+
+// Dictation runs on sherpa-onnx (Apache-2.0, k2-fsa). Its Kotlin API is vendored
+// in com.k2fsa.sherpa.onnx; its two native libraries come from the project's own
+// Android release archive, checked against this hash, so no binary is committed.
+
+val fetchSherpaOnnx by tasks.registering {
+    val archive = layout.buildDirectory.file("downloads/sherpa-onnx-v$sherpaOnnxVersion-android.tar.bz2")
+    val out = sherpaJniLibs
+    inputs.property("version", sherpaOnnxVersion)
+    inputs.property("sha256", sherpaOnnxSha256)
+    outputs.dir(out)
+    doLast {
+        val file = archive.get().asFile
+        fun sha(f: File) = MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) }
+        if (!file.exists() || sha(file) != sherpaOnnxSha256) {
+            file.parentFile.mkdirs()
+            val url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$sherpaOnnxVersion/sherpa-onnx-v$sherpaOnnxVersion-android.tar.bz2"
+            URI(url).toURL().openStream().use { input -> file.outputStream().use { input.copyTo(it) } }
+            check(sha(file) == sherpaOnnxSha256) { "sherpa-onnx archive doesn't match its pinned SHA-256" }
+        }
+        val dir = out.get().asFile.resolve("arm64-v8a")
+        dir.deleteRecursively()
+        dir.mkdirs()
+        project.copy {
+            from(project.tarTree(project.resources.bzip2(file))) {
+                include("**/arm64-v8a/libsherpa-onnx-jni.so", "**/arm64-v8a/libonnxruntime.so")
+                eachFile { path = name }
+                includeEmptyDirs = false
+            }
+            into(dir)
+        }
+        check(dir.resolve("libsherpa-onnx-jni.so").exists() && dir.resolve("libonnxruntime.so").exists())
+    }
+}
+
+tasks.named("preBuild") { dependsOn(fetchSherpaOnnx) }
 
 kotlin {
     compilerOptions {
@@ -138,6 +183,8 @@ dependencies {
     implementation("androidx.navigation:navigation-compose:2.9.8")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // Unpacks the dictation model's .tar.bz2 download.
+    implementation("org.apache.commons:commons-compress:1.27.1")
     implementation("io.coil-kt:coil-compose:2.6.0")
     implementation("com.google.zxing:core:3.5.3")
     implementation("com.airbnb.android:lottie-compose:6.4.0")
