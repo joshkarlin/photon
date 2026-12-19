@@ -199,7 +199,16 @@ class BridgeClient(private val bridge: GoBridge) {
         return channel
     }
 
-    suspend fun request(type: String, payload: JsonObject = buildJsonObject {}): BridgeEvent {
+    /**
+     * Ask the bridge for [type] and wait for its answer, up to [timeoutMs]:
+     * longer than the bridge's own limit for the request, so the bridge has
+     * marked a failed send before this gives up.
+     */
+    suspend fun request(
+        type: String,
+        payload: JsonObject = buildJsonObject {},
+        timeoutMs: Long = REQUEST_TIMEOUT_MS,
+    ): BridgeEvent {
         val id = UUID.randomUUID().toString()
         val deferred = CompletableDeferred<BridgeEvent>()
         pendingRequests[id] = deferred
@@ -207,9 +216,9 @@ class BridgeClient(private val bridge: GoBridge) {
             val line = json.encodeToString(BridgeRequest(id, type, payload))
             withContext(Dispatchers.IO) { send(line) }
             return try {
-                withTimeout(30_000) { deferred.await() }
+                withTimeout(timeoutMs) { deferred.await() }
             } catch (e: TimeoutCancellationException) {
-                Log.w("BridgeClient", "The bridge didn't answer $type within 30s")
+                Log.w("BridgeClient", "The bridge didn't answer $type within ${timeoutMs / 1000}s")
                 throw e
             }
         } finally {
@@ -253,9 +262,10 @@ class BridgeClient(private val bridge: GoBridge) {
     }
 
     suspend fun retryMessage(messageId: String): BridgeEvent {
+        // A retried photo or file is uploaded again.
         return request("retry_message", buildJsonObject {
             put("message_id", messageId)
-        })
+        }, MEDIA_REQUEST_TIMEOUT_MS)
     }
 
     suspend fun deleteMessage(jid: String, messageId: String, forEveryone: Boolean): BridgeEvent {
@@ -309,7 +319,7 @@ class BridgeClient(private val bridge: GoBridge) {
             if (caption != null) put("caption", caption)
             if (replyToId != null) put("reply_to_id", replyToId)
             if (fileName != null) put("file_name", fileName)
-        })
+        }, MEDIA_REQUEST_TIMEOUT_MS)
     }
 
     suspend fun downloadMedia(messageId: String): BridgeEvent {
@@ -378,3 +388,8 @@ class BridgeClient(private val bridge: GoBridge) {
     suspend fun placeVoiceCall(jid: String): BridgeEvent =
         request("voice_call", buildJsonObject { put("jid", jid) })
 }
+
+// The bridge gives a text send 25s and a media upload and send 3 minutes
+// (gobridge/connection.go); each wait here is a little longer.
+private const val REQUEST_TIMEOUT_MS = 30_000L
+private const val MEDIA_REQUEST_TIMEOUT_MS = 200_000L

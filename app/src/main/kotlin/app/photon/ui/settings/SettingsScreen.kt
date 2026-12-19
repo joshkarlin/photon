@@ -37,6 +37,10 @@ import app.photon.ui.theme.PhotonTheme
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.gridUnitsAsDp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -97,8 +101,8 @@ private fun SettingsHomeContent(version: String?, onBack: () -> Unit, onNav: (Pa
 @Composable
 private fun ConnectionsPage(onBack: () -> Unit, onNav: (Page) -> Unit) {
     val bridge = Sessions.whatsapp?.bridge
-    val waState by (bridge?.whatsappState ?: MutableStateFlow("disconnected")).collectAsState()
-    val sigState by (Sessions.signal?.receiver?.state ?: MutableStateFlow("disconnected")).collectAsState()
+    val waState by (bridge?.whatsappState ?: notRunning).collectAsState()
+    val sigState by (Sessions.signal?.receiver?.state ?: notRunning).collectAsState()
     val sigRegistered = Sessions.signal?.credentials?.isRegistered() == true
 
     BackHandler { onBack() }
@@ -116,22 +120,31 @@ private fun WhatsAppPage(onBack: () -> Unit, onReset: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val session = Sessions.whatsapp
     val bridge = session?.bridge
-    val waState by (bridge?.whatsappState ?: MutableStateFlow("disconnected")).collectAsState()
+    val waState by (bridge?.whatsappState ?: notRunning).collectAsState()
+    var resetting by remember { mutableStateOf(false) }
 
     WhatsAppSettingsContent(
         state = waState,
+        resetting = resetting,
         onBack = onBack,
         onLink = onReset,
         onRefresh = {
             scope.launch {
                 try {
                     bridge?.reconnectWhatsApp()
-                } catch (_: Exception) {}
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, "WhatsApp refresh failed: ${e.message}")
+                }
             }
         },
         onReset = {
+            resetting = true
+            val reset = resets.launch { session?.reset() }
             scope.launch {
-                session?.reset()
+                reset.join()
+                resetting = false
                 onReset()
             }
         },
@@ -147,6 +160,7 @@ private fun WhatsAppPage(onBack: () -> Unit, onReset: () -> Unit = {}) {
 internal fun WhatsAppSettingsContent(
     state: String,
     onBack: () -> Unit,
+    resetting: Boolean = false,
     onLink: () -> Unit,
     onRefresh: () -> Unit,
     onReset: () -> Unit,
@@ -159,6 +173,10 @@ internal fun WhatsAppSettingsContent(
 
     BackHandler { onBack() }
     MenuScreen("WhatsApp", onBack) {
+        if (resetting) {
+            MenuRow("Status", RESETTING)
+            return@MenuScreen
+        }
         MenuRow("Status", formatState(state), emphasizeValue = state == "connected")
 
         if (state == "logged_out") {
@@ -178,20 +196,24 @@ internal fun WhatsAppSettingsContent(
 private fun SignalPage(onBack: () -> Unit, onReset: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val session = Sessions.signal
-    val sigState by (session?.receiver?.state ?: MutableStateFlow("disconnected")).collectAsState()
+    val sigState by (session?.receiver?.state ?: notRunning).collectAsState()
+    var resetting by remember { mutableStateOf(false) }
 
     SignalSettingsContent(
         registered = session?.credentials?.isRegistered() == true,
         state = sigState,
         phone = session?.credentials?.phoneNumber,
         deviceId = session?.credentials?.storedDeviceId,
+        resetting = resetting,
         onBack = onBack,
         onLink = onReset,
         onRefresh = { scope.launch { session?.refresh() } },
         onReset = {
+            resetting = true
+            val reset = resets.launch { session?.reset() }
             scope.launch {
-                // Unlinking waits on the network; navigating must happen on the main thread.
-                withContext(Dispatchers.IO) { session?.reset() }
+                reset.join()
+                resetting = false
                 onReset()
             }
         },
@@ -211,6 +233,7 @@ internal fun SignalSettingsContent(
     phone: String?,
     deviceId: Int?,
     onBack: () -> Unit,
+    resetting: Boolean = false,
     onLink: () -> Unit,
     onRefresh: () -> Unit,
     onReset: () -> Unit,
@@ -223,6 +246,10 @@ internal fun SignalSettingsContent(
 
     BackHandler { onBack() }
     MenuScreen("Signal", onBack) {
+        if (resetting) {
+            MenuRow("Status", RESETTING)
+            return@MenuScreen
+        }
         MenuRow(
             "Status",
             if (registered) formatState(state) else NOT_LINKED,
@@ -256,6 +283,16 @@ private fun ConfirmResetPage(platform: String, text: String, onReset: () -> Unit
     )
 }
 
+internal const val RESETTING = "Resetting…"
+
+// A reset logs out, which waits on the network, then wipes. It runs here, not
+// in the page's scope, so leaving Settings can't stop it between the two: the
+// phone would have dropped Photon while Photon kept the account's data.
+private val resets = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+// A session's state while the service hasn't started it.
+private val notRunning = MutableStateFlow("disconnected")
+
 // Both resets log out first (WhatsAppSession.reset, SignalSession.reset), so
 // the phone drops Photon from its linked devices.
 internal const val RESET_WHATSAPP_WARNING =
@@ -273,7 +310,6 @@ private fun ChatPage(onBack: () -> Unit, onDictation: () -> Unit) {
     val prefs = remember { PhotonPreferences(context) }
 
     // Null until read, so no default flashes before the stored value.
-    val showThumbnails = prefs.showThumbnails.collectAsState(initial = null).value
     val messageLevel = prefs.messageLevel.collectAsState(initial = null).value
     val scrollDial = prefs.scrollDial.collectAsState(initial = null).value
     val composeStyle = prefs.composeStyle.collectAsState(initial = null).value
@@ -282,13 +318,12 @@ private fun ChatPage(onBack: () -> Unit, onDictation: () -> Unit) {
     val dictation = DictationInstaller.state.collectAsState().value
 
     BackHandler { onBack() }
-    if (showThumbnails == null || messageLevel == null || scrollDial == null || composeStyle == null || keyboardStyle == null || dictation == null) {
+    if (messageLevel == null || scrollDial == null || composeStyle == null || keyboardStyle == null || dictation == null) {
         MenuScreen("Chat", onBack) {}
         return
     }
     ChatSettingsContent(
         messageLevel = messageLevel,
-        showThumbnails = showThumbnails,
         scrollDial = scrollDial,
         composeStyle = composeStyle,
         keyboardStyle = keyboardStyle,
@@ -296,7 +331,6 @@ private fun ChatPage(onBack: () -> Unit, onDictation: () -> Unit) {
         onBack = onBack,
         onDictation = onDictation,
         onCycleMessages = { scope.launch { prefs.setMessageLevel(messageLevel.next()) } },
-        onToggleThumbnails = { scope.launch { prefs.setShowThumbnails(!showThumbnails) } },
         onCycleScrollDial = { scope.launch { prefs.setScrollDial(scrollDial.next()) } },
         onCycleComposeStyle = { scope.launch { prefs.setComposeStyle(composeStyle.next()) } },
         onCycleKeyboardStyle = { scope.launch { prefs.setKeyboardStyle(keyboardStyle.next()) } },
@@ -307,7 +341,6 @@ private fun ChatPage(onBack: () -> Unit, onDictation: () -> Unit) {
 @Composable
 internal fun ChatSettingsContent(
     messageLevel: NotificationLevel,
-    showThumbnails: Boolean,
     scrollDial: ScrollDial,
     composeStyle: ComposeStyle,
     keyboardStyle: KeyboardStyle,
@@ -315,14 +348,12 @@ internal fun ChatSettingsContent(
     onBack: () -> Unit,
     onDictation: () -> Unit = {},
     onCycleMessages: () -> Unit,
-    onToggleThumbnails: () -> Unit,
     onCycleScrollDial: () -> Unit,
     onCycleComposeStyle: () -> Unit,
     onCycleKeyboardStyle: () -> Unit,
 ) {
     MenuScreen("Chat", onBack) {
         MenuRow("Messages", sentenceCase(messageLevel.label), onClick = onCycleMessages)
-        MenuRow("Thumbnails", if (showThumbnails) "On" else "Off", onClick = onToggleThumbnails)
         MenuRow("Scroll Dial", sentenceCase(scrollDial.label), onClick = onCycleScrollDial)
         MenuRow("Compose", sentenceCase(composeStyle.label), onClick = onCycleComposeStyle)
         MenuRow("Keyboard", sentenceCase(keyboardStyle.label), onClick = onCycleKeyboardStyle)
@@ -471,26 +502,99 @@ private fun StoragePage(onBack: () -> Unit) {
     val maxMessages = prefs.maxMessages.collectAsState(initial = null).value
     val maxDays = prefs.maxDays.collectAsState(initial = null).value
 
-    BackHandler { onBack() }
-    MenuScreen("Storage", onBack) {
-        val messages = maxMessages ?: return@MenuScreen
-        val days = maxDays ?: return@MenuScreen
-        ValueCycleRow("Messages per Chat", messages.toString(), listOf(25, 50, 100, 200), messages) { v ->
-            scope.launch { prefs.setMaxMessages(v); syncRetention(bridge, v, days) }
+    if (maxMessages == null || maxDays == null) {
+        BackHandler { onBack() }
+        MenuScreen("Storage", onBack) {}
+        return
+    }
+    StorageSettingsContent(
+        maxMessages = maxMessages,
+        maxDays = maxDays,
+        onBack = onBack,
+        onSetMessages = { v -> scope.launch { prefs.setMaxMessages(v); syncRetention(bridge, v, maxDays) } },
+        onSetDays = { v -> scope.launch { prefs.setMaxDays(v); syncRetention(bridge, maxMessages, v) } },
+    )
+}
+
+private enum class StorageLimit(val title: String, val options: List<Int>) {
+    MESSAGES("Messages per Chat", listOf(25, 50, 100, 200)),
+    DAYS("Message History", listOf(1, 3, 7, 14, 30));
+
+    fun label(value: Int): String = when (this) {
+        MESSAGES -> "$value messages"
+        DAYS -> if (value == 1) "1 day" else "$value days"
+    }
+
+    /** What keeping less deletes: it can't be undone, so it's said before it happens. */
+    fun shrinkWarning(value: Int): String = when (this) {
+        MESSAGES -> "Photon will keep only the newest $value messages in each WhatsApp and Signal chat and delete " +
+            "the rest. Your phone keeps them."
+        DAYS -> "Photon will delete WhatsApp and Signal messages older than ${label(value)}. Your phone keeps them."
+    }
+}
+
+/**
+ * Settings › Storage: how much WhatsApp and Signal history Photon keeps.
+ * Each limit opens a page of its values rather than cycling, because a
+ * smaller one deletes messages at the next prune: choosing one asks first
+ * ([ConfirmPage]), and a larger one applies at once.
+ */
+@Composable
+internal fun StorageSettingsContent(
+    maxMessages: Int,
+    maxDays: Int,
+    onBack: () -> Unit,
+    onSetMessages: (Int) -> Unit,
+    onSetDays: (Int) -> Unit,
+) {
+    var picking by remember { mutableStateOf<StorageLimit?>(null) }
+    var shrinkingTo by remember { mutableStateOf<Int?>(null) }
+    val limit = picking
+    if (limit == null) {
+        BackHandler { onBack() }
+        MenuScreen("Storage", onBack) {
+            MenuRow(StorageLimit.MESSAGES.title, StorageLimit.MESSAGES.label(maxMessages)) { picking = StorageLimit.MESSAGES }
+            MenuRow(StorageLimit.DAYS.title, StorageLimit.DAYS.label(maxDays)) { picking = StorageLimit.DAYS }
         }
-        ValueCycleRow("Message History", if (days == 1) "1 day" else "$days days", listOf(1, 3, 7, 14, 30), days) { v ->
-            scope.launch { prefs.setMaxDays(v); syncRetention(bridge, messages, v) }
+        return
+    }
+
+    val current = if (limit == StorageLimit.MESSAGES) maxMessages else maxDays
+    val set = if (limit == StorageLimit.MESSAGES) onSetMessages else onSetDays
+    val smaller = shrinkingTo
+    if (smaller != null) {
+        ConfirmPage(
+            title = "Keep ${limit.label(smaller)}",
+            text = limit.shrinkWarning(smaller),
+            action = "DELETE",
+            onConfirm = {
+                set(smaller)
+                shrinkingTo = null
+                picking = null
+            },
+            onBack = { shrinkingTo = null },
+        )
+        return
+    }
+
+    BackHandler { picking = null }
+    MenuScreen(limit.title, onBack = { picking = null }) {
+        limit.options.forEach { option ->
+            MenuRow(limit.label(option).replaceFirstChar { it.titlecase() }, if (option == current) "Current" else null) {
+                when {
+                    option == current -> picking = null
+                    option < current -> shrinkingTo = option
+                    else -> {
+                        set(option)
+                        picking = null
+                    }
+                }
+            }
         }
     }
 }
 
 // ─── Shared Components ──────────────────────────────────────────
-
-@Composable
-private fun <T> ValueCycleRow(label: String, display: String, options: List<T>, current: T, onSelect: (T) -> Unit) {
-    val next = (options.indexOf(current) + 1) % options.size
-    MenuRow(label, display) { onSelect(options[next]) }
-}
 
 private const val NOT_LINKED = "Not linked"
 
@@ -514,7 +618,12 @@ private suspend fun syncRetention(bridge: BridgeClient?, maxMessages: Int, maxDa
             put("max_days", maxDays)
             put("media_ttl_mins", GoBridge.MEDIA_TTL_MINS)
         })
-    } catch (_: Exception) {}
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // The bridge takes the stored values when it next starts.
+        Log.w(TAG, "The bridge didn't take the new storage limits: ${e.message}")
+    }
 }
 
 // ─── Previews (LP3 size) ────────────────────────────────────────
@@ -534,13 +643,11 @@ private fun ChatSettingsPreview() = PhotonTheme { ChatSettingsSample() }
 internal fun ChatSettingsSample() {
     ChatSettingsContent(
         messageLevel = NotificationLevel.OFF,
-        showThumbnails = false,
         scrollDial = ScrollDial.MEDIUM,
         composeStyle = ComposeStyle.INLINE,
         keyboardStyle = KeyboardStyle.SYSTEM,
         onBack = {},
         onCycleMessages = {},
-        onToggleThumbnails = {},
         onCycleScrollDial = {},
         onCycleComposeStyle = {},
         onCycleKeyboardStyle = {},
@@ -561,3 +668,4 @@ private fun CallsSettingsPreview() = PhotonTheme {
     )
 }
 
+private const val TAG = "Settings"

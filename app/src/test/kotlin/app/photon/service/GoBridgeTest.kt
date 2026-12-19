@@ -19,12 +19,21 @@ class GoBridgeTest {
 
     @Test
     fun retentionIsPassedOnSpawn() {
-        val args = bridgeArgs("/lib/libgobridge.so", "/data/files", maxMessages = 200, maxDays = 30)
+        val args = bridgeArgs("/lib/libgobridge.so", "/data/files", maxMessages = 200, maxDays = 30, verbose = false)
         assertEquals("/lib/libgobridge.so", args.first())
         assertEquals("/data/files", flag(args, "--data-dir"))
         assertEquals("200", flag(args, "--max-messages"))
         assertEquals("30", flag(args, "--max-days"))
         assertEquals(GoBridge.MEDIA_TTL_MINS.toString(), flag(args, "--media-ttl-mins"))
+    }
+
+    /** At DEBUG the bridge logs every protocol message, with numbers and names. */
+    @Test
+    fun onlyADebugBuildRunsTheBridgeAtDebug() {
+        fun level(verbose: Boolean) =
+            flag(bridgeArgs("/lib/libgobridge.so", "/data/files", 50, 7, verbose), "--log-level")
+        assertEquals("INFO", level(verbose = false))
+        assertEquals("DEBUG", level(verbose = true))
     }
 
     @Test

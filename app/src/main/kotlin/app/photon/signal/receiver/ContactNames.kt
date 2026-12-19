@@ -87,7 +87,7 @@ internal class ContactNames(
         val phone = e164 ?: messageDb.getContact(raw)?.phone
         val aci = phone?.let { messageDb.getAciForPhone(it) }
         if (aci != null) {
-            Log.i(TAG, "$context: normalized non-ACI ${raw.take(8)}… to ACI ${aci.take(8)}… via $phone")
+            Log.i(TAG, "$context: normalized non-ACI ${raw.take(8)}… to ACI ${aci.take(8)}… by number")
             mergeIntoAci(raw, aci)
             return aci
         }
@@ -98,7 +98,7 @@ internal class ContactNames(
         Log.w(
             TAG,
             "$context: non-ACI service id ${raw.take(8)}… has no ACI mapping " +
-                "(phone=${e164 ?: "none"}); using raw id until contacts sync resolves it",
+                "(${if (e164 == null) "no number" else "number known"}); using raw id until contacts sync resolves it",
         )
         return raw
     }
@@ -113,7 +113,7 @@ internal class ContactNames(
 
         val aci = e164?.let { messageDb.getAciForPhone(it) }
         if (aci != null) {
-            Log.i(TAG, "$context: resolved missing/invalid service id to ACI ${aci.take(8)}… via $e164")
+            Log.i(TAG, "$context: resolved missing/invalid service id to ACI ${aci.take(8)}… by number")
             if (!serviceId.isNullOrBlank()) mergeIntoAci(serviceId, aci)
             return aci
         }

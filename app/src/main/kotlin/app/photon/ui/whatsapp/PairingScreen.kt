@@ -40,6 +40,7 @@ import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.LightTopBar
 import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromJsonElement
@@ -66,10 +67,18 @@ fun PairingScreen(onPaired: () -> Unit, onBack: () -> Unit) {
             try {
                 val resp = bridge?.requestPairingCode(phone)
                 val payload = resp?.payload
-                if (payload != null) {
+                // The bridge's own reason, when it refused: not a decoding error.
+                val refused = resp?.string("error")
+                if (refused != null) {
+                    error = refused
+                } else if (payload != null) {
                     code = Json.decodeFromJsonElement<PairingCodeResponse>(payload).code
                 }
-            } catch (e: Exception) { error = e.message }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = e.message
+            }
             finally { loading = false }
         }
     }

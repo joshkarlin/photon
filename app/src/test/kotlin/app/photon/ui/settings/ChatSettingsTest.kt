@@ -39,13 +39,11 @@ class ChatSettingsTest {
             PhotonTheme {
                 ChatSettingsContent(
                     messageLevel = NotificationLevel.OFF,
-                    showThumbnails = true,
                     scrollDial = ScrollDial.MEDIUM,
                     composeStyle = ComposeStyle.INLINE,
                     keyboardStyle = KeyboardStyle.SYSTEM,
                     onBack = {},
                     onCycleMessages = { cycled += "messages" },
-                    onToggleThumbnails = {},
                     onCycleScrollDial = {},
                     onCycleComposeStyle = {},
                     onCycleKeyboardStyle = {},
