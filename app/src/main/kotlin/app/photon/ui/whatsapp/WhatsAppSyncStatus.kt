@@ -27,6 +27,7 @@ import com.thelightphone.sdk.ui.gridUnitsAsDp
 internal fun WhatsAppSyncStatus() {
     val bridge = Sessions.whatsapp?.bridge
     val waState = bridge?.whatsappState?.collectAsState()?.value ?: "disconnected"
+    val bridgeRunning = bridge?.isConnected?.collectAsState()?.value == true
     var syncProgress by remember { mutableStateOf("") }
     var syncDone by remember { mutableStateOf(false) }
 
@@ -55,7 +56,7 @@ internal fun WhatsAppSyncStatus() {
                     syncDone -> "no messages yet"
                     waState == "connected" -> "syncing"
                     waState == "connecting" -> "connecting"
-                    Sessions.whatsapp?.bridge?.isConnected?.value == true -> "pairing"
+                    bridgeRunning -> "pairing"
                     else -> "connecting"
                 },
                 variant = LightTextVariant.Copy,

@@ -37,3 +37,7 @@ jobs:
 
       - name: Kotlin unit tests
         run: ./gradlew testReleaseUnitTest
+
+      # Fails on lint errors (an unused permission, a restricted API); warnings only report.
+      - name: Android Lint
+        run: ./gradlew lintRelease

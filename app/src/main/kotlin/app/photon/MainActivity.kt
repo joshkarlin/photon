@@ -1,5 +1,6 @@
 package app.photon
 
+import android.annotation.SuppressLint
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -88,6 +89,8 @@ class MainActivity : ComponentActivity() {
         ChatDeepLink.from(intent)?.let { deepLink.value = it }
     }
 
+    // Lint takes androidx's restricted override for the framework method this overrides.
+    @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // LP3 scroll dial: Pixart pat9126ja → WHEEL_CW (318) / WHEEL_CCW (317).
         // With the dial OFF the events fall through to the system, which
