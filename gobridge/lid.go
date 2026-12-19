@@ -77,11 +77,11 @@ func (b *Bridge) MergeLIDConversations() {
 		}
 		ok, err := b.mergeConversation(lid, pn)
 		if err != nil {
-			b.log.Errorf("Failed to merge LID conversation %s into %s: %v", lid, pn, err)
+			b.log.Errorf("Failed to merge LID conversation %s into %s: %v", redact(lid), redact(pn), err)
 			continue
 		}
 		if ok {
-			b.log.Infof("Merged LID conversation %s into %s", lid, pn)
+			b.log.Infof("Merged LID conversation %s into %s", redact(lid), redact(pn))
 			merged++
 		}
 	}
@@ -224,7 +224,7 @@ func (b *Bridge) CanonicalizeSenderJIDs() {
 			}
 			return nil
 		}); err != nil {
-			b.log.Errorf("Failed to canonicalize sender %s: %v", lid, err)
+			b.log.Errorf("Failed to canonicalize sender %s: %v", redact(lid), err)
 			continue
 		}
 		changed++

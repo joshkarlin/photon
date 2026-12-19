@@ -47,7 +47,7 @@ func (b *Bridge) handleMute(evt *events.Mute) {
 	until := mutedUntil(evt.Action)
 	b.UpdateMute(jid, until)
 	b.BroadcastEvent("conversation_updated", ConversationUpdatedEvent{JID: jid})
-	b.log.Infof("Mute update: %s muted_until=%d", jid, until)
+	b.log.Infof("Mute update: %s muted_until=%d", redact(jid), until)
 }
 
 // mutedUntil converts a mute action to muted_until (0 = not muted, -1 =
@@ -133,7 +133,7 @@ func (b *Bridge) syncMutesFromStore(only []string) {
 		return
 	}
 	for _, jid := range changed {
-		b.log.Infof("Mute of %s read from WhatsApp's chat settings", jid)
+		b.log.Infof("Mute of %s read from WhatsApp's chat settings", redact(jid))
 		b.BroadcastEvent("conversation_updated", ConversationUpdatedEvent{JID: jid})
 	}
 }

@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 )
 
@@ -113,10 +112,9 @@ func (b *Bridge) sendableFile(path string) error {
 		return fmt.Errorf("refusing to send %q: not an absolute path", path)
 	}
 	clean := filepath.Clean(path)
-	dir, name := filepath.Dir(clean), filepath.Base(clean)
-	staged := dir == filepath.Clean(b.dataDir) && (strings.HasPrefix(name, "send_media_") || strings.HasPrefix(name, "voice_"))
-	downloaded := dir == filepath.Join(b.dataDir, "media")
-	if !staged && !downloaded {
+	// Not isBridgeMediaPath: that takes thumbnails too.
+	downloaded := filepath.Dir(clean) == filepath.Join(b.dataDir, "media")
+	if !b.isStagedPath(clean) && !downloaded {
 		return fmt.Errorf("refusing to send %q: not a staged or downloaded media file", path)
 	}
 	info, err := os.Lstat(clean)

@@ -194,13 +194,13 @@ func (b *Bridge) applyTimer(chatJID string, r timerReport) bool {
 		return err
 	})
 	if err != nil {
-		b.log.Errorf("Failed to store the disappearing timer of %s: %v", chatJID, err)
+		b.log.Errorf("Failed to store the disappearing timer of %s: %v", redact(chatJID), err)
 		return false
 	}
 	if !changed {
 		return false
 	}
-	b.log.Infof("Disappearing timer of %s is now %ds", chatJID, r.seconds)
+	b.log.Infof("Disappearing timer of %s is now %ds", redact(chatJID), r.seconds)
 	if line != nil {
 		b.BroadcastEvent("message_updated", MessageUpdatedEvent{ConversationJID: chatJID, MessageID: line.ID})
 	}
@@ -311,16 +311,17 @@ func (b *Bridge) outgoingContext(jid, replyToID string) (*waE2E.ContextInfo, uin
 
 // refreshGroupTimer makes sure a group's timer is known before Photon sends
 // to it: the group's info is fetched at most hourly (groupEntry), and each
-// fetch records the timer.
-func (b *Bridge) refreshGroupTimer(jid types.JID) {
+// fetch records the timer. The fetch counts against the send's ctx.
+func (b *Bridge) refreshGroupTimer(ctx context.Context, jid types.JID) {
 	if jid.Server == types.GroupServer {
-		b.groupEntry(jid, false)
+		b.groupEntry(ctx, jid, false)
 	}
 }
 
 // MessagesRemovedEvent: messages were deleted outright — they disappeared
-// (reason "expired"), or were placeholders for something that turned out
-// to have nothing to show ("placeholder"). When WasUnread, the chat's
+// (reason "expired"), were placeholders for something that turned out to
+// have nothing to show ("placeholder"), or were pruned by the retention
+// settings ("retention"). When WasUnread, the chat's
 // notification may have shown one: with UnreadCount 0 it should go. When
 // NewestRemoved, the newest unread message, which the notification shows,
 // was among them: it should show NewestUnread instead, or go when that's
@@ -338,19 +339,11 @@ type MessagesRemovedEvent struct {
 
 // expireMessages deletes every message whose timer ran out by now.
 func (b *Bridge) expireMessages(now int64) {
-	rows, err := b.msgDB.Query(`SELECT id FROM messages WHERE expires_at > 0 AND expires_at <= ?`, now)
+	ids, err := b.messageIDs(`SELECT id FROM messages WHERE expires_at > 0 AND expires_at <= ?`, now)
 	if err != nil {
 		b.log.Warnf("Expiry query failed: %v", err)
 		return
 	}
-	var ids []string
-	for rows.Next() {
-		var id string
-		if rows.Scan(&id) == nil {
-			ids = append(ids, id)
-		}
-	}
-	rows.Close()
 	if len(ids) > 0 {
 		b.log.Infof("Deleting %d disappeared messages", len(ids))
 		b.removeMessages(ids, "expired", now)

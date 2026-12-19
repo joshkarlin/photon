@@ -100,7 +100,7 @@ func (b *Bridge) handleMessage(evt *events.Message) {
 
 	inserted, err := b.InsertMessage(row)
 	if err != nil {
-		b.log.Errorf("Failed to store message %s in %s: %v", msgID, chatJID, err)
+		b.log.Errorf("Failed to store message %s in %s: %v", msgID, redact(chatJID), err)
 		return
 	}
 	if !inserted {
@@ -127,7 +127,7 @@ func (b *Bridge) handleMessage(evt *events.Message) {
 	// which own the unread count and notification, so this only shows the
 	// entry.
 	if contentType == "call" {
-		b.log.Infof("Call log message %s in %s: %s", msgID, chatJID, textBody)
+		b.log.Infof("Call log message %s in %s", msgID, redact(chatJID))
 		b.BroadcastEvent("message_updated", MessageUpdatedEvent{ConversationJID: chatJID, MessageID: msgID})
 		return
 	}
@@ -214,7 +214,7 @@ func (b *Bridge) applyRevoke(chatJID string, info types.MessageInfo, targetID st
 		b.revoked(chatJID, info, targetID, res, found)
 		return
 	}
-	b.log.Warnf("Revoke of %s in %s failed, retrying: %v", targetID, chatJID, err)
+	b.log.Warnf("Revoke of %s in %s failed, retrying: %v", targetID, redact(chatJID), err)
 	go func() {
 		err := retry(revokeAttempts, b.retryDelay, func() error {
 			var err error
@@ -222,7 +222,7 @@ func (b *Bridge) applyRevoke(chatJID string, info types.MessageInfo, targetID st
 			return err
 		})
 		if err != nil {
-			b.log.Errorf("Gave up on revoke of %s in %s: %v", targetID, chatJID, err)
+			b.log.Errorf("Gave up on revoke of %s in %s: %v", targetID, redact(chatJID), err)
 			return
 		}
 		b.revoked(chatJID, info, targetID, res, found)
@@ -395,7 +395,7 @@ func getInlineThumbnail(msg *waE2E.Message) []byte {
 func (b *Bridge) applyEdit(chatJID, targetID string, edited *waE2E.Message, by author) {
 	_, newText, _ := extractContent(edited)
 	if newText == "" {
-		b.log.Warnf("Ignoring edit of %s in %s: no text in edited content", targetID, chatJID)
+		b.log.Warnf("Ignoring edit of %s in %s: no text in edited content", targetID, redact(chatJID))
 		return
 	}
 	newText = b.resolveMentions(edited, chatJID, newText)
@@ -426,7 +426,9 @@ func videoOf(msg *waE2E.Message) *waE2E.VideoMessage {
 func (b *Bridge) saveInlineThumbnail(msgID string, msg *waE2E.Message) {
 	if thumb := getInlineThumbnail(msg); len(thumb) > 0 {
 		if thumbPath := b.saveThumbnail(msgID, thumb); thumbPath != "" {
-			b.UpdateThumbnailPath(msgID, thumbPath)
+			if err := b.UpdateThumbnailPath(msgID, thumbPath); err != nil {
+				b.log.Warnf("Failed to record the thumbnail of %s: %v", msgID, err)
+			}
 		}
 	}
 }

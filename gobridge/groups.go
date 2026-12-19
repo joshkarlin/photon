@@ -66,13 +66,13 @@ func (b *Bridge) handleGroupInfo(evt *events.GroupInfo) {
 // hour per group — GetGroupInfo is a network round-trip and groups rarely
 // rename. Rename events (handleGroupInfo) refresh the cache immediately.
 func (b *Bridge) groupName(jid types.JID) string {
-	return b.groupEntry(jid, false).name
+	return b.groupEntry(context.Background(), jid, false).name
 }
 
 // isGroupAdmin reports whether a person (any of their JID forms) is an admin
 // of the group, per the server's group info, cached like the name.
 func (b *Bridge) isGroupAdmin(group types.JID, who ...types.JID) bool {
-	admins := b.groupEntry(group, true).admins
+	admins := b.groupEntry(context.Background(), group, true).admins
 	for _, w := range who {
 		if w.IsEmpty() {
 			continue
@@ -86,8 +86,8 @@ func (b *Bridge) isGroupAdmin(group types.JID, who ...types.JID) bool {
 
 // groupEntry returns the cached group info, fetching it when it's over an
 // hour old or (needAdmins) its admin list isn't known. Failures aren't
-// cached — the next call retries.
-func (b *Bridge) groupEntry(jid types.JID, needAdmins bool) cachedGroupName {
+// cached — the next call retries. ctx bounds the fetch.
+func (b *Bridge) groupEntry(ctx context.Context, jid types.JID, needAdmins bool) cachedGroupName {
 	key := jid.String()
 	b.groupNameMu.Lock()
 	cached, ok := b.groupNames[key]
@@ -97,15 +97,24 @@ func (b *Bridge) groupEntry(jid types.JID, needAdmins bool) cachedGroupName {
 	}
 
 	fetchedAt := time.Now().Unix()
-	groupInfo, err := b.client.GetGroupInfo(context.Background(), jid)
+	groupInfo, err := b.fetchGroupInfo(ctx, jid)
 	if err != nil {
-		b.log.Warnf("GetGroupInfo failed for %s: %v", key, err)
+		b.log.Warnf("GetGroupInfo failed for %s: %v", redact(key), err)
 		return cached
 	}
 	if groupInfo.Name == "" {
-		b.log.Warnf("GetGroupInfo returned empty name for %s", key)
+		b.log.Warnf("GetGroupInfo returned empty name for %s", redact(key))
 	}
 	return b.cacheGroupInfo(jid, groupInfo, fetchedAt)
+}
+
+// fetchGroupInfo asks WhatsApp (or, in tests, groupInfoFetcher) for a
+// group's info.
+func (b *Bridge) fetchGroupInfo(ctx context.Context, jid types.JID) (*types.GroupInfo, error) {
+	if b.groupInfoFetcher != nil {
+		return b.groupInfoFetcher(ctx, jid)
+	}
+	return b.client.GetGroupInfo(ctx, jid)
 }
 
 // cacheGroupInfo records fetched group info: its timer, and its subject

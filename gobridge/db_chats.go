@@ -12,7 +12,7 @@ import (
 // forward. is_group always follows the JID's server.
 func (b *Bridge) UpsertConversation(jid string, name rankedName, lastMsgID string, lastTS int64) {
 	if err := b.upsertConversation(b.msgDB, jid, name, lastMsgID, lastTS); err != nil {
-		b.log.Errorf("Failed to upsert conversation %s: %v", jid, err)
+		b.log.Errorf("Failed to upsert conversation %s: %v", redact(jid), err)
 	}
 }
 
@@ -65,7 +65,7 @@ func setConversationName(ex execer, jid string, n rankedName) (bool, error) {
 func (b *Bridge) SetConversationName(jid string, n rankedName) bool {
 	changed, err := setConversationName(b.msgDB, jid, n)
 	if err != nil {
-		b.log.Errorf("Failed to update name for %s: %v", jid, err)
+		b.log.Errorf("Failed to update name for %s: %v", redact(jid), err)
 	}
 	return changed
 }
@@ -88,7 +88,7 @@ func isGroupJID(jid string) bool {
 func (b *Bridge) IncrementUnread(jid string) {
 	_, err := b.msgDB.Exec(`UPDATE conversations SET unread_count = unread_count + 1 WHERE jid = ?`, jid)
 	if err != nil {
-		b.log.Errorf("Failed to increment unread for %s: %v", jid, err)
+		b.log.Errorf("Failed to increment unread for %s: %v", redact(jid), err)
 	}
 }
 
@@ -139,7 +139,7 @@ func (b *Bridge) markReadThrough(jid string, ts, rowid int64) (remaining int) {
 		return tx.QueryRow(`SELECT COALESCE((SELECT unread_count FROM conversations WHERE jid = ?), 0)`, jid).Scan(&remaining)
 	})
 	if err != nil {
-		b.log.Errorf("Failed to mark %s read: %v", jid, err)
+		b.log.Errorf("Failed to mark %s read: %v", redact(jid), err)
 	}
 	return remaining
 }
@@ -148,7 +148,7 @@ func (b *Bridge) markReadThrough(jid string, ts, rowid int64) (remaining int) {
 // even though every message in it has been seen.
 func (b *Bridge) MarkChatUnread(jid string) {
 	if _, err := b.msgDB.Exec(`UPDATE conversations SET unread_count = MAX(unread_count, 1) WHERE jid = ?`, jid); err != nil {
-		b.log.Errorf("Failed to mark %s unread: %v", jid, err)
+		b.log.Errorf("Failed to mark %s unread: %v", redact(jid), err)
 	}
 }
 
@@ -158,7 +158,7 @@ func (b *Bridge) MarkChatUnread(jid string) {
 // is set"; whether it's still in force depends on the time it's read.
 func (b *Bridge) UpdateMute(jid string, mutedUntil int64) {
 	if err := updateMute(b.msgDB, jid, mutedUntil); err != nil {
-		b.log.Errorf("Failed to update mute for %s: %v", jid, err)
+		b.log.Errorf("Failed to update mute for %s: %v", redact(jid), err)
 	}
 }
 
@@ -181,7 +181,7 @@ func updateMute(ex execer, jid string, mutedUntil int64) error {
 func (b *Bridge) UpsertParticipant(convJID, jid string, n rankedName) bool {
 	changed, err := upsertParticipant(b.msgDB, convJID, jid, n)
 	if err != nil {
-		b.log.Errorf("Failed to name participant %s in %s: %v", jid, convJID, err)
+		b.log.Errorf("Failed to name participant %s in %s: %v", redact(jid), redact(convJID), err)
 	}
 	return changed
 }

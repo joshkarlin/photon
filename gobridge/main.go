@@ -36,18 +36,28 @@ func (d *fkDriver) Open(dsn string) (driver.Conn, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Enable foreign keys, WAL mode, and busy timeout
+	// busy_timeout first, so setting WAL waits for another connection's lock.
 	for _, pragma := range []string{
+		"PRAGMA busy_timeout=5000",
 		"PRAGMA foreign_keys=ON",
 		"PRAGMA journal_mode=WAL",
-		"PRAGMA busy_timeout=5000",
 	} {
-		if stmt, err := conn.Prepare(pragma); err == nil {
-			stmt.Exec(nil)
-			stmt.Close()
+		if err := execPragma(conn, pragma); err != nil {
+			conn.Close()
+			return nil, fmt.Errorf("%s: %w", pragma, err)
 		}
 	}
 	return conn, nil
+}
+
+func execPragma(conn driver.Conn, pragma string) error {
+	stmt, err := conn.Prepare(pragma)
+	if err != nil {
+		return err
+	}
+	defer stmt.Close()
+	_, err = stmt.Exec(nil)
+	return err
 }
 
 var fkDriverRegistered bool
@@ -84,7 +94,7 @@ func parseConfig(args []string) (bridgeConfig, error) {
 	var cfg bridgeConfig
 	fs := flag.NewFlagSet("gobridge", flag.ContinueOnError)
 	fs.StringVar(&cfg.dataDir, "data-dir", ".", "Path to data directory")
-	fs.StringVar(&cfg.logLevel, "log-level", "DEBUG", "Log level (DEBUG, INFO, WARN, ERROR)")
+	fs.StringVar(&cfg.logLevel, "log-level", "INFO", "Log level (DEBUG, INFO, WARN, ERROR)")
 	fs.IntVar(&cfg.retention.MaxMessages, "max-messages", 0, "Messages kept per chat (0 = default)")
 	fs.IntVar(&cfg.retention.MaxDays, "max-days", 0, "Days of history kept (0 = default)")
 	fs.IntVar(&cfg.retention.MediaTTLMins, "media-ttl-mins", 0, "Minutes downloaded media is kept (0 = default)")
@@ -120,9 +130,12 @@ func main() {
 		},
 	}
 
-	// Ensure directories exist
-	os.MkdirAll(filepath.Join(cfg.dataDir, "media"), 0755)
-	os.MkdirAll(filepath.Join(cfg.dataDir, "thumbs"), 0755)
+	// Downloads and thumbnails fail without their directories.
+	for _, dir := range []string{"media", "thumbs"} {
+		if err := os.MkdirAll(filepath.Join(cfg.dataDir, dir), 0755); err != nil {
+			logger.Errorf("Failed to create the %s directory: %v", dir, err)
+		}
+	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -158,10 +171,9 @@ func main() {
 
 	// Create whatsmeow client
 	client := whatsmeow.NewClient(device, waLog.Stdout("Client", cfg.logLevel, false))
-	// A stored session can need a few attempts after a long offline period or
-	// a transient primary-device/network outage. Let whatsmeow retry an initial
-	// connection in the background instead of returning a terminal failure.
-	client.InitialAutoReconnect = true
+	// InitialAutoReconnect stays off: a Connect that fails returns its error,
+	// and the watchdog retries with its backoff (ensureConnection). With it on,
+	// every failed Connect started another whatsmeow reconnect loop.
 	// A message that fails to decrypt is asked of the phone too, if its
 	// sender hasn't resent it within a few seconds (as mautrix-whatsapp does).
 	client.AutomaticMessageRerequestFromPhone = true
@@ -187,6 +199,7 @@ func main() {
 	bridge.failInterruptedSends()
 	bridge.StartPruning(ctx)
 	bridge.StartConnectionWatchdog(ctx)
+	context.AfterFunc(ctx, bridge.stopScheduledReconcile)
 
 	// Answer Kotlin's requests until it closes our stdin.
 	served := make(chan error, 1)
@@ -195,10 +208,8 @@ func main() {
 	// Connect to WhatsApp if already paired
 	if client.Store.ID != nil {
 		logger.Infof("Existing session found, connecting...")
-		bridge.setConnectionState("connecting", "starting WhatsApp connection")
-		if err := client.Connect(); err != nil {
-			logger.Errorf("Failed to connect: %v", err)
-			bridge.setConnectionState("connecting", fmt.Sprintf("initial connection failed; retrying: %v", err))
+		if err := bridge.ensureConnection(false, "starting WhatsApp connection"); err != nil {
+			logger.Errorf("Failed to connect; the watchdog will retry: %v", err)
 		}
 	} else {
 		logger.Infof("No session found, waiting for pairing request...")

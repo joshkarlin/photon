@@ -19,19 +19,28 @@ func (b *Bridge) handleRequest(ctx context.Context, msg Envelope) Envelope {
 		payload, err = b.handleSendMessage(sendCtx, msg.Payload)
 		cancel()
 	case "retry_message":
+		// RetryMessage bounds itself: as a text or as media, by the row.
 		payload, err = b.handleRetryMessage(ctx, msg.Payload)
 	case "delete_message":
-		payload, err = b.handleDeleteMessage(ctx, msg.Payload)
+		sendCtx, cancel := context.WithTimeout(ctx, sendTimeout)
+		payload, err = b.handleDeleteMessage(sendCtx, msg.Payload)
+		cancel()
 	case "send_media":
-		payload, err = b.handleSendMedia(ctx, msg.Payload)
+		sendCtx, cancel := context.WithTimeout(ctx, mediaSendTimeout)
+		payload, err = b.handleSendMedia(sendCtx, msg.Payload)
+		cancel()
 	case "send_reaction":
-		payload, err = b.handleSendReaction(ctx, msg.Payload)
+		sendCtx, cancel := context.WithTimeout(ctx, sendTimeout)
+		payload, err = b.handleSendReaction(sendCtx, msg.Payload)
+		cancel()
 	case "send_typing":
 		payload, err = b.handleSendTyping(ctx, msg.Payload)
 	case "mark_read":
 		payload, err = b.handleMarkRead(ctx, msg.Payload)
 	case "edit_message":
-		payload, err = b.handleEditMessage(ctx, msg.Payload)
+		sendCtx, cancel := context.WithTimeout(ctx, sendTimeout)
+		payload, err = b.handleEditMessage(sendCtx, msg.Payload)
+		cancel()
 	case "download_media":
 		payload, err = b.handleDownloadMedia(ctx, msg.Payload)
 	case "get_pairing_code":
@@ -124,7 +133,7 @@ func (b *Bridge) handleSendMedia(ctx context.Context, raw json.RawMessage) (json
 	if err := json.Unmarshal(raw, &p); err != nil {
 		return nil, err
 	}
-	id, ts, err := b.UploadAndSend(p)
+	id, ts, err := b.UploadAndSend(ctx, p)
 	if err != nil {
 		return nil, err
 	}
@@ -152,7 +161,7 @@ func (b *Bridge) handleSendReaction(ctx context.Context, raw json.RawMessage) (j
 	senderJID := b.resolveLIDJID(parsedSender)
 
 	reactionMsg := b.client.BuildReaction(targetJID, senderJID, p.MessageID, p.Emoji)
-	_, err = b.client.SendMessage(ctx, targetJID, reactionMsg)
+	_, err = b.sendMessage(ctx, targetJID, reactionMsg)
 	if err != nil {
 		return nil, err
 	}
@@ -209,7 +218,7 @@ func (b *Bridge) handleEditMessage(ctx context.Context, raw json.RawMessage) (js
 	targetJID := b.resolveLIDJID(parsedJID)
 
 	// The new text carries the chat's timer, as every message Photon sends.
-	b.refreshGroupTimer(targetJID)
+	b.refreshGroupTimer(ctx, targetJID)
 	ctxInfo, _ := b.outgoingContext(targetJID.String(), "")
 	editMsg := b.client.BuildEdit(targetJID, p.MessageID, buildTextMessage(p.NewText, ctxInfo))
 	if _, err = b.sendMessage(ctx, targetJID, editMsg); err != nil {
@@ -217,9 +226,7 @@ func (b *Bridge) handleEditMessage(ctx context.Context, raw json.RawMessage) (js
 	}
 
 	b.UpdateMessageEdit(p.MessageID, targetJID.String(), p.NewText, &author{isMe: true})
-	// Tell connected UIs to refresh, mirroring the live edit path which
-	// broadcasts message_updated (request responses don't flow through the
-	// event stream).
+	// Tell Kotlin to refresh the row, as the live edit path does.
 	b.BroadcastEvent("message_updated", MessageUpdatedEvent{
 		ConversationJID: targetJID.String(),
 		MessageID:       p.MessageID,

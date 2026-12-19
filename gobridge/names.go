@@ -176,7 +176,7 @@ func (b *Bridge) renameMember(keys []string, name rankedName) []string {
 			WHERE is_from_me = 0 AND sender_jid IN (`+sqlInList(len(keys))+`) AND conversation_jid LIKE '%@g.us'
 		UNION SELECT conversation_jid, jid FROM participants WHERE jid IN (`+sqlInList(len(keys))+`)`, args...)
 	if err != nil {
-		b.log.Errorf("Failed to find groups of %v: %v", keys, err)
+		b.log.Errorf("Failed to find groups of %d senders: %v", len(keys), err)
 		return nil
 	}
 	type member struct{ group, jid string }

@@ -53,7 +53,9 @@ func (b *Bridge) DownloadMedia(msgID string, msg *waE2E.Message) (string, error)
 		return "", fmt.Errorf("write failed for %s: %w", msgID, err)
 	}
 
-	b.UpdateMediaURL(msgID, path)
+	if err := b.UpdateMediaURL(msgID, path); err != nil {
+		b.log.Warnf("Failed to record the download of %s: %v", msgID, err)
+	}
 	return path, nil
 }
 
@@ -105,7 +107,9 @@ func (b *Bridge) saveThumbnail(msgID string, data []byte) string {
 // leaves a "failed" row in the chat instead of vanishing silently. The
 // row goes in with status="sending" before the upload starts so users see
 // it the instant they tap send.
-func (b *Bridge) UploadAndSend(p SendMediaPayload) (string, int64, error) {
+//
+// ctx bounds the upload and the send together.
+func (b *Bridge) UploadAndSend(ctx context.Context, p SendMediaPayload) (string, int64, error) {
 	if err := b.sendableFile(p.FilePath); err != nil {
 		return "", 0, err
 	}
@@ -148,14 +152,13 @@ func (b *Bridge) UploadAndSend(p SendMediaPayload) (string, int64, error) {
 		return id, ts, fmt.Errorf("read file failed: %w", err)
 	}
 
-	ctx := context.Background()
 	resp, err := b.uploadMedia(ctx, data, mediaType)
 	if err != nil {
 		b.markMessageFailed(jid, id)
 		return id, ts, fmt.Errorf("upload failed: %w", err)
 	}
 
-	b.refreshGroupTimer(targetJID)
+	b.refreshGroupTimer(ctx, targetJID)
 	ctxInfo, timer := b.outgoingContext(jid, p.ReplyToID)
 	msg := buildMediaMessage(resp, p.MimeType, text, ctxInfo, data)
 	sendResp, err := b.sendWithID(ctx, targetJID, msg, id)

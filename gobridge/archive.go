@@ -59,11 +59,11 @@ func (b *Bridge) SetArchived(jid string, archived bool, at int64) {
 		return err
 	})
 	if err != nil {
-		b.log.Errorf("Failed to store archive state of %s: %v", jid, err)
+		b.log.Errorf("Failed to store archive state of %s: %v", redact(jid), err)
 		return
 	}
 	if changed {
-		b.log.Infof("Chat %s archived=%v", jid, archived)
+		b.log.Infof("Chat %s archived=%v", redact(jid), archived)
 		b.BroadcastEvent("conversation_updated", ConversationUpdatedEvent{JID: jid})
 	}
 }
@@ -116,11 +116,11 @@ func (b *Bridge) unarchiveForMessage(jid string, ts int64) {
 	res, err := b.msgDB.Exec(`UPDATE conversations SET is_archived = 0, archived_at = ?
 		WHERE jid = ? AND is_archived = 1 AND archived_at < ?`, ts, jid, ts)
 	if err != nil {
-		b.log.Errorf("Failed to unarchive %s: %v", jid, err)
+		b.log.Errorf("Failed to unarchive %s: %v", redact(jid), err)
 		return
 	}
 	if n, _ := res.RowsAffected(); n > 0 {
-		b.log.Infof("Chat %s unarchived by a new message", jid)
+		b.log.Infof("Chat %s unarchived by a new message", redact(jid))
 		b.BroadcastEvent("conversation_updated", ConversationUpdatedEvent{JID: jid})
 	}
 }

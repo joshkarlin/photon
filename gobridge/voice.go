@@ -72,10 +72,10 @@ func (v *voiceCalls) onIncoming(call *meowcaller.Call) {
 	v.track(call, chat)
 	if _, group := call.GroupState(); group || call.IsVideo() {
 		// Photon can't answer it; it only rings (handleCallEvent).
-		v.b.log.Infof("Voice: call %s from %s isn't answerable here (video or group)", call.ID(), chat)
+		v.b.log.Infof("Voice: call %s from %s isn't answerable here (video or group)", call.ID(), redact(chat))
 		return
 	}
-	v.b.log.Infof("Voice: call %s from %s is ringing here", call.ID(), chat)
+	v.b.log.Infof("Voice: call %s from %s is ringing here", call.ID(), redact(chat))
 	// A call is offered already ringing, with no phase change to report it.
 	v.emitState(call.ID(), chat, meowcaller.CallPhaseRinging, "")
 }

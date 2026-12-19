@@ -63,10 +63,10 @@ func (b *Bridge) handleUndecryptable(evt *events.UndecryptableMessage) {
 		return
 	}
 	b.log.Infof("Message %s in %s couldn't be decrypted (unavailable=%v, type %q); stored as %s",
-		info.ID, chatJID, evt.IsUnavailable, evt.UnavailableType, row.ContentType)
+		info.ID, redact(chatJID), evt.IsUnavailable, evt.UnavailableType, row.ContentType)
 	inserted, err := b.InsertMessage(row)
 	if err != nil {
-		b.log.Errorf("Failed to store placeholder %s in %s: %v", info.ID, chatJID, err)
+		b.log.Errorf("Failed to store placeholder %s in %s: %v", info.ID, redact(chatJID), err)
 		return
 	}
 	if !inserted {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -50,6 +51,18 @@ type Bridge struct {
 	reconnectNext     time.Time
 	reconnectDelay    time.Duration
 	reconnectPaused   bool
+	// dialing: an ensureConnection attempt is under way. redial: retry it at
+	// once if it fails. loginPendingSince: when the open socket was first
+	// seen not logged in (zero = not seen). All under reconnectMu.
+	dialing           bool
+	redial            bool
+	loginPendingSince time.Time
+	// connOverride stands in for the client's connection in tests.
+	connOverride waConnection
+
+	// reconcileTimer runs the reconcile a while after the latest connect.
+	reconcileTimerMu sync.Mutex
+	reconcileTimer   *time.Timer
 
 	groupNameMu sync.Mutex
 	groupNames  map[string]cachedGroupName
@@ -139,66 +152,73 @@ func (b *Bridge) StartPruning(ctx context.Context) {
 // lingers at most this long past its time.
 const expiryInterval = time.Minute
 
+// pruneMessages deletes what the retention settings no longer keep: messages
+// past the age limit, then each chat's oldest beyond the count limit. They
+// go as disappeared ones do (removeMessages), so unread counts, previews and
+// notifications follow. Chats left empty go too.
 func (b *Bridge) pruneMessages() {
 	b.mu.RLock()
 	cfg := b.retention
 	b.mu.RUnlock()
 
-	// Prune by age
 	if cfg.MaxDays > 0 {
 		cutoff := time.Now().Unix() - int64(cfg.MaxDays*86400)
-		res, err := b.msgDB.Exec(`DELETE FROM messages WHERE timestamp < ?`, cutoff)
+		ids, err := b.messageIDs(`SELECT id FROM messages WHERE timestamp < ?`, cutoff)
 		if err != nil {
 			b.log.Warnf("Prune by age failed: %v", err)
-		} else if n, _ := res.RowsAffected(); n > 0 {
-			b.log.Infof("Pruned %d messages older than %d days", n, cfg.MaxDays)
+		} else if len(ids) > 0 {
+			b.log.Infof("Pruning %d messages older than %d days", len(ids), cfg.MaxDays)
+			b.removeMessages(ids, removedByRetention, 0)
 		}
-		// Clean up reactions for deleted messages
-		b.msgDB.Exec(`DELETE FROM reactions WHERE message_id NOT IN (SELECT id FROM messages)`)
 	}
 
-	// Prune by count per conversation
 	if cfg.MaxMessages > 0 {
-		// Collect the conversation JIDs first, then delete — holding a read
-		// cursor open while issuing the DELETEs deadlocks any single-writer
-		// SQLite (and was unnecessary). NB: the conversations table column is
-		// `jid`; the previous query used `conversation_jid` (the messages
-		// column), which errored and aborted the whole prune — so neither the
-		// per-conversation cap nor the empty-conversation cleanup ever ran.
-		var jids []string
-		rows, err := b.msgDB.Query(`SELECT DISTINCT conversation_jid FROM messages`)
+		ids, err := b.messageIDs(`SELECT id FROM (
+				SELECT id, ROW_NUMBER() OVER (PARTITION BY conversation_jid ORDER BY timestamp DESC, _rowid_ DESC) AS n
+				FROM messages
+			) WHERE n > ?`, cfg.MaxMessages)
 		if err != nil {
-			return
+			b.log.Warnf("Prune by count failed: %v", err)
+		} else if len(ids) > 0 {
+			b.log.Infof("Pruning %d messages over the %d per chat limit", len(ids), cfg.MaxMessages)
+			b.removeMessages(ids, removedByRetention, 0)
 		}
-		for rows.Next() {
-			var jid string
-			if rows.Scan(&jid) == nil {
-				jids = append(jids, jid)
-			}
-		}
-		rows.Close()
+	}
 
-		for _, jid := range jids {
-			res, err := b.msgDB.Exec(`
-				DELETE FROM messages WHERE conversation_jid = ? AND id NOT IN (
-					SELECT id FROM messages WHERE conversation_jid = ?
-					ORDER BY timestamp DESC LIMIT ?
-				)
-			`, jid, jid, cfg.MaxMessages)
-			if err == nil {
-				if n, _ := res.RowsAffected(); n > 0 {
-					b.log.Debugf("Pruned %d messages from %s (over %d limit)", n, jid, cfg.MaxMessages)
-				}
-			}
-		}
-		b.msgDB.Exec(`DELETE FROM reactions WHERE message_id NOT IN (SELECT id FROM messages)`)
+	// Reactions to messages deleted some other way.
+	if _, err := b.msgDB.Exec(`DELETE FROM reactions WHERE message_id NOT IN (SELECT id FROM messages)`); err != nil {
+		b.log.Warnf("Pruning orphaned reactions failed: %v", err)
 	}
 
 	// Remove empty conversations (no messages left), except those holding
 	// state that arrives once: a disappearing timer (which Photon's sends
 	// must keep carrying), a mute still in force, or an archive.
-	b.msgDB.Exec(`DELETE FROM conversations WHERE jid NOT IN (SELECT DISTINCT conversation_jid FROM messages)
-		AND disappearing_seconds = 0 AND is_archived = 0 AND muted_until <> -1 AND muted_until <= ?`, time.Now().Unix())
+	if _, err := b.msgDB.Exec(`DELETE FROM conversations WHERE jid NOT IN (SELECT DISTINCT conversation_jid FROM messages)
+		AND disappearing_seconds = 0 AND is_archived = 0 AND muted_until <> -1 AND muted_until <= ?`, time.Now().Unix()); err != nil {
+		b.log.Warnf("Pruning empty conversations failed: %v", err)
+	}
+}
+
+// removedByRetention is the messages_removed reason for pruned messages.
+const removedByRetention = "retention"
+
+// messageIDs runs a query that selects message ids and returns them, with
+// the cursor closed before anything is deleted.
+func (b *Bridge) messageIDs(query string, args ...any) ([]string, error) {
+	rows, err := b.msgDB.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
 }
 
 func (b *Bridge) pruneMedia() {
@@ -277,8 +297,8 @@ func (b *Bridge) markMessageSent(jid, id string, ts int64, timer uint32) {
 // RequestPairingCode generates an 8-character pairing code for the given phone number.
 func (b *Bridge) RequestPairingCode(ctx context.Context, phone string) (string, error) {
 	if b.client.Store.ID == nil {
-		// Need to connect first before requesting pairing code
-		if err := b.client.Connect(); err != nil {
+		// A code needs an open socket; the QR flow may have opened it already.
+		if err := b.conn().Connect(); err != nil && !errors.Is(err, whatsmeow.ErrAlreadyConnected) {
 			return "", err
 		}
 	}
@@ -334,8 +354,8 @@ const pairErrorQRTimeout = "qr_timeout"
 // status="sending" using a client-generated stanza ID, so the UI can show
 // the outgoing message immediately and reflect the final state once the
 // send returns. On failure the status flips to "failed" instead of the row
-// being discarded — the UI then offers retry via RetryTextMessage(id),
-// which reuses the same stanza ID so WhatsApp's server deduplicates if the
+// being discarded — the UI then offers retry via RetryMessage(id), which
+// reuses the same stanza ID so WhatsApp's server deduplicates if the
 // original happened to reach the server before the error propagated.
 func (b *Bridge) SendTextMessage(ctx context.Context, jid string, text string, replyToID string) (string, int64, error) {
 	targetJID, err := types.ParseJID(jid)
@@ -365,7 +385,7 @@ func (b *Bridge) SendTextMessage(ctx context.Context, jid string, text string, r
 	b.UpsertConversation(jid, rankedName{}, id, ts)
 	b.BroadcastEvent("new_message", b.newMessageEvent(jid, id, b.client.Store.ID.ToNonAD().String(), text, "text", true))
 
-	b.refreshGroupTimer(targetJID)
+	b.refreshGroupTimer(ctx, targetJID)
 	ctxInfo, timer := b.outgoingContext(jid, replyToID)
 	resp, err := b.sendWithID(ctx, targetJID, buildTextMessage(text, ctxInfo), id)
 	if err != nil {
@@ -377,9 +397,9 @@ func (b *Bridge) SendTextMessage(ctx context.Context, jid string, text string, r
 	return id, resp.Timestamp.Unix(), nil
 }
 
-// RetryTextMessage re-attempts a previously failed outgoing text message,
-// reusing the original stanza ID and text. Returns an error if the row
-// can't be found, isn't from us, or isn't a text message.
+// RetryMessage re-attempts a failed outgoing message, text or media, under
+// its original stanza ID. Returns an error if the row can't be found, isn't
+// from us, or has nothing left to send.
 func (b *Bridge) RetryMessage(ctx context.Context, messageID string) error {
 	var jid, text, replyToID, contentType, mediaMime, mediaURL string
 	err := b.msgDB.QueryRowContext(ctx, `
@@ -408,19 +428,23 @@ func (b *Bridge) RetryMessage(ctx context.Context, messageID string) error {
 	// CDN before sending — the original upload's URL/keys aren't persisted.
 	// Both reuse the original stanza ID so recipients dedupe a retry that
 	// actually went through the first time.
-	b.refreshGroupTimer(targetJID)
+	isText := contentType == "text" || contentType == ""
+	// As a first send: an upload may take longer, a text may not.
+	timeout := mediaSendTimeout
+	if isText {
+		timeout = sendTimeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	b.refreshGroupTimer(ctx, targetJID)
 	ctxInfo, timer := b.outgoingContext(jid, replyToID)
 	var msg *waE2E.Message
-	if contentType == "text" || contentType == "" {
+	if isText {
 		if text == "" {
 			b.markMessageFailed(jid, messageID)
 			return fmt.Errorf("retry: text row has empty body")
 		}
 		msg = buildTextMessage(text, ctxInfo)
-		// As a first send: an upload may take longer, a text may not.
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, sendTimeout)
-		defer cancel()
 	} else {
 		if mediaURL == "" {
 			b.markMessageFailed(jid, messageID)
@@ -467,7 +491,7 @@ func (b *Bridge) DeleteMessage(ctx context.Context, jid, messageID string, forEv
 		}
 		targetJID = b.resolveLIDJID(targetJID)
 		revoke := b.client.BuildRevoke(targetJID, types.EmptyJID, messageID)
-		if _, err := b.client.SendMessage(ctx, targetJID, revoke); err != nil {
+		if _, err := b.sendMessage(ctx, targetJID, revoke); err != nil {
 			return fmt.Errorf("revoke failed: %w", err)
 		}
 	}

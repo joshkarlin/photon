@@ -252,14 +252,16 @@ func (b *Bridge) handleCallEvent(evt interface{}) {
 		if len(xml) > 500 {
 			xml = xml[:500] + "…"
 		}
-		b.log.Infof("Unknown call event: %s", xml)
+		b.log.Debugf("Unknown call event: %s", xml)
 	}
 }
 
 // logCall is the one Info line per call event, kept so on-device logs show
-// which call stanzas reach a linked device.
+// which call stanzas reach a linked device. Who is calling is logged at
+// Debug only.
 func (b *Bridge) logCall(kind string, meta types.BasicCallMeta, extra string) {
-	b.log.Infof("Call %s %s from=%s creator=%s group=%s %s", kind, meta.CallID, meta.From, meta.CallCreator, meta.GroupJID, extra)
+	b.log.Infof("Call %s %s %s", kind, meta.CallID, extra)
+	b.log.Debugf("Call %s %s from=%s creator=%s group=%s", kind, meta.CallID, meta.From, meta.CallCreator, meta.GroupJID)
 }
 
 func (b *Bridge) callOffered(meta types.BasicCallMeta, isVideo, isGroupCall, answerable bool, kind string) {

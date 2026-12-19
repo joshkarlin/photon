@@ -13,7 +13,11 @@ import (
 const (
 	connectionWatchdogInterval = 15 * time.Second
 	initialReconnectDelay      = 5 * time.Second
-	maxReconnectDelay          = 5 * time.Minute
+	maxReconnectDelay          = time.Minute
+
+	// loginGrace is how long the watchdog leaves a socket that is open but
+	// not yet logged in before replacing it.
+	loginGrace = 30 * time.Second
 
 	// keepAliveFailuresBeforeReset is how many keepalive pings in a row may go
 	// unanswered before the socket is replaced. whatsmeow itself waits three
@@ -21,10 +25,15 @@ const (
 	// all that time, and every send on it hangs.
 	keepAliveFailuresBeforeReset = 2
 
-	// sendTimeout bounds one text send or retry, so the row is marked failed
+	// sendTimeout bounds one text send or retry, a reaction, an edit or a
+	// delete for everyone, so the row is marked failed
 	// and the reply sent before the app's own 30 s wait runs out. It also
 	// bounds how long a send on a dead socket holds up the ones behind it.
 	sendTimeout = 25 * time.Second
+
+	// mediaSendTimeout bounds a media send or retry: the upload and the send
+	// together. The app must wait at least this long for the reply.
+	mediaSendTimeout = 3 * time.Minute
 )
 
 // setConnectionState stores and publishes the WhatsApp state. Keeping this in
@@ -50,32 +59,36 @@ func (b *Bridge) setConnectionState(state, reason string) {
 }
 
 func (b *Bridge) currentConnectionState() (string, string) {
-	if b.client.Store.ID == nil {
-		b.connectionStateMu.RLock()
-		reason := b.connectionReason
-		b.connectionStateMu.RUnlock()
-		return "logged_out", reason
-	}
-
 	b.connectionStateMu.RLock()
 	state, reason := b.connectionState, b.connectionReason
 	b.connectionStateMu.RUnlock()
-	if state == "" {
-		if b.client.IsConnected() && b.client.IsLoggedIn() {
-			return "connected", ""
-		}
-		if b.client.IsConnected() {
-			return "connecting", "WhatsApp socket is open but not authenticated"
-		}
-		return "disconnected", ""
+	if b.client.Store.ID == nil {
+		return "logged_out", reason
 	}
 	return state, reason
+}
+
+// waConnection is what the reconnect logic asks of the whatsmeow client.
+type waConnection interface {
+	IsConnected() bool
+	IsLoggedIn() bool
+	Connect() error
+	ResetConnection()
+}
+
+// conn is the client's connection (or, in tests, connOverride).
+func (b *Bridge) conn() waConnection {
+	if b.connOverride != nil {
+		return b.connOverride
+	}
+	return b.client
 }
 
 func (b *Bridge) markConnectionConnected() {
 	b.reconnectMu.Lock()
 	b.resetReconnectStateLocked()
 	b.reconnectPaused = false
+	b.loginPendingSince = time.Time{}
 	b.reconnectMu.Unlock()
 	b.setConnectionState("connected", "")
 }
@@ -92,6 +105,26 @@ func (b *Bridge) pauseReconnect(reason string) {
 	b.log.Warnf("WhatsApp automatic reconnect paused: %s", reason)
 }
 
+// clearLoginPending forgets how long a socket has been logging in: the
+// socket it was measured on has gone, or has logged in.
+func (b *Bridge) clearLoginPending() {
+	b.reconnectMu.Lock()
+	b.loginPendingSince = time.Time{}
+	b.reconnectMu.Unlock()
+}
+
+// loginOverdue reports whether the open socket has been logging in for
+// longer than loginGrace, counted from the first time it was seen doing so.
+func (b *Bridge) loginOverdue(now time.Time) bool {
+	b.reconnectMu.Lock()
+	defer b.reconnectMu.Unlock()
+	if b.loginPendingSince.IsZero() {
+		b.loginPendingSince = now
+		return false
+	}
+	return now.Sub(b.loginPendingSince) > loginGrace
+}
+
 // StartConnectionWatchdog retries a paired session when whatsmeow's socket is
 // gone without relying solely on a refresh request from the app. It deliberately
 // uses a bounded backoff so a phone/network outage does not create a tight
@@ -106,20 +139,34 @@ func (b *Bridge) StartConnectionWatchdog(ctx context.Context) {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				if b.client.Store.ID == nil || (b.client.IsConnected() && b.client.IsLoggedIn()) {
-					continue
-				}
-				if err := b.ensureConnection(false, "retrying WhatsApp connection"); err != nil {
-					b.log.Warnf("WhatsApp connection retry failed: %v", err)
-				}
+				b.watchdogTick()
 			}
 		}
 	}()
 }
 
+func (b *Bridge) watchdogTick() {
+	if b.client.Store.ID == nil {
+		return
+	}
+	if conn := b.conn(); conn.IsConnected() && conn.IsLoggedIn() {
+		return
+	}
+	if err := b.ensureConnection(false, "retrying WhatsApp connection"); err != nil {
+		b.log.Warnf("WhatsApp connection retry failed: %v", err)
+	}
+}
+
 // ensureConnection either resets a live WhatsApp socket or creates a new one
 // for the existing stored session. It never deletes session data or initiates
 // pairing; a permanent auth/device failure is handled by the event handler.
+//
+// Unforced (the watchdog, a network change) it keeps to the backoff and the
+// pause, and leaves a socket that is still logging in alone for loginGrace.
+// Forced (a manual reconnect) it lifts both and replaces any open socket.
+//
+// One attempt runs at a time, and reconnectMu isn't held while it dials: a
+// call that arrives during a dial returns at once.
 func (b *Bridge) ensureConnection(force bool, reason string) error {
 	if b.client.Store.ID == nil {
 		b.setConnectionState("logged_out", "no paired WhatsApp session")
@@ -127,59 +174,98 @@ func (b *Bridge) ensureConnection(force bool, reason string) error {
 	}
 
 	b.reconnectMu.Lock()
-	defer b.reconnectMu.Unlock()
-
-	now := time.Now()
-	if !force {
-		if b.reconnectPaused || now.Before(b.reconnectNext) {
-			return nil
-		}
-	} else {
+	if force {
 		// A user-requested refresh is an explicit request to try again after a
 		// permanent/retryable state, but it still does not erase credentials.
 		b.reconnectPaused = false
-		b.reconnectDelay = 0
-		b.reconnectNext = time.Time{}
+		b.resetReconnectStateLocked()
+	} else if b.reconnectPaused || time.Now().Before(b.reconnectNext) {
+		b.reconnectMu.Unlock()
+		return nil
 	}
+	if b.dialing {
+		// The dial under way is the attempt. If it fails, a forced call wants
+		// another straight away rather than after the backoff.
+		b.redial = b.redial || force
+		b.reconnectMu.Unlock()
+		return nil
+	}
+	b.dialing = true
+	b.reconnectMu.Unlock()
 
-	b.setConnectionState("connecting", reason)
-	if b.client.IsConnected() {
-		if !force && b.client.IsLoggedIn() {
-			b.resetReconnectStateLocked()
-			b.reconnectPaused = false
-			b.setConnectionState("connected", "")
+	for {
+		dialed, err := b.connectOnce(force, reason)
+
+		b.reconnectMu.Lock()
+		redial := b.redial
+		b.redial = false
+		if err != nil && redial {
+			// The network changed, or the user asked, during the dial.
+			b.reconnectMu.Unlock()
+			continue
+		}
+		b.dialing = false
+		if err == nil {
+			if dialed {
+				b.resetReconnectStateLocked()
+			}
+			b.reconnectMu.Unlock()
 			return nil
 		}
-		// ResetConnection lets whatsmeow's own reconnect loop preserve the
-		// session and perform the correct socket teardown.
-		b.client.ResetConnection()
-		return nil
+		delay := b.backOffLocked(time.Now())
+		b.reconnectMu.Unlock()
+		b.setConnectionState("connecting", fmt.Sprintf("%s; retrying in %s", err, delay.Round(time.Second)))
+		return err
 	}
+}
 
-	err := b.client.Connect()
-	if errors.Is(err, whatsmeow.ErrAlreadyConnected) {
-		b.resetReconnectStateLocked()
-		b.reconnectPaused = false
-		b.setConnectionState("connected", "")
-		return nil
-	}
-	if err == nil {
-		b.reconnectDelay = 0
-		b.reconnectNext = time.Time{}
-		return nil
-	}
-
+// backOffLocked doubles the wait before the next unforced attempt, from
+// initialReconnectDelay up to maxReconnectDelay, and returns it.
+func (b *Bridge) backOffLocked(now time.Time) time.Duration {
 	if b.reconnectDelay == 0 {
 		b.reconnectDelay = initialReconnectDelay
 	} else {
-		b.reconnectDelay *= 2
-		if b.reconnectDelay > maxReconnectDelay {
-			b.reconnectDelay = maxReconnectDelay
-		}
+		b.reconnectDelay = min(b.reconnectDelay*2, maxReconnectDelay)
 	}
 	b.reconnectNext = now.Add(b.reconnectDelay)
-	b.setConnectionState("connecting", fmt.Sprintf("%s; retrying in %s", err, b.reconnectDelay.Round(time.Second)))
-	return err
+	return b.reconnectDelay
+}
+
+// connectOnce is one attempt of ensureConnection's: it replaces an open
+// socket that should be, or dials when there's none. dialed reports whether
+// it called Connect.
+func (b *Bridge) connectOnce(force bool, reason string) (dialed bool, err error) {
+	conn := b.conn()
+	if conn.IsConnected() {
+		if !force {
+			if conn.IsLoggedIn() {
+				b.markConnectionConnected()
+				return false, nil
+			}
+			if !b.loginOverdue(time.Now()) {
+				return false, nil
+			}
+			b.log.Warnf("WhatsApp socket still not logged in after %s; replacing it", loginGrace)
+		}
+		b.clearLoginPending()
+		b.setConnectionState("connecting", reason)
+		// ResetConnection lets whatsmeow's own reconnect loop preserve the
+		// session and perform the correct socket teardown.
+		conn.ResetConnection()
+		return false, nil
+	}
+
+	b.clearLoginPending()
+	b.setConnectionState("connecting", reason)
+	err = conn.Connect()
+	if errors.Is(err, whatsmeow.ErrAlreadyConnected) {
+		// whatsmeow's own reconnect got there first.
+		if conn.IsLoggedIn() {
+			b.markConnectionConnected()
+		}
+		return true, nil
+	}
+	return true, err
 }
 
 func (b *Bridge) handleReconnect() (json.RawMessage, error) {
@@ -194,31 +280,45 @@ func (b *Bridge) handleReconnect() (json.RawMessage, error) {
 // the old network and can look connected for minutes without carrying
 // anything, so it isn't trusted. Unlike a manual reconnect this respects a
 // pause: a replaced stream or a ban isn't cured by a new network.
+//
+// It answers at once and reconnects in the background, as asking whatsmeow
+// about its socket waits for any dial whatsmeow has under way.
 func (b *Bridge) handleNetworkChanged() (json.RawMessage, error) {
 	if b.client.Store.ID == nil {
 		return mustMarshal(struct{}{}), nil
 	}
 	b.reconnectMu.Lock()
-	paused := b.reconnectPaused
+	paused, dialing := b.reconnectPaused, b.dialing
 	if !paused {
 		b.resetReconnectStateLocked()
+		// A dial begun on the old network is retried at once if it fails.
+		b.redial = dialing
 	}
 	b.reconnectMu.Unlock()
-	if paused {
+	switch {
+	case paused:
 		b.log.Infof("Network changed; WhatsApp reconnect is paused, leaving it")
-		return mustMarshal(struct{}{}), nil
+	case dialing:
+		b.log.Infof("Network changed; a WhatsApp connection attempt is under way")
+	default:
+		go b.reconnectOnNewNetwork()
 	}
-	if b.client.IsConnected() {
+	return mustMarshal(struct{}{}), nil
+}
+
+func (b *Bridge) reconnectOnNewNetwork() {
+	conn := b.conn()
+	if conn.IsConnected() {
 		b.log.Infof("Network changed; replacing the WhatsApp socket")
+		b.clearLoginPending()
 		b.setConnectionState("connecting", "network changed")
-		b.client.ResetConnection()
-		return mustMarshal(struct{}{}), nil
+		conn.ResetConnection()
+		return
 	}
 	b.log.Infof("Network changed; connecting to WhatsApp now")
 	if err := b.ensureConnection(false, "network changed"); err != nil {
-		return nil, err
+		b.log.Warnf("WhatsApp connection after a network change failed: %v", err)
 	}
-	return mustMarshal(struct{}{}), nil
 }
 
 // keepAliveTimedOut replaces the socket once enough keepalives in a row have
@@ -228,6 +328,6 @@ func (b *Bridge) keepAliveTimedOut(errorCount int) bool {
 		return false
 	}
 	b.log.Warnf("WhatsApp keepalive unanswered %d times; replacing the socket", errorCount)
-	b.client.ResetConnection()
+	b.conn().ResetConnection()
 	return true
 }
