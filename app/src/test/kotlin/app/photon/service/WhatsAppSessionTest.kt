@@ -156,6 +156,27 @@ class WhatsAppSessionTest {
         assertFalse(bridge.sent.ready(), "one network_changed request, for the change only")
     }
 
+    /** The bridge is connected all day; WhatsApp shows the user online only while Photon is on screen. */
+    @Test
+    fun whatsAppIsToldWhenPhotonComesOnAndLeavesTheScreen() = runBlocking {
+        AppVisibility.set(false)
+        session.start()
+        awaitConnected()
+        val bridge = launched.single()
+        suspend fun nextPresence(): String = withTimeout(5_000) {
+            withContext(Dispatchers.IO) { generateSequence { bridge.sent.readLine() }.first { "set_presence" in it } }
+        }
+
+        bridge.print("""{"id":"","type":"connection_state","payload":{"state":"connected"}}""")
+        assertTrue("\"available\":false" in nextPresence())
+
+        AppVisibility.set(true)
+        assertTrue("\"available\":true" in nextPresence())
+
+        AppVisibility.set(false)
+        assertTrue("\"available\":false" in nextPresence())
+    }
+
     /** Reset logs out first, so the phone drops Photon from Linked devices, then wipes. */
     @Test
     fun resetLogsOutBeforeWiping() = runBlocking {

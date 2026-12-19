@@ -57,6 +57,8 @@ func (b *Bridge) handleRequest(ctx context.Context, msg Envelope) Envelope {
 		payload, err = b.handleResolveParticipants(msg.Payload)
 	case "reconnect":
 		payload, err = b.handleReconnect()
+	case "set_presence":
+		payload, err = b.handleSetPresence(ctx, msg.Payload)
 	case "network_changed":
 		payload, err = b.handleNetworkChanged()
 	case "voice_answer", "voice_reject", "voice_hangup", "voice_call":

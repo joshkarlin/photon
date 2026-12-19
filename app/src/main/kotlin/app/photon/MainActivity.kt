@@ -22,6 +22,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import app.photon.service.AppVisibility
 import app.photon.service.Sessions
 import app.photon.ui.call.CallActivity
 import app.photon.ui.call.CallRequest
@@ -81,6 +82,17 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    // On screen is when WhatsApp shows the user as online (AppVisibility).
+    override fun onStart() {
+        super.onStart()
+        AppVisibility.set(true)
+    }
+
+    override fun onStop() {
+        AppVisibility.set(false)
+        super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {

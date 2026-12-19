@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"go.mau.fi/whatsmeow/appstate"
-	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
 )
 
@@ -27,7 +26,7 @@ func (b *Bridge) HandleEvent(evt interface{}) {
 	case *events.Connected:
 		b.log.Infof("Connected to WhatsApp")
 		b.markConnectionConnected()
-		b.client.SendPresence(context.Background(), types.PresenceAvailable)
+		b.sendPresence(context.Background())
 		// Reconcile once the connection has settled: LID mappings learned
 		// since the last run, and names that changed while the bridge was
 		// down. A session already synced gets no AppStateSyncComplete.

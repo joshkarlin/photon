@@ -15,6 +15,9 @@ import app.photon.data.model.string
 import app.photon.data.names.LocalContacts
 import app.photon.data.repository.ChatRepository
 import java.io.File
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -71,6 +74,7 @@ class WhatsAppSession internal constructor(
             try {
                 launch { notify(events) }
                 launch { followUpdateNeeded() }
+                launch { followVisibility() }
                 try {
                     bridge.connect()
                 } catch (e: Exception) {
@@ -310,6 +314,23 @@ class WhatsAppSession internal constructor(
 
     // Tell the user once when WhatsApp refuses this version, and take it
     // back once WhatsApp connects again.
+    // Online on WhatsApp only while Photon is on screen. Sent again on each
+    // connect: a restarted bridge starts as offline.
+    private suspend fun followVisibility() {
+        combine(AppVisibility.open, bridge.whatsappState) { open, state -> open.takeIf { state == "connected" } }
+            .distinctUntilChanged()
+            .collectLatest { open ->
+                if (open == null) return@collectLatest
+                try {
+                    bridge.setPresence(open)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, "Couldn't tell WhatsApp whether Photon is open: ${e.message}")
+                }
+            }
+    }
+
     private suspend fun followUpdateNeeded() {
         bridge.whatsappState.collect { state ->
             when (state) {

@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"go.mau.fi/whatsmeow"
@@ -34,6 +35,10 @@ type Bridge struct {
 	msgDB   *sql.DB
 	dataDir string
 	log     waLog.Logger
+
+	// appOpen is whether Photon is on screen, which is when the user shows
+	// as online (presence.go).
+	appOpen atomic.Bool
 
 	mu        sync.RWMutex
 	retention RetentionConfig

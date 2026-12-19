@@ -242,6 +242,10 @@ class BridgeClient(private val bridge: GoBridge) {
      */
     suspend fun networkChanged(): BridgeEvent = request("network_changed")
 
+    /** Tell the bridge whether Photon is on screen, which is when the user shows as online. */
+    suspend fun setPresence(available: Boolean): BridgeEvent =
+        request("set_presence", buildJsonObject { put("available", available) })
+
     /** Ask the Go bridge to repair the WhatsApp socket/session connection. */
     suspend fun reconnectWhatsApp(): BridgeEvent {
         if (!_isConnected.value) {
