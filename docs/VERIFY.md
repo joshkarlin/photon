@@ -17,17 +17,17 @@ Each check has an id (A1, W3, …) so a result can be reported in one line, for 
 #### D1. Dictation downloads on request
 - **Was:** the LP3 has no speech-to-text, so Photon had no dictation.
 - **Do:** Settings › Chat › Dictation. Read the page, tap English, leave the page and come back while it downloads. Then tap Off, and English again.
-- **Expect:** English reads "108 MB download", then "downloading… N%" rising (it carries on with the page closed), "unpacking…", then "On"; Chat shows Dictation "English". Off deletes it (Chat shows "Off", and no microphone appears anywhere). Without a network, English reads "couldn't download · tap to retry".
+- **Expect:** the page says the microphone is under the LP3 keyboard and in the full-screen editor, and that the one beside the field still records voice notes. English reads "108 MB download", then "downloading… N%" rising (it carries on with the page closed), "unpacking… N%" rising, then "On"; Chat shows Dictation "English". Off deletes it (Chat shows "Off", and no microphone appears anywhere). Without a network, English reads "couldn't download · tap to retry".
 - `adb logcat -s Dictation` shows `Installed parakeet-tdt-110m-en` and `Removed parakeet-tdt-110m-en`. `adb shell run-as app.photon ls files/dictation/parakeet-tdt-110m-en` lists the four model files and `silero_vad.onnx`.
 
 #### D2. Dictating under the LP3 keyboard
 - **Do:** Keyboard: Light, Compose: Inline, dictation on. Open a chat, tap the field, and tap the microphone under the keyboard (allow the microphone the first time). Say two sentences with a pause between, type a word, dictate again, then tap Stop. Also tap the thread while it listens.
-- **Expect:** "listening…" beside a Stop icon. Each phrase appears at the cursor shortly after you pause, spaced from the text around it; the first starts with a capital. Stop leaves what you said in the draft, ready to edit and send. Putting the keyboard away stops listening. Nothing is sent by itself. The phone doesn't get warm.
+- **Expect:** the keys go away while it listens, leaving the row with "listening…" beside a Stop icon. Each phrase appears at the cursor shortly after you pause, spaced from the text around it; the first starts with a capital. Stop brings the keys back and leaves what you said in the draft, ready to edit and send. Putting the keyboard away stops listening. Nothing is sent by itself. The phone doesn't get warm.
 - The first use after opening Photon logs `Loaded parakeet-tdt-110m-en in N ms` (about 2 s; words said meanwhile still arrive). A minute after the last use, `Released parakeet-tdt-110m-en`.
 
 #### D3. Dictating in the full-screen editor
-- **Do:** Compose: Full screen, with each Keyboard setting. Open compose and tap the microphone at the top right. Dictate, stop, then press Back.
-- **Expect:** the title has "listening…" under it while it listens, and the microphone turns into Stop. The words go into the draft, which Back keeps. With dictation off there's no microphone there. When replying, the quote returns under the title once listening stops.
+- **Do:** Compose: Full screen, with each Keyboard setting. Open compose and tap the microphone left of Send in the bottom bar. Dictate, then tap Stop. Dictate again and press Back instead. Then press Back again.
+- **Expect:** while it listens the keyboard is gone: the draft fills in under the title, which has "listening…" (then "writing it down…" after Stop) under it, with Stop in the bottom bar. Stop or Back returns to the editor with its keyboard and the words in the draft; the next Back closes the editor, keeping the draft. With dictation off there's no microphone.
 
 ## Start here (v0.6.1)
 

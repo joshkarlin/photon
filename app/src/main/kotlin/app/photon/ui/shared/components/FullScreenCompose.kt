@@ -92,14 +92,19 @@ internal fun ComposeEditor(
 ) {
     BackHandler(onBack = onBack)
     val submit = { text: CharSequence -> text.toString().trim().takeIf { it.isNotEmpty() }?.let(onSend) }
-    // Dictation is the page's one action, so it takes the top bar's right.
+    // The microphone sits left of Send; while it listens the keyboard gives
+    // way to the dictation page.
     val dictation = rememberDictation(draft)
-    val status = dictation?.let(::dictationStatus)
-    val detail = status ?: replyLabel
+    if (dictation != null && dictation.listening) {
+        DictationPage(title, draft, dictation)
+        return
+    }
+    val mic = dictation?.let(::dictationButton)
+    val detail = dictation?.failure ?: replyLabel
     Box(modifier = Modifier.fillMaxSize()) {
         when (keyboard) {
-            KeyboardStyle.LIGHT -> LightComposeEditor(draft, onSubmit = { submit(it) }, onBack = onBack)
-            KeyboardStyle.SYSTEM -> SystemComposeEditor(draft, onSubmit = { submit(draft.text) })
+            KeyboardStyle.LIGHT -> LightComposeEditor(draft, mic, onSubmit = { submit(it) }, onBack = onBack)
+            KeyboardStyle.SYSTEM -> SystemComposeEditor(draft, mic, onSubmit = { submit(draft.text) })
         }
         LightTopBar(
             leftButton = backButton(onBack),
@@ -108,7 +113,6 @@ internal fun ComposeEditor(
             } else {
                 LightTopBarCenter.TwoLineDetail(title, detail)
             },
-            rightButton = dictation?.let(::dictationButton),
         )
     }
 }
@@ -119,7 +123,7 @@ internal fun ComposeEditor(
  * system keyboard never comes up.
  */
 @Composable
-private fun LightComposeEditor(draft: TextFieldState, onSubmit: (CharSequence) -> Unit, onBack: () -> Unit) {
+private fun LightComposeEditor(draft: TextFieldState, mic: LightBarButton?, onSubmit: (CharSequence) -> Unit, onBack: () -> Unit) {
     val keyboardOptions = remember { MutableStateFlow(defaultKeyboardOptions()) }
     LightTextInputEditor(
         // The editor's own top bar holds one line; ComposeEditor's, drawn
@@ -132,6 +136,7 @@ private fun LightComposeEditor(draft: TextFieldState, onSubmit: (CharSequence) -
         keyboardOptionsFlow = keyboardOptions,
         submitLabel = "Send",
         submitIcon = LightIcons.SEND,
+        leftBottomBarItem = mic,
         // A fresh keyboard per opening (the editor's default), bound to
         // this draft; it starts capitalised when there's nothing yet.
         initialCaps = draft.text.isEmpty(),
@@ -145,7 +150,7 @@ private fun LightComposeEditor(draft: TextFieldState, onSubmit: (CharSequence) -
  * keyboard, on open; ComposeEditor draws the top bar over the empty one here.
  */
 @Composable
-private fun SystemComposeEditor(draft: TextFieldState, onSubmit: () -> Unit) {
+private fun SystemComposeEditor(draft: TextFieldState, mic: LightBarButton?, onSubmit: () -> Unit) {
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     val content = LightThemeTokens.colors.content
@@ -181,11 +186,8 @@ private fun SystemComposeEditor(draft: TextFieldState, onSubmit: () -> Unit) {
                         .background(content),
                 )
             }
-            LightBottomBar(
-                items = listOf(
-                    LightBarButton.LightIcon(LightIcons.SEND, onClick = onSubmit, contentDescription = "Send"),
-                ),
-            )
+            val send = LightBarButton.LightIcon(LightIcons.SEND, onClick = onSubmit, contentDescription = "Send")
+            LightBottomBar(items = if (mic == null) listOf(send) else listOf(mic, send, null))
         }
     }
 }

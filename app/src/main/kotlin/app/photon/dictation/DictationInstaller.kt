@@ -26,7 +26,8 @@ sealed interface DictationInstall {
     data object Absent : DictationInstall
     /** [fraction] of the download done, 0 to 1. */
     data class Downloading(val fraction: Float) : DictationInstall
-    data object Unpacking : DictationInstall
+    /** [fraction] of the archive unpacked, 0 to 1. */
+    data class Unpacking(val fraction: Float) : DictationInstall
     data object Installed : DictationInstall
     data class Failed(val reason: String) : DictationInstall
 }
@@ -109,9 +110,9 @@ object DictationInstaller {
         }
         verify(archive, archiveDownload)
 
-        report(DictationInstall.Unpacking)
+        report(DictationInstall.Unpacking(0f))
         val staging = File(work, "model").apply { mkdirs() }
-        unpack(archive, staging)
+        unpack(archive, staging) { report(DictationInstall.Unpacking(it)) }
         archive.delete()
         check(vad.renameTo(File(staging, DictationModel.VAD)))
         if (!DictationModel.isComplete(staging)) throw IOException("the download was incomplete")
@@ -129,8 +130,28 @@ object DictationInstaller {
     }
 
     /** Keeps only [DictationModel.ARCHIVE_FILES] from the archive, by their own names. */
-    internal suspend fun unpack(archive: File, into: File) {
-        TarArchiveInputStream(BZip2CompressorInputStream(archive.inputStream().buffered())).use { tar ->
+    internal suspend fun unpack(archive: File, into: File, onProgress: (Float) -> Unit = {}) {
+        // Progress is how much of the compressed file has been read: bzip2
+        // is slow on the LP3, so this is the step that needs a percentage.
+        val total = archive.length().coerceAtLeast(1)
+        var reported = 0f
+        val counted = object : java.io.FilterInputStream(archive.inputStream()) {
+            var read = 0L
+            private fun count(n: Int): Int {
+                if (n > 0) {
+                    read += n
+                    val fraction = read.toFloat() / total
+                    if (fraction - reported >= 0.01f) {
+                        reported = fraction
+                        onProgress(fraction)
+                    }
+                }
+                return n
+            }
+            override fun read(): Int = super.read().also { if (it >= 0) count(1) }
+            override fun read(b: ByteArray, off: Int, len: Int): Int = count(super.read(b, off, len))
+        }
+        TarArchiveInputStream(BZip2CompressorInputStream(counted.buffered())).use { tar ->
             while (true) {
                 val entry = tar.nextEntry ?: break
                 coroutineContext.ensureActive()
