@@ -53,16 +53,36 @@ object Dictation {
     private var current: Session? = null
 
     /**
-     * Starts listening. [onPhrase] gets each phrase as it's written down and
-     * [onEnd] runs once the last one is in (or with a reason, if it failed),
-     * both on the main thread. Returns null without the microphone permission
-     * or the model.
+     * Loads the model ahead of use, when a microphone for it comes on screen,
+     * so the first phrase needn't wait for it. Let go again
+     * [IDLE_RELEASE_MS] later if nothing uses it.
      */
-    fun start(context: Context, onPhrase: (String) -> Unit, onEnd: (failure: String?) -> Unit): Session? {
+    fun prepare(context: Context) {
+        if (!DictationModel.isInstalled(context)) return
+        val dir = DictationModel.dir(context)
+        scope.launch {
+            runCatching { load(dir) }.onFailure { Log.w(TAG, "Couldn't load ${DictationModel.NAME}", it) }
+            if (current == null) scheduleRelease()
+        }
+    }
+
+    /**
+     * Starts listening. [onReady] runs once the model is loaded and phrases
+     * can be written down (at once if it was already); [onPhrase] gets each
+     * phrase as it's written down and [onEnd] runs once the last one is in
+     * (or with a reason, if it failed), all on the main thread. Returns null
+     * without the microphone permission or the model.
+     */
+    fun start(
+        context: Context,
+        onReady: () -> Unit,
+        onPhrase: (String) -> Unit,
+        onEnd: (failure: String?) -> Unit,
+    ): Session? {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return null
         if (!DictationModel.isInstalled(context)) return null
         current?.stop()
-        val session = Session(DictationModel.dir(context), onPhrase, onEnd)
+        val session = Session(DictationModel.dir(context), onReady, onPhrase, onEnd)
         if (!session.open()) return null
         current = session
         return session
@@ -115,10 +135,15 @@ object Dictation {
     /** One stretch of listening. [stop] ends it; what was said so far still arrives. */
     class Session internal constructor(
         private val dir: File,
+        private val onReady: () -> Unit,
         private val onPhrase: (String) -> Unit,
         private val onEnd: (String?) -> Unit,
     ) {
         private val audio = Channel<FloatArray>(Channel.UNLIMITED)
+        @Volatile private var heard = 0L
+        private val levels = Levels()
+        private var phrases = 0
+        private var dropped = 0
         private var record: AudioRecord? = null
         private var reader: Job? = null
 
@@ -127,7 +152,9 @@ object Dictation {
             val min = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
             val rec = try {
                 AudioRecord(
-                    MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                    // The voice-note source: VOICE_RECOGNITION skips the gain
+                    // control on the LP3, and the detector missed quiet speech.
+                    MediaRecorder.AudioSource.MIC,
                     SAMPLE_RATE,
                     AudioFormat.CHANNEL_IN_MONO,
                     AudioFormat.ENCODING_PCM_16BIT,
@@ -148,10 +175,17 @@ object Dictation {
                 val shorts = ShortArray(WINDOW)
                 while (isActive) {
                     val n = rec.read(shorts, 0, WINDOW)
-                    if (n <= 0) break
-                    audio.trySend(FloatArray(n) { shorts[it] / 32768f })
+                    if (n <= 0) {
+                        if (isActive) Log.w(TAG, "Microphone read returned $n")
+                        break
+                    }
+                    heard += n
+                    val samples = FloatArray(n) { shorts[it] / 32768f }
+                    levels.add(samples)
+                    audio.trySend(samples)
                 }
             }
+            Log.i(TAG, "Listening (model ${if (recognizer == null) "loading" else "ready"})")
             scope.launch { transcribe() }
             return true
         }
@@ -171,6 +205,8 @@ object Dictation {
             var failure: String? = null
             try {
                 val model = load(dir)
+                withContext(Dispatchers.Main) { onReady() }
+                Log.i(TAG, "Writing down from ${heard * 1000 / SAMPLE_RATE} ms of audio heard so far")
                 vad = Vad(
                     config = VadModelConfig(
                         sileroVadModelConfig = SileroVadModelConfig(
@@ -188,8 +224,16 @@ object Dictation {
                         numThreads = 1,
                     ),
                 )
+                var fed = 0L
+                var speaking = false
                 for (samples in audio) {
                     vad.acceptWaveform(samples)
+                    fed += samples.size
+                    val now = vad.isSpeechDetected()
+                    if (now != speaking) {
+                        speaking = now
+                        Log.d(TAG, "Speech ${if (now) "started" else "ended"} at ${fed * 1000 / SAMPLE_RATE} ms")
+                    }
                     drain(vad, model)
                 }
                 vad.flush()
@@ -200,6 +244,8 @@ object Dictation {
                 stop()
             } finally {
                 vad?.release()
+                Log.i(TAG, "Stopped after ${heard * 1000 / SAMPLE_RATE} ms: $phrases phrase(s), $dropped empty")
+                Log.d(TAG, "Loudness by second (dBFS, peak/rms): ${levels.summary()}")
                 current = current.takeUnless { it === this }
                 scheduleRelease()
                 withContext(Dispatchers.Main) { onEnd(failure) }
@@ -211,6 +257,7 @@ object Dictation {
                 val segment = vad.front()
                 vad.pop()
                 val stream = model.createStream()
+                val started = System.currentTimeMillis()
                 val text = try {
                     stream.acceptWaveform(segment.samples, SAMPLE_RATE)
                     model.decode(stream)
@@ -218,8 +265,44 @@ object Dictation {
                 } finally {
                     stream.release()
                 }
-                if (text.isNotEmpty()) withContext(Dispatchers.Main) { onPhrase(text) }
+                // Lengths only: what was said is never logged.
+                Log.d(TAG, "Phrase of ${segment.samples.size * 1000 / SAMPLE_RATE} ms -> ${text.length} chars in ${System.currentTimeMillis() - started} ms")
+                if (text.isEmpty()) {
+                    dropped++
+                } else {
+                    phrases++
+                    withContext(Dispatchers.Main) { onPhrase(text) }
+                }
             }
         }
+    }
+
+    /** Each second's peak and RMS level, for the log: how loud, never what. */
+    private class Levels {
+        private val seconds = mutableListOf<String>()
+        private var count = 0
+        private var peak = 0f
+        private var sumSquares = 0.0
+
+        @Synchronized fun add(samples: FloatArray) {
+            for (x in samples) {
+                val a = kotlin.math.abs(x)
+                if (a > peak) peak = a
+                sumSquares += x * x
+                if (++count == SAMPLE_RATE) close()
+            }
+        }
+
+        private fun close() {
+            val rms = kotlin.math.sqrt(sumSquares / count.coerceAtLeast(1))
+            seconds += "${db(peak.toDouble())}/${db(rms)}"
+            count = 0
+            peak = 0f
+            sumSquares = 0.0
+        }
+
+        private fun db(x: Double) = if (x <= 0.0) "-inf" else "%.0f".format(20 * kotlin.math.log10(x))
+
+        @Synchronized fun summary(): String = seconds.joinToString(" ")
     }
 }
