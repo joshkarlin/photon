@@ -82,13 +82,17 @@ class SignalMessageSenderTest {
     private lateinit var protocolDb: SignalProtocolDatabase
     private val transport = FakeTransport()
     private lateinit var sender: SignalMessageSender
+    private var connectionChecks = 0
 
     @Before
     fun setUp() {
         db = SignalMessageDatabase(context)
         protocolDb = SignalProtocolDatabase(context)
         val credentials = SignalCredentials(protocolDb).apply { aciString = me }
-        sender = SignalMessageSender(credentials, PhotonProtocolStore(protocolDb), db, transport)
+        sender = SignalMessageSender(
+            credentials, PhotonProtocolStore(protocolDb), db, transport,
+            onSendFailed = { connectionChecks++ },
+        )
         db.upsertConversation(jid = alice, name = "Alice", isGroup = false)
         db.upsertConversation(jid = group, name = "Group", isGroup = true)
         db.updateGroupMeta(group, masterKey, 4)
@@ -175,6 +179,22 @@ class SignalMessageSenderTest {
 
         assertEquals(MessageStatus.FAILED, onlyRow(bob).status)
         assertEquals(onlyRow(bob).id, db.getConversation(bob)?.lastMessageId)
+    }
+
+    /** A failed send is the first sign of a dead connection that looks connected. */
+    @Test
+    fun aFailedSendHasTheConnectionCheckedAndASuccessfulOneDoesnt() {
+        sender.sendTextMessage(alice, "hello")
+        assertEquals(0, connectionChecks)
+
+        transport.failSends = true
+        sender.sendTextMessage(alice, "again")
+
+        assertEquals(1, connectionChecks)
+        assertEquals(
+            setOf(MessageStatus.SENT, MessageStatus.FAILED),
+            db.getMessages(alice).map { it.status }.toSet(),
+        )
     }
 
     @Test

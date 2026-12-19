@@ -1,5 +1,6 @@
 package app.photon.signal
 
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
@@ -68,6 +69,36 @@ internal class NetworkReturn {
     companion object {
         /** Failure count carried into the next attempt: a returned network starts the backoff over. */
         fun failuresAfterWait(failures: Int, networkReturned: Boolean): Int = if (networkReturned) 0 else failures
+    }
+}
+
+/**
+ * Whether the server answered the last keepalive. Nothing else tells a live
+ * socket from one a network switch left half-dead: it stays "connected",
+ * receives nothing, and every send on it times out. The receiver sends a
+ * keepalive every [INTERVAL_MS] (or at once when a send fails), and replaces
+ * the sockets when one goes [TIMEOUT_MS] without an answer.
+ */
+internal class KeepAliveWatch {
+    private val sent = AtomicLong(0)
+    private val answered = AtomicLong(0)
+
+    /** A keepalive went out. */
+    fun sent() {
+        sent.incrementAndGet()
+    }
+
+    /** The server answered: every keepalive sent so far counts as answered. */
+    fun answered() {
+        answered.set(sent.get())
+    }
+
+    /** True when the latest keepalive has no answer yet. */
+    val unanswered: Boolean get() = answered.get() < sent.get()
+
+    companion object {
+        const val INTERVAL_MS = 30_000L
+        const val TIMEOUT_MS = 10_000L
     }
 }
 

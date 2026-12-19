@@ -218,6 +218,8 @@ This section lists open bugs and by-design limitations, one line each. Fixes wai
 
 ### Bugs
 
+- **A send while the WhatsApp bridge restarts vanishes**: if the bridge isn't running at that moment (it restarts within a minute of a crash), the message is neither stored nor shown as failed; the failure is only logged.
+- **WhatsApp can stop reconnecting until Refresh**: after WhatsApp replaces the session's stream or bans it temporarily, the bridge stops reconnecting until Settings › Refresh or a restart, and nothing on the chat screens says so.
 - **Photos can omit recent Light Camera photos**: Android can retain an incomplete zero-byte media record for a valid photo, excluding it from the picker even though Album and Files can see it.
 - **Photos attachment failure reported**: choosing a photo reportedly returned to the chat without sending, but repeats on 0.5.0-rc.1 succeeded both before and after reopening Photon; the earlier failure remains unexplained.
 - **WhatsApp received images may not load**: tapping a received image can still fail to show it. The stale-cache cause is fixed, but real download failures (expired CDN media, bridge errors) need on-device logs to diagnose.
@@ -226,6 +228,8 @@ This section lists open bugs and by-design limitations, one line each. Fixes wai
 
 ### Limitations
 
+- **WhatsApp needs Google's DNS**: the bridge looks names up at 8.8.8.8, so WhatsApp can't connect on a network that blocks outside DNS servers.
+- **No connection status in a chat**: while a platform is reconnecting, the chat screen doesn't say so; a send just fails after up to 30 seconds.
 - **WhatsApp calls are voice and one-to-one only**: video and group calls ring but can't be answered in Photon. Signal calls can't be answered or placed at all; a Signal chat offers Call by Phone instead.
 - **Calls placed from Photon aren't in the chat**: a WhatsApp call you make from Photon leaves no call row in the thread.
 - **WhatsApp calls rely on an unofficial library**: [meowcaller](https://github.com/purpshell/meowcaller), pinned at its last commit on upstream whatsmeow. A WhatsApp protocol change or a whatsmeow update can break calls.

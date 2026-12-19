@@ -26,6 +26,7 @@ import app.photon.signal.storage.LibraryStorageReader
 import app.photon.signal.storage.StorageMuteSync
 import app.photon.signal.store.PhotonProtocolStore
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -135,9 +136,15 @@ class SignalMessageReceiver(
         receipts, dataMessages, syncMessages, calls, sender,
     )
 
-    // A validated network ends a reconnect backoff early.
+    // A validated network ends a reconnect backoff early. One that takes
+    // over while connected (WiFi to mobile data, or back) replaces the
+    // sockets, which belong to the old network.
     private val networkReturn = NetworkReturn()
-    private val networkMonitor = NetworkMonitor(context) { networkReturn.networkValidated() }
+    private val networkMonitor = NetworkMonitor(context) { initial ->
+        if (initial) networkReturn.networkValidated() else reconnectNow("network changed")
+    }
+    // Wakes the keepalive loop to check the connection now.
+    private val probes = Channel<Unit>(Channel.CONFLATED)
 
     private val _state = MutableStateFlow("disconnected")
     val state: StateFlow<String> = _state
@@ -163,6 +170,7 @@ class SignalMessageReceiver(
         val auth: SignalWebSocket.AuthenticatedWebSocket,
         val unauth: SignalWebSocket.UnauthenticatedWebSocket,
         val alive: AtomicBoolean,
+        val keepAlive: KeepAliveWatch,
     )
 
     @Volatile private var sockets: SocketPair? = null
@@ -284,6 +292,57 @@ class SignalMessageReceiver(
         try { pair.unauth.disconnect() } catch (_: Exception) {}
     }
 
+    /**
+     * Replaces the sockets now and reconnects without a backoff: the default
+     * network changed, or the server stopped answering keepalives. Nothing
+     * happens while disconnected, beyond ending a reconnect wait early.
+     */
+    private fun reconnectNow(reason: String) {
+        val pair = sockets
+        if (pair != null && pair.alive.get()) {
+            Log.i(TAG, "Replacing the Signal connection: $reason")
+            closeSockets(pair)
+        }
+        networkReturn.networkValidated()
+    }
+
+    /**
+     * Checks the connection now rather than at the next keepalive: a send
+     * just failed, which is the first sign of a socket that looks connected
+     * and isn't.
+     */
+    fun checkConnection() {
+        probes.trySend(Unit)
+    }
+
+    /**
+     * Keeps [pair] honest: a keepalive every [KeepAliveWatch.INTERVAL_MS],
+     * or at once after [checkConnection], and new sockets when one goes
+     * unanswered. Ends with the pair.
+     */
+    private suspend fun keepAlive(gen: Long, pair: SocketPair) {
+        while (isCurrent(gen) && pair.alive.get()) {
+            withTimeoutOrNull(KeepAliveWatch.INTERVAL_MS) { probes.receive() }
+            if (!isCurrent(gen) || !pair.alive.get() || sockets !== pair) return
+            // Only a connection in use: while it's still opening, or waiting
+            // out a backoff, the receive loop is already dealing with it.
+            if (_state.value != "connected") continue
+            try {
+                pair.keepAlive.sent()
+                pair.auth.sendKeepAlive()
+                pair.unauth.sendKeepAlive()
+            } catch (e: Exception) {
+                if (pair.alive.get()) reconnectNow("keepalive couldn't be sent (${e.message})")
+                return
+            }
+            delay(KeepAliveWatch.TIMEOUT_MS)
+            if (pair.alive.get() && pair.keepAlive.unanswered) {
+                reconnectNow("keepalive unanswered after ${KeepAliveWatch.TIMEOUT_MS / 1000}s")
+                return
+            }
+        }
+    }
+
     /** When this attempt's socket was first seen connected (0 = not yet). */
     private class Attempt {
         var connectedAt = 0L
@@ -368,7 +427,11 @@ class SignalMessageReceiver(
         val oldPair = synchronized(lifecycleLock) { sockets.also { sockets = null } }
         closeSockets(oldPair)
 
-        val factory = SignalConfig.webSocketFactory(config, "photon-recv", credentials) { status ->
+        val keepAlive = KeepAliveWatch()
+        val factory = SignalConfig.webSocketFactory(
+            config, "photon-recv", credentials,
+            onKeepAliveResponse = keepAlive::answered,
+        ) { status ->
             Log.w(TAG, "Message error: $status")
         }
 
@@ -394,7 +457,7 @@ class SignalMessageReceiver(
         )
         unauthWs.connect()
         unauthWs.registerKeepAliveToken("PhotonReceiverUnauth")
-        val pair = SocketPair(ws, unauthWs, alive)
+        val pair = SocketPair(ws, unauthWs, alive, keepAlive)
 
         // Used by the contacts sync to download the encrypted blob from CDN.
         val ps = PushServiceSocket(config, credentials, SignalConfig.USER_AGENT, false)
@@ -423,6 +486,7 @@ class SignalMessageReceiver(
             closeSockets(pair)
             throw IllegalStateException("Receiver stopped while connecting")
         }
+        scope.launch { keepAlive(gen, pair) }
 
         // Linked devices don't have native access to the user's address book.
         // Ask the primary for it once per process so any contact whose Signal

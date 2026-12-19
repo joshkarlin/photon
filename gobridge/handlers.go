@@ -64,6 +64,7 @@ func (b *Bridge) HandleEvent(evt interface{}) {
 	case *events.KeepAliveTimeout:
 		b.log.Warnf("WhatsApp keepalive timeout (errors=%d)", v.ErrorCount)
 		b.setConnectionState("connecting", fmt.Sprintf("WhatsApp keepalive timeout (%d)", v.ErrorCount))
+		b.keepAliveTimedOut(v.ErrorCount)
 	case *events.KeepAliveRestored:
 		b.log.Infof("WhatsApp keepalive restored")
 		b.markConnectionConnected()

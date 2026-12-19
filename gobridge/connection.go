@@ -14,6 +14,17 @@ const (
 	connectionWatchdogInterval = 15 * time.Second
 	initialReconnectDelay      = 5 * time.Second
 	maxReconnectDelay          = 5 * time.Minute
+
+	// keepAliveFailuresBeforeReset is how many keepalive pings in a row may go
+	// unanswered before the socket is replaced. whatsmeow itself waits three
+	// minutes; a socket left half-dead by a network switch looks connected
+	// all that time, and every send on it hangs.
+	keepAliveFailuresBeforeReset = 2
+
+	// sendTimeout bounds one text send or retry, so the row is marked failed
+	// and the reply sent before the app's own 30 s wait runs out. It also
+	// bounds how long a send on a dead socket holds up the ones behind it.
+	sendTimeout = 25 * time.Second
 )
 
 // setConnectionState stores and publishes the WhatsApp state. Keeping this in
@@ -176,4 +187,47 @@ func (b *Bridge) handleReconnect() (json.RawMessage, error) {
 		return nil, err
 	}
 	return mustMarshal(struct{}{}), nil
+}
+
+// handleNetworkChanged replaces the WhatsApp socket after Android's default
+// network changed (WiFi to mobile data, or back). The old socket is bound to
+// the old network and can look connected for minutes without carrying
+// anything, so it isn't trusted. Unlike a manual reconnect this respects a
+// pause: a replaced stream or a ban isn't cured by a new network.
+func (b *Bridge) handleNetworkChanged() (json.RawMessage, error) {
+	if b.client.Store.ID == nil {
+		return mustMarshal(struct{}{}), nil
+	}
+	b.reconnectMu.Lock()
+	paused := b.reconnectPaused
+	if !paused {
+		b.resetReconnectStateLocked()
+	}
+	b.reconnectMu.Unlock()
+	if paused {
+		b.log.Infof("Network changed; WhatsApp reconnect is paused, leaving it")
+		return mustMarshal(struct{}{}), nil
+	}
+	if b.client.IsConnected() {
+		b.log.Infof("Network changed; replacing the WhatsApp socket")
+		b.setConnectionState("connecting", "network changed")
+		b.client.ResetConnection()
+		return mustMarshal(struct{}{}), nil
+	}
+	b.log.Infof("Network changed; connecting to WhatsApp now")
+	if err := b.ensureConnection(false, "network changed"); err != nil {
+		return nil, err
+	}
+	return mustMarshal(struct{}{}), nil
+}
+
+// keepAliveTimedOut replaces the socket once enough keepalives in a row have
+// gone unanswered. Reports whether it did.
+func (b *Bridge) keepAliveTimedOut(errorCount int) bool {
+	if errorCount < keepAliveFailuresBeforeReset {
+		return false
+	}
+	b.log.Warnf("WhatsApp keepalive unanswered %d times; replacing the socket", errorCount)
+	b.client.ResetConnection()
+	return true
 }

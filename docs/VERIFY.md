@@ -13,6 +13,8 @@ Each check has an id (A1, W3, …) so a result can be reported in one line, for 
 5. [C7](#c7-a-ringing-call-has-no-back) A ringing call has no Back.
 6. [C8](#c8-the-chat-list-shows-a-call-under-way) The chat list shows a call under way, and returns to it.
 7. [U14](#u14-the-replys-x-is-full-size) The reply's X is full size.
+8. [CN1](#cn1-switching-between-wifi-and-mobile-data) Switching between WiFi and mobile data.
+9. [CN2](#cn2-a-dead-connection-is-noticed) A dead connection is noticed.
 
 ## v0.7.0
 
@@ -36,6 +38,19 @@ Each check has an id (A1, W3, …) so a result can be reported in one line, for 
 #### DI4. Hiding the keyboard and clearing the draft
 - **Do:** with each Compose and Keyboard setting, write a draft. Tap hide keyboard (bottom left), then bring the keyboard back (Full screen: the up arrow, or tap the draft; Inline: tap the field). Tap Clear (the bin: top right in full screen, the middle of the bar under the LP3 keyboard), then UNDO. Clear again and type a letter.
 - **Expect:** hiding the keyboard shows the whole draft with Send still there. Clear empties the draft at once and UNDO puts it back as it was; once you type, UNDO goes. Clear doesn't show with an empty draft.
+
+### Connection
+
+#### CN1. Switching between WiFi and mobile data
+- **Was:** after a switch, messages sometimes stopped going and arriving until airplane mode was toggled: the old connection looked connected but was dead. WhatsApp took 3 minutes to notice and Signal never checked.
+- **Do:** with WhatsApp and Signal connected, walk out of WiFi range (or turn WiFi off) so the phone moves to mobile data, then send and receive on both. Come back to WiFi and do the same. Repeat a few times over a day.
+- **Expect:** both work within a few seconds of the switch, without airplane mode.
+- `adb logcat -s PhotonService SignalMessageReceiver BridgeClient GoBridge` shows `Default network validated: mobile data`, then `Network changed; replacing the WhatsApp socket` and `Replacing the Signal connection: network changed`, then `WhatsApp is connected` and `WebSocket opened`.
+
+#### CN2. A dead connection is noticed
+- **Do:** leave Photon connected on a network that stops working without dropping (WiFi whose router loses its uplink, or a weak signal), then send a message.
+- **Expect:** within about a minute both platforms reconnect by themselves once there's a working network. A send that can't go shows as failed with Retry within 30 seconds, never "sending" for minutes, and never vanishes.
+- Logs: `Replacing the Signal connection: keepalive unanswered after 10s`, `WhatsApp keepalive unanswered 2 times; replacing the socket`. A failed action logs `ChatScreen: Send failed in WHATSAPP chat: …`, and the bridge `Request send_message failed: …`.
 
 ### From v0.6.1-rc.1
 

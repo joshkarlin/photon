@@ -49,6 +49,9 @@ class SignalMessageSender internal constructor(
     // The network side of sends; replaced in tests.
     transport: SignalTransport? = null,
     private val groupManager: () -> SignalGroupV2Manager? = { null },
+    // A send failed: the connection it shares with the receiver may be dead
+    // while looking connected, so the receiver checks it now.
+    private val onSendFailed: () -> Unit = {},
 ) {
     companion object {
         private const val TAG = "SignalMessageSender"
@@ -93,6 +96,7 @@ class SignalMessageSender internal constructor(
     } catch (e: Exception) {
         Log.w(TAG, "Sending $what failed", e)
         invalidate()
+        onSendFailed()
         false
     }
 

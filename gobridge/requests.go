@@ -15,7 +15,9 @@ func (b *Bridge) handleRequest(ctx context.Context, msg Envelope) Envelope {
 
 	switch msg.Type {
 	case "send_message":
-		payload, err = b.handleSendMessage(ctx, msg.Payload)
+		sendCtx, cancel := context.WithTimeout(ctx, sendTimeout)
+		payload, err = b.handleSendMessage(sendCtx, msg.Payload)
+		cancel()
 	case "retry_message":
 		payload, err = b.handleRetryMessage(ctx, msg.Payload)
 	case "delete_message":
@@ -46,6 +48,8 @@ func (b *Bridge) handleRequest(ctx context.Context, msg Envelope) Envelope {
 		payload, err = b.handleResolveParticipants(msg.Payload)
 	case "reconnect":
 		payload, err = b.handleReconnect()
+	case "network_changed":
+		payload, err = b.handleNetworkChanged()
 	case "voice_answer", "voice_reject", "voice_hangup", "voice_call":
 		payload, err = b.handleVoiceRequest(ctx, msg.Type, msg.Payload)
 	case "check_on_whatsapp":
@@ -62,6 +66,8 @@ func (b *Bridge) handleRequest(ctx context.Context, msg Envelope) Envelope {
 	}
 
 	if err != nil {
+		// The request's kind and the error only: never what it carried.
+		b.log.Warnf("Request %s failed: %v", msg.Type, err)
 		resp.Payload = mustMarshal(ErrorResponse{Error: err.Error()})
 	} else {
 		resp.Payload = payload
