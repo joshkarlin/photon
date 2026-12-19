@@ -172,6 +172,8 @@ Organized into sub-pages:
 | Messages per Chat | 25 / 50 / 100 / 200 | 50 |
 | Message History | 1 / 3 / 7 / 14 / 30 days | 7 |
 
+Each opens a page of its values. Keeping less deletes WhatsApp and Signal messages from Photon (your phone keeps them), so a smaller value asks first.
+
 ### Connections
 Per-platform status, Refresh Connection, and Reset (clear data + re-pair). Reset asks first, then unlinks Photon from your phone (WhatsApp logs out, Signal unlinks) before clearing its data. An unlinked platform offers Link Device.
 
@@ -217,7 +219,7 @@ This section lists open bugs and by-design limitations, one line each. Fixes wai
 
 ### Bugs
 
-- **A send while the WhatsApp bridge restarts vanishes**: if the bridge isn't running at that moment (it restarts within a minute of a crash), the message is neither stored nor shown as failed; the failure is only logged.
+- **A send while the WhatsApp bridge restarts vanishes**: if the bridge isn't running at that moment (it restarts within a minute of a crash), the message isn't stored, so there's no failed row to retry: Photon says "Send failed" and the text is lost.
 - **WhatsApp can stop reconnecting until Refresh**: after WhatsApp replaces the session's stream or bans it temporarily, the bridge stops reconnecting until Settings › Refresh or a restart, and nothing on the chat screens says so.
 - **Photos can omit recent Light Camera photos**: Android can retain an incomplete zero-byte media record for a valid photo, excluding it from the picker even though Album and Files can see it.
 - **Photos attachment failure reported**: choosing a photo reportedly returned to the chat without sending, but repeats on 0.5.0-rc.1 succeeded both before and after reopening Photon; the earlier failure remains unexplained.
