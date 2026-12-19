@@ -63,9 +63,13 @@ internal fun rememberLightKeyboard(draft: TextFieldState, onReturn: () -> Unit):
  * keyboard, if any, types into the field directly).
  */
 @Composable
-internal fun DockedLightKeyboard(keyboard: Lp3KeyboardViewModel<*>, modifier: Modifier = Modifier) {
+internal fun DockedLightKeyboard(
+    keyboard: Lp3KeyboardViewModel<*>,
+    modifier: Modifier = Modifier,
+    bottomBar: (@Composable () -> Unit)? = null,
+) {
     Box(modifier = modifier.focusProperties { canFocus = false }) {
-        LightEmbeddedLp3Keyboard(viewModel = keyboard)
+        LightEmbeddedLp3Keyboard(viewModel = keyboard, bottomBar = bottomBar)
     }
 }
 

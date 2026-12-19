@@ -52,7 +52,8 @@ class ChatSettingsTest {
                 )
             }
         }
-        rule.onNodeWithText("Off").assertExists()
+        // Messages and Dictation are both off.
+        rule.onAllNodesWithText("Off").assertCountEquals(2)
         rule.onAllNodesWithText("Calls").assertCountEquals(0)
         rule.onAllNodesWithText("Call Screen").assertCountEquals(0)
         rule.onNodeWithText("Messages").performClick()

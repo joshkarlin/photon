@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,6 +17,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import app.photon.data.CallSounds
+import app.photon.dictation.DictationInstall
+import app.photon.dictation.DictationInstaller
+import app.photon.dictation.DictationModel
 import app.photon.data.ComposeStyle
 import app.photon.data.KeyboardStyle
 import app.photon.data.NotificationLevel
@@ -40,7 +44,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-private enum class Page { HOME, CONNECTIONS, WHATSAPP, SIGNAL, CHAT, CALLS, STORAGE }
+private enum class Page { HOME, CONNECTIONS, WHATSAPP, SIGNAL, CHAT, DICTATION, CALLS, STORAGE }
 
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onResetWhatsApp: () -> Unit = {}, onResetSignal: () -> Unit = {}) {
@@ -51,7 +55,8 @@ fun SettingsScreen(onBack: () -> Unit, onResetWhatsApp: () -> Unit = {}, onReset
         Page.CONNECTIONS -> ConnectionsPage(onBack = { page = Page.HOME }, onNav = { page = it })
         Page.WHATSAPP -> WhatsAppPage(onBack = { page = Page.CONNECTIONS }, onReset = onResetWhatsApp)
         Page.SIGNAL -> SignalPage(onBack = { page = Page.CONNECTIONS }, onReset = onResetSignal)
-        Page.CHAT -> ChatPage(onBack = { page = Page.HOME })
+        Page.CHAT -> ChatPage(onBack = { page = Page.HOME }, onDictation = { page = Page.DICTATION })
+        Page.DICTATION -> DictationPage(onBack = { page = Page.CHAT })
         Page.CALLS -> CallsPage(onBack = { page = Page.HOME })
         Page.STORAGE -> StoragePage(onBack = { page = Page.HOME })
     }
@@ -262,7 +267,7 @@ internal const val RESET_SIGNAL_WARNING =
 // ─── Chat Settings ──────────────────────────────────────────────
 
 @Composable
-private fun ChatPage(onBack: () -> Unit) {
+private fun ChatPage(onBack: () -> Unit, onDictation: () -> Unit) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val prefs = remember { PhotonPreferences(context) }
@@ -273,9 +278,11 @@ private fun ChatPage(onBack: () -> Unit) {
     val scrollDial = prefs.scrollDial.collectAsState(initial = null).value
     val composeStyle = prefs.composeStyle.collectAsState(initial = null).value
     val keyboardStyle = prefs.keyboardStyle.collectAsState(initial = null).value
+    LaunchedEffect(Unit) { DictationInstaller.refresh(context) }
+    val dictation = DictationInstaller.state.collectAsState().value
 
     BackHandler { onBack() }
-    if (showThumbnails == null || messageLevel == null || scrollDial == null || composeStyle == null || keyboardStyle == null) {
+    if (showThumbnails == null || messageLevel == null || scrollDial == null || composeStyle == null || keyboardStyle == null || dictation == null) {
         MenuScreen("Chat", onBack) {}
         return
     }
@@ -285,7 +292,9 @@ private fun ChatPage(onBack: () -> Unit) {
         scrollDial = scrollDial,
         composeStyle = composeStyle,
         keyboardStyle = keyboardStyle,
+        dictation = dictation,
         onBack = onBack,
+        onDictation = onDictation,
         onCycleMessages = { scope.launch { prefs.setMessageLevel(messageLevel.next()) } },
         onToggleThumbnails = { scope.launch { prefs.setShowThumbnails(!showThumbnails) } },
         onCycleScrollDial = { scope.launch { prefs.setScrollDial(scrollDial.next()) } },
@@ -302,7 +311,9 @@ internal fun ChatSettingsContent(
     scrollDial: ScrollDial,
     composeStyle: ComposeStyle,
     keyboardStyle: KeyboardStyle,
+    dictation: DictationInstall = DictationInstall.Absent,
     onBack: () -> Unit,
+    onDictation: () -> Unit = {},
     onCycleMessages: () -> Unit,
     onToggleThumbnails: () -> Unit,
     onCycleScrollDial: () -> Unit,
@@ -315,7 +326,71 @@ internal fun ChatSettingsContent(
         MenuRow("Scroll Dial", sentenceCase(scrollDial.label), onClick = onCycleScrollDial)
         MenuRow("Compose", sentenceCase(composeStyle.label), onClick = onCycleComposeStyle)
         MenuRow("Keyboard", sentenceCase(keyboardStyle.label), onClick = onCycleKeyboardStyle)
+        MenuRow("Dictation", dictationValue(dictation), onClick = onDictation)
     }
+}
+
+// ─── Dictation ──────────────────────────────────────────────────
+
+@Composable
+private fun DictationPage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { DictationInstaller.refresh(context) }
+    val state = DictationInstaller.state.collectAsState().value
+    BackHandler { onBack() }
+    DictationSettingsContent(
+        state = state,
+        onBack = onBack,
+        onEnglish = {
+            when (state) {
+                DictationInstall.Absent, is DictationInstall.Failed -> DictationInstaller.install(context)
+                is DictationInstall.Downloading -> DictationInstaller.cancel()
+                else -> Unit
+            }
+        },
+        onOff = { DictationInstaller.remove(context) },
+    )
+}
+
+/**
+ * Settings › Chat › Dictation: what it is, then Off and English. Picking
+ * English downloads its model (tapping again while it downloads stops it);
+ * Off deletes it. Nothing shows until the install state is read.
+ */
+@Composable
+internal fun DictationSettingsContent(
+    state: DictationInstall?,
+    onBack: () -> Unit,
+    onEnglish: () -> Unit,
+    onOff: () -> Unit,
+) {
+    MenuScreen("Dictation", onBack) {
+        if (state == null) return@MenuScreen
+        LightText(
+            text = "Type by speaking, with the microphone on the LP3 keyboard or in the full-screen editor. " +
+                "It runs on the phone: nothing you say leaves it.",
+            variant = LightTextVariant.Copy,
+            modifier = Modifier.padding(bottom = 1f.gridUnitsAsDp()),
+        )
+        // Off can only delete a model that's there; it does nothing otherwise.
+        MenuRow("Off", enabled = state == DictationInstall.Installed, onClick = onOff)
+        MenuRow("English", englishValue(state), onClick = onEnglish)
+    }
+}
+
+private fun dictationValue(state: DictationInstall): String = when (state) {
+    DictationInstall.Installed -> "English"
+    is DictationInstall.Downloading -> "downloading… ${(state.fraction * 100).toInt()}%"
+    DictationInstall.Unpacking -> "unpacking…"
+    else -> "Off"
+}
+
+private fun englishValue(state: DictationInstall?): String = when (state) {
+    DictationInstall.Installed -> "On"
+    is DictationInstall.Downloading -> "downloading… ${(state.fraction * 100).toInt()}%"
+    DictationInstall.Unpacking -> "unpacking…"
+    is DictationInstall.Failed -> "${state.reason} · tap to retry"
+    else -> "${DictationModel.downloadMegabytes} MB download"
 }
 
 // ─── Calls Settings ─────────────────────────────────────────────

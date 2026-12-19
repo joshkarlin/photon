@@ -92,6 +92,10 @@ internal fun ComposeEditor(
 ) {
     BackHandler(onBack = onBack)
     val submit = { text: CharSequence -> text.toString().trim().takeIf { it.isNotEmpty() }?.let(onSend) }
+    // Dictation is the page's one action, so it takes the top bar's right.
+    val dictation = rememberDictation(draft)
+    val status = dictation?.let(::dictationStatus)
+    val detail = status ?: replyLabel
     Box(modifier = Modifier.fillMaxSize()) {
         when (keyboard) {
             KeyboardStyle.LIGHT -> LightComposeEditor(draft, onSubmit = { submit(it) }, onBack = onBack)
@@ -99,11 +103,12 @@ internal fun ComposeEditor(
         }
         LightTopBar(
             leftButton = backButton(onBack),
-            center = if (replyLabel == null) {
+            center = if (detail == null) {
                 LightTopBarCenter.Text(title)
             } else {
-                LightTopBarCenter.TwoLineDetail(title, replyLabel)
+                LightTopBarCenter.TwoLineDetail(title, detail)
             },
+            rightButton = dictation?.let(::dictationButton),
         )
     }
 }

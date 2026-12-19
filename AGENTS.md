@@ -75,6 +75,7 @@ Case:
 - **Group threads use the LP2 layout** ("Name  12:36" above each run). DMs use the LP3 thread.
 - **The thread has no scroll bar.** It's a plain `LazyColumn`, because the SDK's lazy scroll view needs rows of one height and messages vary.
 - **The inline input bar and the system-keyboard editor.** Compose: Inline (the default) keeps an input bar under the thread. In Compose: Full screen, Keyboard: System (the default) uses `SystemComposeEditor`, the SDK editor's layout around a real text field, so the installed keyboard can type. LightOS has only the full-screen editor with the LP3 keyboard, which Keyboard: Light gives (`LightTextInputEditor`).
+- **Dictation**, which LightOS doesn't have: a microphone in a row under the docked LP3 keyboard (the SDK keyboard's `bottomBar`), and as the full-screen editor's top-right action. It shows only once the model is installed.
 - **Voice notes stay a top-level mic**, not in the attachment sheet, by the user's preference: inline `[+] [field] [mic/send]`, full screen `[+] [voice] [compose]`. Both use `VoiceNoteIcon` (`LightIcons.MICROPHONE`, "Voice note").
 - **Material `Icon`** draws icons that need the secondary tint (the platform icons and the muted mark in `ConversationRow`).
 - **The Faint colour** (`PhotonColors.Faint`) is beyond the SDK palette.
@@ -157,7 +158,7 @@ GOOS=android GOARCH=arm64 CGO_ENABLED=0 go build -buildvcs=false -trimpath \
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Use `./gradlew clean assembleDebug` when Go bridge binary changed — Gradle may cache the old native lib. Machine-specific build paths are in `CLAUDE.local.md` (gitignored).
+Use `./gradlew clean assembleDebug` when Go bridge binary changed — Gradle may cache the old native lib. Machine-specific build paths are in `CLAUDE.local.md` (gitignored). The first build downloads sherpa-onnx's Android archive (about 50 MB, see Speech/voice › Dictation).
 
 - **Tests**: `cd gobridge && go test ./...` and `./gradlew testReleaseUnitTest`. CI runs both on every push to main and every PR. The release workflow runs `testReleaseUnitTest` before `assembleRelease`. Robolectric tests use `@Config(sdk = [34])` to match minSdk.
   - Go tests' in-memory message database has foreign keys off. A test of anything that inserts messages should use `newFKClientBridge` (`firstmessage_test.go`), which opens the production DSN with foreign keys on. That gap hid the dropped first messages.
@@ -338,10 +339,15 @@ A group shows its subject, else `WhatsApp group` / `Signal group`. Raw JIDs, LID
 
 ## Speech/voice on LP3
 
-- **Text-to-speech**: `com.lightos.speech` provides TTS engine (standard LP3).
-- **Speech-to-text**: LP3 has no built-in STT. No Google Speech Services.
-- **Dictation**: Photon has no dictation code. The manifest keeps a `<queries>` block for `android.speech.RecognitionService`, so a future attempt can discover recognisers with `queryIntentServices`.
-- **Current status**: Needs a working RecognitionService on the device. See `CLAUDE.local.md` for device-specific speech services.
+- **Text-to-speech**: `com.lightos.speech` provides TTS engine (standard LP3). It offers no speech recognition.
+- **Speech-to-text**: LP3 has no built-in STT and no Google Speech Services, so Photon brings its own (below). The manifest keeps a `<queries>` block for `android.speech.RecognitionService`.
+- **Dictation** (`dictation/`): opt-in, English, entirely on the phone.
+  - Engine: sherpa-onnx (Apache-2.0). Its Kotlin API is vendored verbatim in `com.k2fsa.sherpa.onnx` (the JNI library reads those classes' fields by name, so don't rename or trim them). Its two native libraries, `libsherpa-onnx-jni.so` and `libonnxruntime.so` (~12 MB compressed), come from the project's v2.0.4 Android archive: Gradle's `fetchSherpaOnnx` downloads it, checks its pinned SHA-256 and unpacks them into `build/generated/sherpa-onnx/jniLibs`. Nothing binary is committed.
+  - Model (`DictationModel`): NVIDIA Parakeet TDT 110M int8 (CC-BY-4.0) from k2-fsa's `asr-models` release, plus the Silero VAD (MIT). Not bundled: `DictationInstaller` downloads both from Settings › Chat › Dictation, checks each against its pinned size and SHA-256, keeps only `encoder/decoder/joiner.int8.onnx` and `tokens.txt` from the `.tar.bz2` (commons-compress), and moves the folder into `files/dictation/parakeet-tdt-110m-en` only when it's whole. Off deletes `files/dictation`.
+  - `Dictation`: `AudioRecord` (16 kHz mono, VOICE_RECOGNITION) feeds the VAD, which splits phrases at a 0.4 s pause; each phrase is decoded as it ends, on one `dictation` thread, with 2 threads for the model. The model loads on first use (about 2 s on the LP3, while the mic already records) and is released 60 s after the last session.
+  - `insertDictated` (`DictationText.kt`, pure) puts each phrase in at the cursor, spaced from its neighbours, with a capital only at the start of the draft or a sentence.
+  - UI (`ui/shared/components/DictationInput.kt`): `rememberDictation(draft)` is null until the model is installed. `DictationKeyboardBar` sits under the docked LP3 keyboard (Compose: Inline, Keyboard: Light) and stops when the keyboard goes away. `ComposeEditor` puts `dictationButton` top right and "listening…" under the title. Keyboard: System with Compose: Inline has none (README Limitations).
+  - Benchmarks on the LP3 (SM4450: 2× A78 + 6× A55, Dec 2026): Parakeet 110M wrote 30 s of speech in 1.5 s on the two A78s (410 MB); Moonshine v2 Tiny 2.7 s, Whisper base.en 8.4 s; the 0.6B streaming models (Nemotron, Parakeet unified) couldn't keep up with real time. The A55s were 3–4× slower and used more energy.
 
 ## SMS quirks
 
@@ -394,4 +400,4 @@ Lifecycle:
 
 ## Logs
 
-Logcat tags: `GoBridge` (the bridge's own output, at debug level), `BridgeClient`, `PhotonService` (the service and the WhatsApp and Signal sessions), `SignalMessageReceiver` (the receiver and every `signal/receiver/` handler), `SignalMessageSender` (the sender, transport and connection), `SignalRepository`, `SignalGroupV2Manager`, `SignalAccountManager`, `SmsRepository` and `LocalContacts`.
+Logcat tags: `Dictation` (model install and loading), `GoBridge` (the bridge's own output, at debug level), `BridgeClient`, `PhotonService` (the service and the WhatsApp and Signal sessions), `SignalMessageReceiver` (the receiver and every `signal/receiver/` handler), `SignalMessageSender` (the sender, transport and connection), `SignalRepository`, `SignalGroupV2Manager`, `SignalAccountManager`, `SmsRepository` and `LocalContacts`.
