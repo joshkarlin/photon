@@ -1,25 +1,11 @@
 package app.photon.ui.shared.components
 
 import android.Manifest
-import androidx.compose.foundation.layout.Box
-import com.thelightphone.sdk.ui.LightTopBarCenter
-import com.thelightphone.sdk.ui.LightTopBar
-import com.thelightphone.sdk.ui.LightBottomBar
-import androidx.compose.material3.Surface
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.Column
-import androidx.activity.compose.BackHandler
 import android.content.Context
 import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -30,7 +16,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -40,18 +25,13 @@ import app.photon.dictation.Dictation
 import app.photon.dictation.DictationInstall
 import app.photon.dictation.DictationInstaller
 import app.photon.dictation.insertDictated
-import app.photon.ui.theme.PhotonGrid
 import com.thelightphone.sdk.ui.LightBarButton
-import com.thelightphone.sdk.ui.LightIcon
+import com.thelightphone.sdk.ui.LightBottomBar
 import com.thelightphone.sdk.ui.LightIcons
-import com.thelightphone.sdk.ui.LightText
-import com.thelightphone.sdk.ui.LightTextVariant
-import com.thelightphone.sdk.ui.gridUnitsAsDp
-import com.thelightphone.sdk.ui.lightClickable
 
 /**
  * Dictation into a draft: each phrase goes in at the cursor as soon as it's
- * written down. [listening] is true from [toggle] until the last phrase is in.
+ * written down. [listening] is true from [start] until the last phrase is in.
  */
 @Stable
 class DictationControl internal constructor(private val context: Context, private val draft: TextFieldState) {
@@ -72,11 +52,6 @@ class DictationControl internal constructor(private val context: Context, privat
 
     private var session: Dictation.Session? = null
     internal var askPermission: () -> Unit = {}
-
-    /** Starts listening, or stops: what was said still goes in. */
-    fun toggle() {
-        if (listening) stop() else start()
-    }
 
     internal fun start() {
         if (listening) return
@@ -107,6 +82,7 @@ class DictationControl internal constructor(private val context: Context, privat
         listening = true
     }
 
+    /** Stops listening; what was said still goes in. */
     fun stop() {
         val current = session ?: return
         stopping = true
@@ -207,10 +183,9 @@ internal fun KeyboardBar(control: DictationControl?, clear: DraftClear, onHideKe
             control?.let(::dictationButton),
         )
     }
-    LightBottomBar(items = items, modifier = Modifier.testTag(DICTATION_BAR_TAG))
+    LightBottomBar(items = items)
 }
 
 const val DICTATE = "Dictate"
 const val STOP_DICTATING = "Stop dictating"
-internal const val DICTATION_BAR_TAG = "dictationBar"
 internal const val DICTATION_PAGE_TAG = "dictationPage"

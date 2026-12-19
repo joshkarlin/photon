@@ -208,7 +208,7 @@ Per-platform status, Refresh Connection, and Reset (clear data + re-pair). Reset
 - [x] Reset/refresh per connection
 - [x] Light SDK look: Akkurat font, LightOS menus, top and bottom bars, margins and type sizes measured against LightOS, haptics, monochrome
 - [x] Thread styles: LP3 for DMs, LP2 for groups
-- [x] Inline or full-screen compose, with the system keyboard or the LP3 keyboard
+- [x] Inline or full-screen compose, with the system keyboard or the LP3 keyboard, and buttons to hide the keyboard and clear the draft (with undo)
 - [x] γ (gamma) app launcher icon
 - [x] Scroll dial support (LP3 hardware wheel: Off / Slow / Medium / Fast)
 

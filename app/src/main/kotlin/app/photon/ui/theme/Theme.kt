@@ -54,9 +54,6 @@ object PhotonGrid {
      */
     const val TOP_BAR_HEIGHT = 3f
 
-    /** The dictation row under the docked LP3 keyboard: room for a 2-unit icon. */
-    const val DICTATION_BAR_HEIGHT = 3f
-
     /** Height of a menu row, as LightOS Settings spaces its rows. */
     const val MENU_ROW_HEIGHT = 5f
 

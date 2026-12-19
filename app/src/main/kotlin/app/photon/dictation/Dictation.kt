@@ -140,10 +140,7 @@ object Dictation {
         private val onEnd: (String?) -> Unit,
     ) {
         private val audio = Channel<FloatArray>(Channel.UNLIMITED)
-        @Volatile private var heard = 0L
-        private val levels = Levels()
-        private var phrases = 0
-        private var dropped = 0
+
         private var record: AudioRecord? = null
         private var reader: Job? = null
 
@@ -179,13 +176,10 @@ object Dictation {
                         if (isActive) Log.w(TAG, "Microphone read returned $n")
                         break
                     }
-                    heard += n
-                    val samples = FloatArray(n) { shorts[it] / 32768f }
-                    levels.add(samples)
-                    audio.trySend(samples)
+                    audio.trySend(FloatArray(n) { shorts[it] / 32768f })
                 }
             }
-            Log.i(TAG, "Listening (model ${if (recognizer == null) "loading" else "ready"})")
+
             scope.launch { transcribe() }
             return true
         }
@@ -206,7 +200,6 @@ object Dictation {
             try {
                 val model = load(dir)
                 withContext(Dispatchers.Main) { onReady() }
-                Log.i(TAG, "Writing down from ${heard * 1000 / SAMPLE_RATE} ms of audio heard so far")
                 vad = Vad(
                     config = VadModelConfig(
                         sileroVadModelConfig = SileroVadModelConfig(
@@ -224,16 +217,8 @@ object Dictation {
                         numThreads = 1,
                     ),
                 )
-                var fed = 0L
-                var speaking = false
                 for (samples in audio) {
                     vad.acceptWaveform(samples)
-                    fed += samples.size
-                    val now = vad.isSpeechDetected()
-                    if (now != speaking) {
-                        speaking = now
-                        Log.d(TAG, "Speech ${if (now) "started" else "ended"} at ${fed * 1000 / SAMPLE_RATE} ms")
-                    }
                     drain(vad, model)
                 }
                 vad.flush()
@@ -244,8 +229,6 @@ object Dictation {
                 stop()
             } finally {
                 vad?.release()
-                Log.i(TAG, "Stopped after ${heard * 1000 / SAMPLE_RATE} ms: $phrases phrase(s), $dropped empty")
-                Log.d(TAG, "Loudness by second (dBFS, peak/rms): ${levels.summary()}")
                 current = current.takeUnless { it === this }
                 scheduleRelease()
                 withContext(Dispatchers.Main) { onEnd(failure) }
@@ -257,7 +240,6 @@ object Dictation {
                 val segment = vad.front()
                 vad.pop()
                 val stream = model.createStream()
-                val started = System.currentTimeMillis()
                 val text = try {
                     stream.acceptWaveform(segment.samples, SAMPLE_RATE)
                     model.decode(stream)
@@ -265,44 +247,8 @@ object Dictation {
                 } finally {
                     stream.release()
                 }
-                // Lengths only: what was said is never logged.
-                Log.d(TAG, "Phrase of ${segment.samples.size * 1000 / SAMPLE_RATE} ms -> ${text.length} chars in ${System.currentTimeMillis() - started} ms")
-                if (text.isEmpty()) {
-                    dropped++
-                } else {
-                    phrases++
-                    withContext(Dispatchers.Main) { onPhrase(text) }
-                }
+                if (text.isNotEmpty()) withContext(Dispatchers.Main) { onPhrase(text) }
             }
         }
-    }
-
-    /** Each second's peak and RMS level, for the log: how loud, never what. */
-    private class Levels {
-        private val seconds = mutableListOf<String>()
-        private var count = 0
-        private var peak = 0f
-        private var sumSquares = 0.0
-
-        @Synchronized fun add(samples: FloatArray) {
-            for (x in samples) {
-                val a = kotlin.math.abs(x)
-                if (a > peak) peak = a
-                sumSquares += x * x
-                if (++count == SAMPLE_RATE) close()
-            }
-        }
-
-        private fun close() {
-            val rms = kotlin.math.sqrt(sumSquares / count.coerceAtLeast(1))
-            seconds += "${db(peak.toDouble())}/${db(rms)}"
-            count = 0
-            peak = 0f
-            sumSquares = 0.0
-        }
-
-        private fun db(x: Double) = if (x <= 0.0) "-inf" else "%.0f".format(20 * kotlin.math.log10(x))
-
-        @Synchronized fun summary(): String = seconds.joinToString(" ")
     }
 }
