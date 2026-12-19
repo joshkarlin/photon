@@ -1,5 +1,11 @@
 package app.photon.service
 
+import kotlinx.coroutines.withContext
+import org.robolectric.shadows.ShadowNetworkCapabilities
+import org.robolectric.shadows.ShadowNetwork
+import org.robolectric.Shadows.shadowOf
+import android.net.NetworkCapabilities
+import android.net.ConnectivityManager
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import app.photon.data.db.createWhatsAppSchema
@@ -122,6 +128,32 @@ class WhatsAppSessionTest {
         writeWhatsAppDb(dbFile, ::createWhatsAppSchema)
         writeChat("new@s.whatsapp.net")
         assertEquals(listOf("new@s.whatsapp.net"), session.database.getConversations().map { it.jid })
+    }
+
+    /**
+     * The bridge can't see Android's networks: a change of default network is
+     * passed on, so it replaces a socket made on the old one. The network
+     * that was already there when the session started isn't a change.
+     */
+    @Test
+    fun aChangeOfNetworkIsPassedToTheBridgeButNotTheOneItStartedOn() = runBlocking {
+        session.start()
+        awaitConnected()
+        val bridge = launched.single()
+        val callback = shadowOf(context.getSystemService(ConnectivityManager::class.java)).networkCallbacks.single()
+        val validated = ShadowNetworkCapabilities.newInstance().also {
+            shadowOf(it).addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        }
+
+        callback.onCapabilitiesChanged(ShadowNetwork.newInstance(1), validated)
+        callback.onCapabilitiesChanged(ShadowNetwork.newInstance(2), validated)
+
+        val requests = withTimeout(5_000) {
+            withContext(Dispatchers.IO) { generateSequence { bridge.sent.readLine() }.first { "\"type\":\"network_changed\"" in it } }
+        }
+        assertTrue("\"type\":\"network_changed\"" in requests)
+        // Only the second network was a change: nothing else was asked of the bridge.
+        assertFalse(bridge.sent.ready(), "one network_changed request, for the change only")
     }
 
     /** Reset logs out first, so the phone drops Photon from Linked devices, then wipes. */

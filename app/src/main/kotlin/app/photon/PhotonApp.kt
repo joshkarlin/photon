@@ -22,7 +22,6 @@ class PhotonApp : Application() {
         createNotificationChannels()
         val prefs = PhotonPreferences(this)
         NotificationHelper.followLevels(prefs.messageLevel, prefs.callLevel, scope)
-        cleanupLegacyWebView()
     }
 
     // Never called on a device; emulated runs (Robolectric) end each app here,
@@ -30,20 +29,6 @@ class PhotonApp : Application() {
     override fun onTerminate() {
         scope.cancel()
         super.onTerminate()
-    }
-
-    /** Remove leftover WebView data from the v0.1 WebView-based approach. */
-    private fun cleanupLegacyWebView() {
-        val prefs = getSharedPreferences("photon", MODE_PRIVATE)
-        if (prefs.getBoolean("webview_cleaned", false)) return
-        try {
-            // Clear any WebView cache/cookies/storage from the old approach
-            android.webkit.CookieManager.getInstance().removeAllCookies(null)
-            android.webkit.WebStorage.getInstance().deleteAllData()
-            val webviewDir = java.io.File(dataDir, "app_webview")
-            if (webviewDir.exists()) webviewDir.deleteRecursively()
-        } catch (_: Exception) {}
-        prefs.edit().putBoolean("webview_cleaned", true).apply()
     }
 
     private fun createNotificationChannels() {

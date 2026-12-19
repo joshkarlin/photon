@@ -22,6 +22,9 @@ import app.photon.ui.shared.ChatScreenContent
 import app.photon.ui.shared.VisibleConversationEffect
 import app.photon.ui.shared.components.MediaViewer
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /** One conversation on any platform; blank until that platform's session is running. */
@@ -83,17 +86,19 @@ internal fun ChatScreen(
     }
     VisibleConversationEffect(jid)
 
-    val context = LocalContext.current
+    val appContext = LocalContext.current.applicationContext
     // What the user asks for. A failure is logged with the platform's reason
     // and said on screen: a failed send usually leaves a failed row to retry,
     // but a reaction, a delete or a retry that fails leaves nothing behind.
+    // They run outside the screen's scope, so Back straight after Send
+    // can't cancel the send.
     fun act(what: String, action: suspend () -> Unit) {
-        scope.launch {
+        chatActions.launch {
             try {
                 action()
             } catch (e: ChatBackendException) {
                 Log.w(TAG, "$what failed in ${backend.platform.name} chat: ${e.message}", e.cause)
-                Toast.makeText(context, "$what failed", Toast.LENGTH_SHORT).show()
+                Toast.makeText(appContext, "$what failed", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -147,3 +152,6 @@ internal fun ChatScreen(
 }
 
 private const val TAG = "ChatScreen"
+
+// What the user asked a chat to do, running to its end whatever screen is up.
+private val chatActions = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)

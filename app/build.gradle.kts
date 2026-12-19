@@ -34,7 +34,7 @@ android {
         // and -PversionNameOverride derived from the git tag. Falls back to the
         // baked-in values for local debug builds.
         versionCode = (project.findProperty("versionCodeOverride") as String?)?.toInt() ?: 1
-        versionName = (project.findProperty("versionNameOverride") as String?) ?: "0.2.0"
+        versionName = (project.findProperty("versionNameOverride") as String?) ?: "0.0.0-dev"
         ndk {
             abiFilters += "arm64-v8a"
         }
@@ -118,11 +118,26 @@ val fetchSherpaOnnx by tasks.registering {
     outputs.dir(out)
     doLast {
         val file = archive.get().asFile
-        fun sha(f: File) = MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) }
+        fun sha(f: File): String {
+            val digest = MessageDigest.getInstance("SHA-256")
+            f.inputStream().use { input ->
+                val buffer = ByteArray(1 shl 16)
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    digest.update(buffer, 0, n)
+                }
+            }
+            return digest.digest().joinToString("") { "%02x".format(it) }
+        }
         if (!file.exists() || sha(file) != sherpaOnnxSha256) {
             file.parentFile.mkdirs()
             val url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$sherpaOnnxVersion/sherpa-onnx-v$sherpaOnnxVersion-android.tar.bz2"
-            URI(url).toURL().openStream().use { input -> file.outputStream().use { input.copyTo(it) } }
+            val connection = URI(url).toURL().openConnection().apply {
+                connectTimeout = 30_000
+                readTimeout = 60_000
+            }
+            connection.getInputStream().use { input -> file.outputStream().use { input.copyTo(it) } }
             check(sha(file) == sherpaOnnxSha256) { "sherpa-onnx archive doesn't match its pinned SHA-256" }
         }
         val dir = out.get().asFile.resolve("arm64-v8a")
@@ -187,7 +202,6 @@ dependencies {
     implementation("org.apache.commons:commons-compress:1.27.1")
     implementation("io.coil-kt:coil-compose:2.6.0")
     implementation("com.google.zxing:core:3.5.3")
-    implementation("com.airbnb.android:lottie-compose:6.4.0")
 
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 
@@ -200,7 +214,7 @@ dependencies {
     testImplementation(composeBom)
     testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.jetbrains.kotlin:kotlin-test:2.3.20")
+    testImplementation(kotlin("test"))
     testImplementation("org.robolectric:robolectric:4.16.1")
     testImplementation("androidx.test:core:1.6.1")
 }

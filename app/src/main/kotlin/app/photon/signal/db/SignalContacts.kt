@@ -8,8 +8,8 @@ import org.signal.core.models.ServiceId
 
 /**
  * Record [jid] as a member of a group, keeping the others. Membership comes
- * from the group's state ([replaceGroupMembers]); this adds one row, as a
- * PNI merge or a test does. Their name is resolved from the contacts table
+ * from the group's state ([replaceGroupMembers]); this adds one row, which
+ * only tests do, to seed a member. Their name is resolved from the contacts table
  * when read (SignalNames), so participants.display_name is no longer written.
  */
 fun SignalMessageDatabase.upsertParticipant(conversationJid: String, jid: String, role: String = ROLE_MEMBER) {

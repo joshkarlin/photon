@@ -3,7 +3,6 @@ package app.photon.sms
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.ContentResolver
-import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -78,23 +77,8 @@ class SmsRepository internal constructor(
         val now = System.currentTimeMillis()
         readPrefs.edit().putLong(normalized, now).apply()
 
-        // Best-effort: also update the provider. Will silently fail if we're
-        // not the default SMS app, but works if the user has granted us that role.
-        try {
-            val values = ContentValues().apply {
-                put(Telephony.Sms.READ, 1)
-                put(Telephony.Sms.SEEN, 1)
-            }
-            resolver.update(
-                Telephony.Sms.CONTENT_URI,
-                values,
-                "${Telephony.Sms.ADDRESS} = ? AND ${Telephony.Sms.READ} = 0",
-                arrayOf(address),
-            )
-        } catch (e: Exception) {
-            Log.d(TAG, "Could not mark provider read (not default SMS app): ${e.message}")
-        }
-
+        // Read state is Photon's own: LightOS holds the SMS role, so the
+        // provider can't be written.
         // Nudge observers so conversation list refreshes immediately.
         resolver.notifyChange(Telephony.Sms.CONTENT_URI, null)
     }

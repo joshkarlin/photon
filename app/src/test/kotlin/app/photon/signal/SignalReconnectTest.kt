@@ -1,5 +1,6 @@
 package app.photon.signal
 
+import app.photon.service.DefaultNetworkValidation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield

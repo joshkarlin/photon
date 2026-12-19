@@ -48,9 +48,11 @@ object Dictation {
     /** Every native call runs here, one at a time. */
     private val engine = Executors.newSingleThreadExecutor { Thread(it, "dictation") }.asCoroutineDispatcher()
     private val scope = CoroutineScope(SupervisorJob() + engine)
+    // The model is only touched on the engine thread. The session and the
+    // release timer are also read from the main thread, which starts them.
     private var recognizer: OfflineRecognizer? = null
-    private var releaseJob: Job? = null
-    private var current: Session? = null
+    @Volatile private var releaseJob: Job? = null
+    @Volatile private var current: Session? = null
 
     /**
      * Loads the model ahead of use, when a microphone for it comes on screen,
@@ -144,6 +146,9 @@ object Dictation {
         private var record: AudioRecord? = null
         private var reader: Job? = null
 
+        // The microphone stopped giving audio by itself (a call took it).
+        @Volatile private var microphoneLost = false
+
         @SuppressLint("MissingPermission") // Checked in start().
         internal fun open(): Boolean {
             val min = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -173,7 +178,13 @@ object Dictation {
                 while (isActive) {
                     val n = rec.read(shorts, 0, WINDOW)
                     if (n <= 0) {
-                        if (isActive) Log.w(TAG, "Microphone read returned $n")
+                        // Not our own stop: end the session, or it would
+                        // sit "listening" with nothing to hear.
+                        if (isActive) {
+                            Log.w(TAG, "Microphone read returned $n")
+                            microphoneLost = true
+                            stop()
+                        }
                         break
                     }
                     audio.trySend(FloatArray(n) { shorts[it] / 32768f })
@@ -185,6 +196,7 @@ object Dictation {
         }
 
         /** Stops the microphone. Phrases still being written down arrive, then onEnd. */
+        @Synchronized
         fun stop() {
             val rec = record ?: return
             record = null
@@ -229,6 +241,7 @@ object Dictation {
                 stop()
             } finally {
                 vad?.release()
+                if (failure == null && microphoneLost) failure = "the microphone stopped"
                 current = current.takeUnless { it === this }
                 scheduleRelease()
                 withContext(Dispatchers.Main) { onEnd(failure) }
