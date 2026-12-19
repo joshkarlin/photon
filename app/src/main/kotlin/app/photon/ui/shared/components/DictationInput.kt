@@ -1,6 +1,15 @@
 package app.photon.ui.shared.components
 
 import android.Manifest
+import com.thelightphone.sdk.ui.LightTopBarCenter
+import com.thelightphone.sdk.ui.LightTopBar
+import com.thelightphone.sdk.ui.LightBottomBar
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Column
+import androidx.activity.compose.BackHandler
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -48,6 +57,10 @@ class DictationControl internal constructor(private val context: Context, privat
     var listening by mutableStateOf(false)
         private set
 
+    /** Stop was pressed: the last phrase is still being written down. */
+    var stopping by mutableStateOf(false)
+        private set
+
     /** Why the last session stopped early, until the next starts. */
     var failure by mutableStateOf<String?>(null)
         private set
@@ -73,6 +86,7 @@ class DictationControl internal constructor(private val context: Context, privat
             onEnd = { reason ->
                 session = null
                 listening = false
+                stopping = false
                 failure = reason
             },
         )
@@ -85,7 +99,9 @@ class DictationControl internal constructor(private val context: Context, privat
     }
 
     fun stop() {
-        session?.stop()
+        val current = session ?: return
+        stopping = true
+        current.stop()
     }
 
     private fun insert(phrase: String) {
@@ -116,24 +132,59 @@ fun rememberDictation(draft: TextFieldState): DictationControl? {
     return control.takeIf { install == DictationInstall.Installed }
 }
 
-/** The top bar's dictation button: the microphone, or Stop while it listens. */
+/** The microphone for a bottom bar, which starts dictating. */
 fun dictationButton(control: DictationControl): LightBarButton =
-    LightBarButton.LightIcon(
-        icon = if (control.listening) LightIcons.STOP else LightIcons.MICROPHONE,
-        onClick = control::toggle,
-        contentDescription = if (control.listening) STOP_DICTATING else DICTATE,
-    )
+    LightBarButton.LightIcon(icon = LightIcons.MICROPHONE, onClick = control::start, contentDescription = DICTATE)
 
 /** What dictation is doing, for a line under the title. */
 fun dictationStatus(control: DictationControl): String? = when {
+    control.stopping -> "writing it down…"
     control.listening -> "listening…"
     control.failure != null -> control.failure
     else -> null
 }
 
 /**
- * The row under the docked LP3 keyboard: the microphone, and while it listens
- * Stop with "listening…" beside it.
+ * The full-screen editor while it listens: the keyboard gives way to the
+ * draft as it fills, with Stop in the bottom bar. Back stops too, and both
+ * return to the editor with what was said in the draft.
+ */
+@Composable
+internal fun DictationPage(title: String, draft: TextFieldState, control: DictationControl) {
+    BackHandler { control.stop() }
+    val scroll = rememberScrollState()
+    LaunchedEffect(draft.text) { scroll.animateScrollTo(scroll.maxValue) }
+    // A Surface, like the editors', so touches don't reach the thread.
+    Surface(modifier = Modifier.fillMaxSize().testTag(DICTATION_PAGE_TAG)) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            LightTopBar(
+                leftButton = backButton { control.stop() },
+                center = LightTopBarCenter.TwoLineDetail(title, dictationStatus(control) ?: ""),
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = PhotonGrid.MARGIN.gridUnitsAsDp())
+                    .padding(top = 1f.gridUnitsAsDp())
+                    .verticalScroll(scroll),
+            ) {
+                LightText(text = draft.text.toString(), variant = LightTextVariant.Heading)
+            }
+            LightBottomBar(
+                items = listOf(
+                    null,
+                    LightBarButton.LightIcon(icon = LightIcons.STOP, onClick = control::stop, contentDescription = STOP_DICTATING),
+                    null,
+                ),
+            )
+        }
+    }
+}
+
+/**
+ * The row under the docked LP3 keyboard: the microphone. While it listens the
+ * keys give way and this row stays, with Stop and "listening…".
  */
 @Composable
 internal fun DictationKeyboardBar(control: DictationControl) {
@@ -160,3 +211,4 @@ internal fun DictationKeyboardBar(control: DictationControl) {
 const val DICTATE = "Dictate"
 const val STOP_DICTATING = "Stop dictating"
 internal const val DICTATION_BAR_TAG = "dictationBar"
+internal const val DICTATION_PAGE_TAG = "dictationPage"

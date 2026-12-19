@@ -130,7 +130,12 @@ fun MessageInputBar(
 
         val docked = lightKeyboard
         if (docked != null && fieldFocused) {
-            DockedLightKeyboard(docked, bottomBar = dictation?.let { control -> { DictationKeyboardBar(control) } })
+            if (dictation != null && dictation.listening) {
+                // The keys give way while it listens; the row with Stop stays.
+                DictationKeyboardBar(dictation)
+            } else {
+                DockedLightKeyboard(docked, bottomBar = dictation?.let { control -> { DictationKeyboardBar(control) } })
+            }
         }
     }
 }

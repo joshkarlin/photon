@@ -344,7 +344,7 @@ private fun DictationPage(onBack: () -> Unit) {
         onEnglish = {
             when (state) {
                 DictationInstall.Absent, is DictationInstall.Failed -> DictationInstaller.install(context)
-                is DictationInstall.Downloading -> DictationInstaller.cancel()
+                is DictationInstall.Downloading, is DictationInstall.Unpacking -> DictationInstaller.cancel()
                 else -> Unit
             }
         },
@@ -367,8 +367,9 @@ internal fun DictationSettingsContent(
     MenuScreen("Dictation", onBack) {
         if (state == null) return@MenuScreen
         LightText(
-            text = "Type by speaking, with the microphone on the LP3 keyboard or in the full-screen editor. " +
-                "It runs on the phone: nothing you say leaves it.",
+            text = "Adds a microphone for typing by speaking: under the LP3 keyboard, and in the full-screen " +
+                "editor's bottom bar. The microphone beside the message field still records voice notes. " +
+                "It all runs on the phone: nothing you say leaves it.",
             variant = LightTextVariant.Copy,
             modifier = Modifier.padding(bottom = 1f.gridUnitsAsDp()),
         )
@@ -381,14 +382,14 @@ internal fun DictationSettingsContent(
 private fun dictationValue(state: DictationInstall): String = when (state) {
     DictationInstall.Installed -> "English"
     is DictationInstall.Downloading -> "downloading… ${(state.fraction * 100).toInt()}%"
-    DictationInstall.Unpacking -> "unpacking…"
+    is DictationInstall.Unpacking -> "unpacking… ${(state.fraction * 100).toInt()}%"
     else -> "Off"
 }
 
 private fun englishValue(state: DictationInstall?): String = when (state) {
     DictationInstall.Installed -> "On"
     is DictationInstall.Downloading -> "downloading… ${(state.fraction * 100).toInt()}%"
-    DictationInstall.Unpacking -> "unpacking…"
+    is DictationInstall.Unpacking -> "unpacking… ${(state.fraction * 100).toInt()}%"
     is DictationInstall.Failed -> "${state.reason} · tap to retry"
     else -> "${DictationModel.downloadMegabytes} MB download"
 }

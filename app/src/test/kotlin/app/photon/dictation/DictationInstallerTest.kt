@@ -84,8 +84,10 @@ class DictationInstallerTest {
         assertTrue(DictationModel.isComplete(dir))
         assertEquals(DictationModel.ARCHIVE_FILES + DictationModel.VAD, dir.list()!!.toSet())
         assertFalse(File(filesDir, "dictation/.work").exists())
-        assertEquals(DictationInstall.Unpacking, reports.last())
-        assertEquals(1f, (reports[reports.size - 2] as DictationInstall.Downloading).fraction)
+        val unpacking = reports.filterIsInstance<DictationInstall.Unpacking>()
+        assertEquals(0f, unpacking.first().fraction)
+        assertEquals(1f, unpacking.last().fraction, 0.001f)
+        assertEquals(1f, reports.filterIsInstance<DictationInstall.Downloading>().last().fraction)
     }
 
     @Test

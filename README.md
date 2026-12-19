@@ -165,7 +165,7 @@ Organized into sub-pages:
 - **Scroll Dial** sets how far one turn of the dial scrolls chats and menus. Off hands the dial back to LightOS, which uses it for brightness.
 - **Compose: Full screen** follows LightOS Messages: the thread has a bottom bar with attach (+), voice note and compose, and compose opens a full-screen editor. Inline keeps a text field under the thread.
 - **Keyboard: Light** is the LP3 keyboard from the Light SDK. System is the phone's installed keyboard (Gboard, for example). Tap the text field to show the keyboard; tap the thread or turn the dial to hide it.
-- **Dictation: English** downloads a speech model (108 MB) and adds a microphone under the LP3 keyboard and to the full-screen editor's top bar. Words go in at the cursor as you pause. It runs on the phone: nothing you say leaves it. Off deletes the model.
+- **Dictation: English** downloads a speech model (108 MB) and adds a microphone under the LP3 keyboard and in the full-screen editor's bottom bar (the one beside the message field still records voice notes). While it listens the keyboard goes away; words go in at the cursor as you pause. It runs on the phone: nothing you say leaves it. Off deletes the model.
 
 ### Storage
 | Setting | Options | Default |
