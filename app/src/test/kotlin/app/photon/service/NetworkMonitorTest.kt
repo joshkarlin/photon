@@ -1,4 +1,4 @@
-package app.photon.signal.receiver
+package app.photon.service
 
 import android.content.Context
 import android.net.ConnectivityManager
@@ -29,7 +29,7 @@ class NetworkMonitorTest {
     /** The callback lives exactly as long as the receiver runs. */
     @Test
     fun registersOnceOnStartAndUnregistersOnStop() {
-        val monitor = NetworkMonitor(context) {}
+        val monitor = NetworkMonitor(context, "test") {}
 
         monitor.start()
         monitor.start()
@@ -47,7 +47,7 @@ class NetworkMonitorTest {
     @Test
     fun reportsEachTimeTheDefaultNetworkBecomesValidated() {
         var validations = 0
-        val monitor = NetworkMonitor(context) { validations++ }
+        val monitor = NetworkMonitor(context, "test") { validations++ }
         monitor.start()
         val callback = connectivity.networkCallbacks.single()
         val wifi = ShadowNetwork.newInstance(1)
@@ -67,7 +67,7 @@ class NetworkMonitorTest {
     @Test
     fun reportsASwitchBackToAnEarlierDefaultNetwork() {
         var validations = 0
-        val monitor = NetworkMonitor(context) { validations++ }
+        val monitor = NetworkMonitor(context, "test") { validations++ }
         monitor.start()
         val callback = connectivity.networkCallbacks.single()
         val cell = ShadowNetwork.newInstance(2)

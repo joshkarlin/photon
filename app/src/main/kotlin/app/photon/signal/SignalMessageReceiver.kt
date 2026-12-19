@@ -15,7 +15,7 @@ import app.photon.signal.receiver.EnvelopeProcessor
 import app.photon.signal.receiver.Expiry
 import app.photon.signal.receiver.GroupMetadata
 import app.photon.signal.receiver.MessageNotifications
-import app.photon.signal.receiver.NetworkMonitor
+import app.photon.service.NetworkMonitor
 import app.photon.signal.receiver.PreKeyRefill
 import app.photon.signal.receiver.Receipts
 import app.photon.signal.receiver.RemoteEdits
@@ -140,7 +140,7 @@ class SignalMessageReceiver(
     // over while connected (WiFi to mobile data, or back) replaces the
     // sockets, which belong to the old network.
     private val networkReturn = NetworkReturn()
-    private val networkMonitor = NetworkMonitor(context) { initial ->
+    private val networkMonitor = NetworkMonitor(context, TAG) { initial ->
         if (initial) networkReturn.networkValidated() else reconnectNow("network changed")
     }
     // Wakes the keepalive loop to check the connection now.

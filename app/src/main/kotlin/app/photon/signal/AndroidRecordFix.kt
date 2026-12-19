@@ -76,7 +76,7 @@ private class ReflectiveFieldSerializer<T>(private val targetClass: Class<T>) : 
                         val method = targetClass.getMethod(getterName)
                         Accessor(field.name, method)
                     } catch (_: NoSuchMethodException) {
-                        Log.w("RecordFix", "No accessor for ${targetClass.simpleName}.${field.name}")
+                        Log.w("AndroidRecordFix", "No accessor for ${targetClass.simpleName}.${field.name}")
                         null
                     }
                 }

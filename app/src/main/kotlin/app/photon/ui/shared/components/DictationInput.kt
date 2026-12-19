@@ -26,7 +26,6 @@ import app.photon.dictation.DictationInstall
 import app.photon.dictation.DictationInstaller
 import app.photon.dictation.insertDictated
 import com.thelightphone.sdk.ui.LightBarButton
-import com.thelightphone.sdk.ui.LightBottomBar
 import com.thelightphone.sdk.ui.LightIcons
 
 /**
@@ -82,6 +81,14 @@ class DictationControl internal constructor(private val context: Context, privat
         listening = true
     }
 
+    internal fun dismissFailure() {
+        failure = null
+    }
+
+    internal fun permissionDenied() {
+        failure = "microphone not allowed"
+    }
+
     /** Stops listening; what was said still goes in. */
     fun stop() {
         val current = session ?: return
@@ -110,7 +117,7 @@ fun rememberDictation(draft: TextFieldState): DictationControl? {
     LaunchedEffect(Unit) { DictationInstaller.refresh(context) }
     val control = remember(draft) { DictationControl(context, draft) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) control.start()
+        if (granted) control.start() else control.permissionDenied()
     }
     control.askPermission = { permission.launch(Manifest.permission.RECORD_AUDIO) }
     DisposableEffect(control) { onDispose { control.stop() } }
@@ -158,32 +165,6 @@ internal fun DictationPage(title: String, draft: TextFieldState, control: Dictat
         ),
         modifier = Modifier.testTag(DICTATION_PAGE_TAG),
     )
-}
-
-/**
- * The bar under the docked LP3 keyboard, as the SDK editor has one: hide the
- * keyboard on the left, clear the draft in the middle (Undo just after) and,
- * with dictation on, the microphone on the right. While it listens the keys
- * give way and this bar stays, with what it's doing on the left and Stop on
- * the right.
- */
-@Composable
-internal fun KeyboardBar(control: DictationControl?, clear: DraftClear, onHideKeyboard: () -> Unit) {
-    PrepareDictation(control)
-    val items = if (control != null && control.listening) {
-        listOf(
-            LightBarButton.Text(dictationStatus(control) ?: "", onClick = null),
-            null,
-            LightBarButton.LightIcon(LightIcons.STOP, onClick = control::stop, contentDescription = STOP_DICTATING),
-        )
-    } else {
-        listOf(
-            LightBarButton.LightIcon(LightIcons.DOWN, onClick = onHideKeyboard, contentDescription = HIDE_KEYBOARD),
-            clear.button(),
-            control?.let(::dictationButton),
-        )
-    }
-    LightBottomBar(items = items)
 }
 
 const val DICTATE = "Dictate"

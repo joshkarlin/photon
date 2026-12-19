@@ -265,6 +265,19 @@ object NotificationHelper {
         NotificationManagerCompat.from(context).cancel(conversationJid, INCOMING_CALL_NOTIF_ID)
     }
 
+    /**
+     * Whether [conversationJid]'s message notification is up (notifications
+     * are tagged with the chat, and a message one has the message category).
+     * [ifUnknown] is the answer when Android won't say.
+     */
+    fun isShowingMessage(context: Context, conversationJid: String, ifUnknown: Boolean): Boolean = try {
+        context.getSystemService(NotificationManager::class.java).activeNotifications.any {
+            it.tag == conversationJid && it.notification.category == Notification.CATEGORY_MESSAGE
+        }
+    } catch (_: Exception) {
+        ifUnknown
+    }
+
     /** The conversation has been read: clear its message, missed-call and group-call notifications. */
     fun cancelForConversation(context: Context, conversationJid: String) {
         val nm = NotificationManagerCompat.from(context)

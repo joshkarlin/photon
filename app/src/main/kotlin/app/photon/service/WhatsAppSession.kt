@@ -1,9 +1,6 @@
 package app.photon.service
 
-import app.photon.signal.receiver.NetworkMonitor
 import app.photon.ui.call.CallActivity
-import android.app.Notification
-import android.app.NotificationManager
 import android.content.Context
 import android.util.Log
 import app.photon.chat.ChatBackend
@@ -307,13 +304,9 @@ class WhatsAppSession internal constructor(
         )
     }
 
-    private fun hasMessageNotification(convJid: String): Boolean = try {
-        context.getSystemService(NotificationManager::class.java).activeNotifications.any {
-            it.tag == convJid && it.notification.category == Notification.CATEGORY_MESSAGE
-        }
-    } catch (_: Exception) {
-        false
-    }
+    // Can't tell: assume not, so a dismissed notification isn't brought back.
+    private fun hasMessageNotification(convJid: String): Boolean =
+        NotificationHelper.isShowingMessage(context, convJid, ifUnknown = false)
 
     // Tell the user once when WhatsApp refuses this version, and take it
     // back once WhatsApp connects again.

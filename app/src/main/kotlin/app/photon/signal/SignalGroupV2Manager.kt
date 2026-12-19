@@ -45,7 +45,8 @@ internal fun groupFetchFailure(e: Throwable): GroupFetch = when (e) {
  *      master key + revision on the conversation row, then asynchronously
  *      fetch the group state from the server to get the decrypted title +
  *      member ACIs. The title becomes the conversation name; the members
- *      go into the participants table so per-message sender names render.
+ *      go into the participants table, which sends go to and the info
+ *      page lists.
  *   2. Send — when sending into a group jid, we look up the cached master
  *      key + revision + members and fan out via per-recipient legacy send
  *      with `dataMessage.asGroupMessage(groupContextV2)`. No sender-key

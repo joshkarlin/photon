@@ -9,6 +9,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -44,7 +45,6 @@ import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -52,7 +52,8 @@ private enum class Page { HOME, CONNECTIONS, WHATSAPP, SIGNAL, CHAT, DICTATION, 
 
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onResetWhatsApp: () -> Unit = {}, onResetSignal: () -> Unit = {}) {
-    var page by remember { mutableStateOf(Page.HOME) }
+    // Saved, so returning from one of Android's own pages (Call Screen's) lands back here.
+    var page by rememberSaveable { mutableStateOf(Page.HOME) }
 
     when (page) {
         Page.HOME -> HomePage(onBack, onNav = { page = it })
@@ -60,7 +61,7 @@ fun SettingsScreen(onBack: () -> Unit, onResetWhatsApp: () -> Unit = {}, onReset
         Page.WHATSAPP -> WhatsAppPage(onBack = { page = Page.CONNECTIONS }, onReset = onResetWhatsApp)
         Page.SIGNAL -> SignalPage(onBack = { page = Page.CONNECTIONS }, onReset = onResetSignal)
         Page.CHAT -> ChatPage(onBack = { page = Page.HOME }, onDictation = { page = Page.DICTATION })
-        Page.DICTATION -> DictationPage(onBack = { page = Page.CHAT })
+        Page.DICTATION -> DictationSettingsPage(onBack = { page = Page.CHAT })
         Page.CALLS -> CallsPage(onBack = { page = Page.HOME })
         Page.STORAGE -> StoragePage(onBack = { page = Page.HOME })
     }
@@ -364,7 +365,7 @@ internal fun ChatSettingsContent(
 // ─── Dictation ──────────────────────────────────────────────────
 
 @Composable
-private fun DictationPage(onBack: () -> Unit) {
+private fun DictationSettingsPage(onBack: () -> Unit) {
     val context = LocalContext.current
     LaunchedEffect(Unit) { DictationInstaller.refresh(context) }
     val state = DictationInstaller.state.collectAsState().value

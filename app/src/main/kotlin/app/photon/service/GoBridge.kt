@@ -109,10 +109,9 @@ private suspend fun launchBridge(context: Context): Process? {
     )
         .directory(context.filesDir)
 
-    // Go's pure-Go DNS resolver can't read Android's DNS config.
-    // Force it to use Google DNS as a fallback.
+    // Go's own resolver: Android has no resolv.conf, and the bridge names
+    // the DNS server itself (gobridge/main.go).
     pb.environment()["GODEBUG"] = "netdns=go"
-    pb.environment()["GOFLAGS"] = ""
 
     val started = pb.start()
     Log.i("GoBridge", "Started Go bridge process from ${binary.absolutePath}")

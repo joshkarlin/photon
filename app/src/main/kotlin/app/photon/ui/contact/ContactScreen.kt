@@ -85,7 +85,10 @@ fun ContactScreen(
                         )
                     }
                 }
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                // Shown as a new contact, though it may exist already.
+                android.util.Log.w("ContactScreen", "Contact lookup failed", e)
+            }
         }
     }
 

@@ -27,6 +27,6 @@ object PhoneDialer {
             } catch (_: ActivityNotFoundException) {
             }
         }
-        Log.w("PhotonService", "No dialer to call by phone")
+        Log.w("PhoneDialer", "No dialer to call by phone")
     }
 }
