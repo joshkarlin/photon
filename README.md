@@ -1,146 +1,59 @@
 # Photon
 
-A minimal, multi-protocol messaging client for the Light Phone III. WhatsApp, Signal, and SMS in one LP3-native interface.
+WhatsApp, Signal and SMS in one app for the Light Phone III, built with the Light SDK so it looks and behaves like the rest of LightOS: monochrome, no bubbles, no colour, nothing that asks for your attention.
 
-## What it does
+Photon links to the WhatsApp and Signal accounts you already have, as a linked device beside your main phone, and reads the LP3's own text messages. Everything runs on the phone. Photon has no servers, no account of its own, no analytics and no ads.
 
-Photon connects to WhatsApp, Signal, and SMS and presents your messages in a monochrome interface built with the Light SDK, so it looks and behaves like the rest of LightOS. Three messaging platforms, one intentional design.
+- **All your chats in one list**, newest first, or one platform at a time.
+- **Messages**: text, replies, reactions, photos, videos, files and voice notes on WhatsApp and Signal, in groups and one-to-one. Text on SMS.
+- **WhatsApp voice calls**: answer and place one-to-one calls, with a ringing page over the lock screen.
+- **New message**: find anyone by name or number across your LP3 contacts and every platform.
+- **Dictation**: type by speaking, in English, entirely on the phone (an optional 108 MB download).
+- **Follows your phone**: mutes, archived chats, disappearing-message timers and contact names come from your main phone and the LP3's contacts.
+- **Keeps as much history as you choose**: everything, or a rolling window as short as a day.
+- **Made for the LP3**: the scroll dial scrolls, the LP3 keyboard or your own, LightOS menus and type, haptics.
 
-- **WhatsApp**: Native protocol via [whatsmeow](https://github.com/tulir/whatsmeow): text, reactions, replies, media send/receive, group chats, business chats, call notifications
-- **Signal**: Native protocol via [libsignal-service-java](https://github.com/AsamK/signal-cli) as a linked device: text, reactions, replies, media, GroupV2 chats, call notifications
-- **SMS**: Reads from Android's SMS store: view and send text messages
-- **All Chats**: Default view, merges all platforms by recency. Tap ALL CHATS in the bottom bar to switch to one platform, or to see your archived chats.
-- **New message**: Find anyone by name or number across your LP3 contacts and every platform's chats, then open their chat or start one on WhatsApp, Signal or SMS.
+Photon is a community project. It isn't affiliated with or endorsed by WhatsApp, Meta, Signal or Light. WhatsApp's terms don't allow unofficial clients, so using Photon with WhatsApp may put your account at risk. Photon is free software under the [AGPL-3.0](LICENSE).
 
-### Ephemeral by design
+## Install
 
-Messages don't live forever. Photon can keep a rolling window of recent messages and prune the rest (Settings › History: a new install chooses between everything and one week). Chats with disappearing messages also follow their own timer. Media downloads are temporary — viewed then auto-deleted after 5 minutes unless explicitly saved to the device.
+Photon needs a Light Phone III (Android 14, arm64).
 
-## Installation
+- **Obtainium**: add `https://github.com/joshkarlin/photon`. It installs the latest release and offers updates.
+- **By hand**: download `photon-<version>.apk` from [Releases](https://github.com/joshkarlin/photon/releases) and install it:
 
-Photon needs Android 14 or later (the LP3 runs Android 14).
+  ```bash
+  adb install -r photon-<version>.apk
+  ```
 
-```bash
-adb install -r app-release.apk
-```
+Updates install over the old version and keep your chats and links. Going back to an older version isn't supported: an older build can't open the newer Signal database. What changed in each version, and anything to do after updating, is in the [changelog](CHANGELOG.md).
 
-`-r` upgrades an existing install in place and keeps your chats and links. Downgrading isn't supported: an older build can't open the newer Signal database.
+## Set up
 
-### Upgrading to 0.7.0
+1. **Choose how much history to keep**: Keep Everything or Keep One Week. You can change it later in Settings › History.
+2. **Link WhatsApp**: on your main phone, WhatsApp › Linked devices › Link a device, then scan Photon's QR code (or use a pairing code). It uses one of your four linked-device slots, and your recent history arrives as it links.
+3. **Link Signal**: on your main phone, Signal › Settings › Linked devices › Link new device, then scan Photon's QR code. Signal sends no history: only messages from then on appear.
+4. **SMS** needs no setup. Photon asks to read your text messages the first time you choose SMS.
+5. **Let calls ring**: LightOS shows no other app's notifications, so open Settings › Notifications › Call Screen and allow what it names. Without it a WhatsApp call can't ring on screen.
 
-No re-pair is needed.
+Either platform is optional. Photon asks for each permission when it's first needed.
 
-- **Settings is regrouped**: WhatsApp, Signal, Notifications, Typing, History and About. Your settings carry over. Reset is now Unlink, and Refresh Connection is Reconnect, each on its platform's page.
-- **History replaces Storage** and can keep everything. An upgraded install keeps the limits it had. A new install chooses first.
-- **Permissions are asked when first needed**, not all at launch. Anything missing is listed in Settings › About › Permissions.
+## Privacy
 
-### Upgrading to 0.6.0
+Photon connects only to WhatsApp and Signal, as their own apps do, and to GitHub once if you turn on Dictation, to download the speech model. Messages and keys stay in Photon's private storage on the phone and are left out of Android's backups. The full statement is in [PRIVACY.md](PRIVACY.md), and what Photon is built from is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-No re-pair is needed.
+## Using Photon
 
-- **Allow the call screen**: LightOS shows no other app's notifications, so for a WhatsApp call to ring on screen, open Settings › Notifications › Call Screen and allow what it names (display over other apps, then full-screen notifications).
-- **Calls have their own settings**: how calls alert, their tones and Call Screen (since 0.7.0, under Settings › Notifications).
-- **WhatsApp chats muted before you paired are muted again**: Photon reads those mutes once on the first start after updating.
-- **Signal group members follow each group**: people who left or were removed stop getting your messages, once Photon reads the group's state.
-- **Photon is now AGPL-3.0** (see [License](#license)).
+<p>
+  <img src="docs/screenshots/1-chats.png" width="24%" alt="All Chats: every platform's chats in one list">
+  <img src="docs/screenshots/2-thread.png" width="24%" alt="A chat">
+  <img src="docs/screenshots/3-group.png" width="24%" alt="A group chat">
+  <img src="docs/screenshots/4-settings.png" width="24%" alt="Settings">
+</p>
 
-### Upgrading to 0.5.0
+The chat list has no top bar. Its bottom bar holds Settings, the platform filter (ALL CHATS, SMS, WHATSAPP, SIGNAL, and your archived chats) and New message. Tap a chat's title for the person or group: Call, Call by Phone, Add or Edit Contact, and a group's members.
 
-No re-pair is needed.
-
-- **WhatsApp linking works again.** WhatsApp began refusing older Photon builds as outdated (no QR code, no connection). 0.5.0 uses the current version, retries with WhatsApp Web's latest version if refused again, and otherwise tells you to update Photon.
-- **The attachment sheet offers Photos and Files only**, and Photon no longer asks for camera access. Take a photo in Light's Camera tool, then attach it through Photos.
-
-- **Signal reads your mutes and archived chats again** on its next connect, with the storage key Photon already has. Your primary phone only needs to come online if Photon never got that key.
-- **Signal learns each chat's disappearing-messages timer as messages arrive** (or from your primary's contact sync), and fetches each group's state once. Until Photon knows a chat's timer, its own messages there don't disappear. WhatsApp reads timers from the messages it already has, so only a DM with no stored sign of its timer waits for the next message.
-- **Calls** (since 0.7.0, Settings › Notifications) starts at your old Notifications value. Notifications is now called Messages.
-
-### Upgrading to 0.4.0
-
-After installing, re-pair WhatsApp: Settings › WhatsApp › Unlink, confirm with UNLINK, then link again. Since June (v0.3.0), Photon dropped the first message of every new WhatsApp chat, sent or received, and a re-pair brought back no messages. 0.4.0 fixes this, but WhatsApp only sends history when you pair, so re-pairing is how you get those messages back. You get what WhatsApp sends at pairing, within your Storage settings (default 50 messages per chat, 7 days).
-
-## Building from source
-
-### Prerequisites
-
-- Go 1.26+ (for the WhatsApp bridge)
-- JDK 17 (Android Studio's bundled JBR works) and the Android SDK (compileSdk 36)
-- ADB (included with the Android SDK)
-
-The Light SDK UI is built from source: [`lightphone/light-sdk`](https://github.com/lightphone/light-sdk) v0.2.0 is a git submodule at `third_party/light-sdk`, included as a Gradle composite build. Clone with submodules:
-
-```bash
-git clone --recurse-submodules <repo-url>
-# or, in an existing clone:
-git submodule update --init
-```
-
-### Build
-
-```bash
-# Build Go bridge
-cd gobridge
-GOOS=android GOARCH=arm64 CGO_ENABLED=0 go build -buildvcs=false -trimpath -ldflags="-s -w" \
-  -o ../app/src/main/jniLibs/arm64-v8a/libgobridge.so .
-cd ..
-
-# Build APK (set JAVA_HOME and ANDROID_HOME for your environment)
-./gradlew assembleDebug
-
-# Install
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-```
-
-## Architecture
-
-```
-┌───────────────────────────────────────────────┐
-│  Android app (Kotlin/Compose, Light SDK UI)   │
-│                                               │
-│  ChatListScreen ── ChatScreen ── Contact      │
-│   (All Chats or one platform; bottom bar:     │
-│    Settings, platform filter, New message)    │
-│        │                                      │
-│        ▼                                      │
-│  ChatBackend: WhatsApp / Signal / SMS         │
-│        │                                      │
-│  ┌─────▼──────────────────────────────────┐   │
-│  │ PhotonService (foreground), publishing │   │
-│  │ one session per platform via Sessions  │   │
-│  │  WhatsAppSession: Go bridge process    │   │
-│  │  SignalSession: libsignal in-process   │   │
-│  │  SmsSession: SMS store + observer      │   │
-│  └────────────────────────────────────────┘   │
-└──────────────┬────────────────────────────────┘
-               │ JSON lines over stdin/stdout
-┌──────────────▼────────────────────────────────┐
-│  Go bridge (whatsmeow)                        │
-│  Cross-compiled for android/arm64             │
-│  Pure Go — no CGO, no NDK                     │
-│  WhatsApp protocol ←→ SQLite (messages)       │
-└───────────────────────────────────────────────┘
-```
-
-One chat screen and one chat list serve all three platforms, each through its `ChatBackend`.
-
-### WhatsApp
-The Go bridge runs as a native child process. It handles the WhatsApp protocol and writes to SQLite. Photon talks to it over the process's own stdin/stdout, one JSON message per line, so no other app can reach it (there is no network port). Kotlin reads the database directly (read-only, WAL mode).
-
-### Signal
-In-process Java library (Turasa's signal-service-java + libsignal-android). Own SQLite databases for protocol state and messages. WebSocket connection to Signal servers for receiving. Pre-key management for session establishment.
-
-### SMS
-Reads from Android's `content://sms` content provider and resolves names from the LP3's contacts. Sends via `SmsManager`, with a `sentIntent` per part so each send shows as sending until the radio reports back, then as sent or failed. Real-time updates via `ContentObserver`.
-
-## Pairing
-
-**WhatsApp**: Pairs as a companion device (uses one of 4 linked device slots). QR code (default) or pairing code.
-
-**Signal**: Pairs as a linked device via QR code. Primary device: Signal > Settings > Linked Devices > Link New Device.
-
-**SMS**: No pairing needed — reads from the system SMS store.
-
-## Threads
+### Threads
 
 Threads follow the LightOS look: no bubbles, received messages on the left, yours on the right.
 
@@ -153,18 +66,18 @@ Threads follow the LightOS look: no bubbles, received messages on the left, your
 - **Attach (+)** opens a sheet with Photos and Files. The voice-note mic stays beside the text field.
 - **Photos, videos and documents** open full screen when tapped. Save is at the top right: photos go to Pictures/Photon, videos to Movies/Photon and everything else to Download/Photon. Documents keep their real name.
 
-## Settings
+### Settings
 
 Six rows, each showing how it's set:
 
-### WhatsApp and Signal
+#### WhatsApp and Signal
 Each platform's row shows its connection: Connected, Connecting, Not linked, Update needed or Disconnected. Its page has the state under the name (Signal's with your number), then:
 
 - **Reconnect** drops the connection and opens a new one. If it fails, the row says why.
 - **Unlink** asks first, then removes Photon from your account's linked devices (WhatsApp logs out, Signal unlinks) and deletes that platform's messages from this phone. Your other phone keeps them. Pairing opens afterwards.
 - **Link Device** is all an unlinked platform offers.
 
-### Notifications
+#### Notifications
 | Setting | Options | Default |
 |---|---|---|
 | Messages | Sound / Vibrate / Silent / Off | Sound |
@@ -177,7 +90,7 @@ Each platform's row shows its connection: Connected, Connecting, Not linked, Upd
 - **Call Tones** are the ringback while you call and the tone as a call ends. Picking a set plays it.
 - **Call Screen**: LightOS shows no other app's notifications, so a ringing WhatsApp call opens its own page. That needs two Android permissions (display over other apps, then full-screen notifications). The row names the one that's missing and opens Android's page for it.
 
-### Typing
+#### Typing
 | Setting | Options | Default |
 |---|---|---|
 | Compose | Inline / Full screen | Inline |
@@ -190,7 +103,7 @@ Each platform's row shows its connection: Connected, Connecting, Not linked, Upd
 - **Dictation: English** downloads a speech model (108 MB) and adds a microphone under the LP3 keyboard and in the full-screen editor's bottom bar (the one beside the message field still records voice notes). While it listens the keyboard goes away; words go in at the cursor as you pause. It runs on the phone: nothing you say leaves it. Off deletes the model. With Compose: Inline and Keyboard: System there's no microphone for it, and the row says so.
 - **Scroll Dial** sets how far one turn of the dial scrolls chats and menus. Off hands the dial back to LightOS, which uses it for brightness.
 
-### History
+#### History
 | Setting | Options |
 |---|---|
 | Keep | Everything / 1 year / 3 months / 1 month / 1 week / 1 day |
@@ -201,52 +114,16 @@ How much WhatsApp and Signal history Photon keeps on this phone. Your other phon
 
 Each limit opens a page of its values. One that keeps less deletes messages from this phone, so it asks first. Per Chat is off while Keep is Everything.
 
-### About
+#### About
 The version, then:
 
 - **Permissions** shows only while Android withholds a permission Photon uses (notifications, contacts, SMS, microphone), names what's missing, and opens Android's page for Photon.
 - **Privacy** says what Photon connects to and what it stores.
 - **Licences** lists Photon's licence and those of the code it includes.
 
-### Permissions
+#### Permissions
 
 Photon asks for each permission when it's first needed, once: notifications and contacts when the chat list first shows with a platform linked, SMS when you first choose SMS, the microphone when you record, call or dictate, and contact editing when you save a contact. One you refuse can be granted later from Settings › About › Permissions.
-
-## Current features
-
-- [x] WhatsApp: text, reactions, replies, media viewing + sending, group chats, contact names, history sync, mute sync from primary device (timed mutes expire)
-- [x] WhatsApp business chats and the rest of WhatsApp's message types (templates, interactive messages, lists, polls, …). Anything Photon can't show reads `[ unsupported message ]`.
-- [x] WhatsApp edits and delete-for-everyone are applied, only when they come from the sender (a group admin can also delete for everyone)
-- [x] WhatsApp messages this device couldn't decrypt show a placeholder, replaced when your phone resends them
-- [x] Signal: text messaging (DM + GroupV2), send/receive, device linking, sync transcripts from primary, reply-to-message, reactions, media, contact book sync
-- [x] Signal edits are applied in place, every attachment of a message is shown, and polls and shared contacts show as text
-- [x] Signal GroupV2: incoming + outgoing fan-out send, group title + member resolution, locally-cached state refreshed on revision bumps
-- [x] SMS: read conversations, send messages (shown as sending, then sent or failed), per-conversation read tracking (local)
-- [x] Disappearing messages (WhatsApp + Signal): Photon follows each chat's timer, sends with it, and deletes messages when their time is up. Timer changes show in the thread, and the chat's title shows the timer. Photon never changes a timer.
-- [x] View-once media (WhatsApp + Signal) shows as a placeholder to open on your phone, and is never downloaded or saved
-- [x] Locations (WhatsApp): the place's name and coordinates, opened in a map app with a tap
-- [x] Archived chats (WhatsApp + Signal) follow your phone, and open from Archived in the platform picker
-- [x] Calls (WhatsApp + Signal): notifications and call rows for incoming, missed, and answered or declined on another device, including group calls. WhatsApp one-to-one voice calls can be answered (full screen, over the lock screen) and placed from a chat, with mute, speaker, and a choice of call sounds. Settings › Notifications holds their notifications, call tones and Call Screen access.
-- [x] Dictation (English, opt-in): type by speaking, from the LP3 keyboard or the full-screen editor, entirely on the phone
-- [x] Chat info: tapping a chat's title shows the person or group, with Call, Call by Phone (LightOS Phone) and Add or Edit Contact. A group lists its members, each with Message and Call. Tapping a missed call in a DM calls back.
-- [x] Display names follow one policy everywhere: LP3 contact, then the platform's address book (WhatsApp's synced contact name, or the Signal primary's contact name), then a verified business name, then the profile or push name, then the formatted number. Raw ids are never shown, and edits in the LP3 Contacts app show within seconds.
-- [x] All Chats: default home view; tap the filter in the bottom bar to switch between All / SMS / WhatsApp / Signal
-- [x] Reply-to-message: swipe right on a WhatsApp or Signal message, or long-press → Reply. Quote tap scrolls to the original.
-- [x] Failed-send recovery (WhatsApp, Signal, SMS): a failed message reads "failed · tap to retry". WhatsApp and Signal retries preserve the wire id/timestamp so recipients dedupe, and WhatsApp retry re-uploads media too.
-- [x] Message actions (WhatsApp + Signal): long-press a message for a LightOS menu of Reply, React, Retry, Delete and Delete for Everyone, offering only what applies. Delete removes it from Photon. Your own sent messages offer Delete for Everyone (WhatsApp revoke / Signal remote delete) after a confirm page. Reactions go on other people's messages only.
-- [x] New message: find anyone by name or number across LP3 contacts and every platform's chats, then open their chat or start one on WhatsApp, Signal or SMS
-- [x] Attachments (WhatsApp + Signal): Photos (the system photo picker) and Files (documents such as PDFs, sent under their own file name). Saved documents keep their real name, and every saved file gets its proper extension.
-- [x] Voice notes: record and send on WhatsApp and Signal; incoming voice notes autoplay on open
-- [x] In-app contact editor: tap a DM's title → save/update directly via `ContactsContract` (no AOSP handoff)
-- [x] History (Settings › History): keep everything, or only so many days and messages per chat, on WhatsApp and Signal. A new install chooses first.
-- [x] Notifications (WhatsApp + Signal): Messages and Calls each Sound, Vibrate, Silent or Off. Chats muted on your primary stay silent on both platforms, with a muted mark in the chat list. Tapping one opens that chat, and the chat on screen never gets one.
-- [x] Connection status in Settings, with Reconnect and Unlink for each platform
-- [x] Permissions asked when first needed, with anything missing listed in Settings › About
-- [x] Light SDK look: Akkurat font, LightOS menus, top and bottom bars, margins and type sizes measured against LightOS, haptics, monochrome
-- [x] Thread styles: LP3 for DMs, LP2 for groups
-- [x] Inline or full-screen compose, with the system keyboard or the LP3 keyboard, and buttons to hide the keyboard and clear the draft (with undo)
-- [x] γ (gamma) app launcher icon
-- [x] Scroll dial support (LP3 hardware wheel: Off / Slow / Medium / Fast)
 
 ## Known issues
 
@@ -311,44 +188,12 @@ This section lists open bugs and by-design limitations, one line each. Fixes wai
 - **Media re-download expires**: viewed media is deleted after 5 minutes and downloaded again on tap. That fails once WhatsApp's CDN copy expires or Signal's attachment pointer lapses (about 45 days).
 - **No dictation with the system keyboard inline**: Photon's microphone sits under the LP3 keyboard and in the full-screen editor, so Keyboard: System with Compose: Inline has none, and the system keyboard's own microphone can't use Photon's model.
 
-## Planned features
+## More
 
-- [ ] Signal history sync (backup download + restore)
-- [ ] Signal group admin: create, leave, add/remove members, edit title
-- [ ] MMS support (picture messages)
-- [ ] Dictation in other languages, and for other apps (as Android's speech recogniser)
-- [ ] Sticker rendering
-- [ ] Option to set Photon as default SMS app (enables writing `read`/`seen` to the Android SMS provider so read state syncs with other SMS clients; currently tracked locally via SharedPreferences)
-- [ ] Message search
-
-### Light SDK readiness
-
-Photon will remain fully on-device; a developer-operated messaging relay is out of scope. Distribution through the Light SDK depends on Light supporting individually approved real-time/background capabilities and vetted protocol dependencies. See [lightphone/light-sdk#128](https://github.com/lightphone/light-sdk/issues/128) for the current discussion.
-
-- [ ] Establish an on-device reliability baseline for each protocol: idle battery drain, memory use, socket uptime, reconnect frequency and backoff, and message latency over a representative 24-48 hour run
-- [ ] Test and document lifecycle behavior for app foreground/background, screen lock, Wi-Fi/cellular transitions, airplane mode, process death, and reboot, with Signal and WhatsApp results recorded separately
-- [ ] Add explicit per-protocol background-operation controls and status, including one action that closes connections and prevents automatic restart
-- [ ] Publish a dependency inventory covering source, license, pinned version or commit, native artifacts and ABIs, update procedure, and reproducible build path
-- [ ] Document protocol-specific distribution risks and support boundaries separately for WhatsApp, Signal, and SMS
-- [ ] State clearly in the README and release notes that Photon is community-supported and that Light does not own protocol outages or compatibility failures
-- [ ] Prototype Light SDK UI and navigation integration independently of protocol and background-service approval
-- [ ] If Light exposes restricted real-time APIs, build a no-cloud SDK compatibility target and validate it against the lifecycle and reliability baseline above
-- [ ] If Light accepts third-party protocol dependencies, request precise allowlist changes for Turasa `signal-service-java`, Signal's `libsignal-android`, and a vetted, reproducible Go/whatsmeow native artifact
-
-## Technical notes
-
-- Go binary cross-compiled with `CGO_ENABLED=0` using `modernc.org/sqlite` (pure Go SQLite). No NDK required.
-- Packaged as `libgobridge.so` in `jniLibs/arm64-v8a/` for Android extraction.
-- SQLite uses WAL mode + `busy_timeout=5000` to prevent concurrent access errors.
-- Signal uses a self-signed CA (bundled as `res/raw/signal_ca.pem`).
-- Last-resort Kyber pre-keys stored as `is_last_resort=1` to prevent deletion after first use (one-time Kyber pre-keys are deleted on use).
-- Turasa v143 uses Java Records (e.g. `LinkDeviceRequest`) that Android desugaring can't serialize via Jackson. `AndroidRecordFix.kt` patches JsonUtil's ObjectMapper via reflection to handle them.
-- Signal GroupV2: `master_key` + `revision` stored per-conversation; member list cached in the `participants` table. Server fetch only when receiver sees an incoming message with a higher revision (or on first-ever send into a never-received-from group). No periodic refresh.
-- Failed-send recovery: outgoing rows are inserted with `status=sending` before the wire call (Go bridge pre-generates the stanza id for WhatsApp; Signal reuses the local id). Status flips to `sent`/`failed` on result. Retry reuses the same id + wire timestamp so recipients dedupe.
-- SMS sends are tracked with a `sentIntent` per part. Photon shows the send as sending until the radio has reported every part. By then Android has stored it as sent or failed, and the stored row shows instead. A send `SmsManager` refuses outright never reaches the store: it shows as failed and retries as itself. A failed stored row retries as a new message.
-- UI refresh is event-driven, through the same refresh flows on every platform: WhatsApp re-queries on bridge events (plus reconnect), Signal on a change flow emitted by its message DB, SMS via ContentObserver. A 45s fallback re-query catches missed events; queries stop when no screen is subscribed.
-- The APK is about half its earlier size. libsignal's 100 MB *testing* native library is no longer bundled (its loader preferred it over the production library), and neither are libsignal's desktop natives or the Light SDK's ML Kit, CameraX and Google transport/telemetry dependencies. Photon only draws QR codes, with zxing.
-- Toolchain: Gradle 9.0, AGP 8.12.3, Kotlin 2.3.20, compileSdk 36, minSdk 34 (Android 14+), targetSdk 35, JDK 17, core library desugaring enabled.
+- [Changelog](CHANGELOG.md): what changed in each version.
+- [Roadmap](docs/ROADMAP.md): what's planned, and what's out of scope.
+- [Contributing](CONTRIBUTING.md): building from source, how Photon is put together, and how to report a problem.
+- [Checks waiting for the phone](docs/VERIFY.md): fixes not yet confirmed on an LP3.
 
 ## License
 
@@ -356,8 +201,8 @@ Copyright (C) 2026 Josh Karlin
 
 Photon is free software: you can redistribute it and/or modify it under the terms of the [GNU Affero General Public License](LICENSE), version 3 or (at your option) any later version. It's distributed without any warranty; see the licence for details.
 
-Photon is AGPL because it includes [libsignal](https://github.com/signalapp/libsignal), which is AGPL-3.0. Other bundled code keeps its own licence: [whatsmeow](https://github.com/tulir/whatsmeow) (MPL-2.0), the [Light SDK](https://github.com/lightphone/light-sdk) (MIT) [signal-service-java](https://github.com/Turasa/libsignal-service-java) (GPL-3.0) and [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with [ONNX Runtime](https://github.com/microsoft/onnxruntime) (Apache-2.0, MIT).
+Photon is AGPL because it includes [libsignal](https://github.com/signalapp/libsignal), which is AGPL-3.0. Other bundled code keeps its own licence: [whatsmeow](https://github.com/tulir/whatsmeow) (MPL-2.0), the [Light SDK](https://github.com/lightphone/light-sdk) (MIT), [signal-service-java](https://github.com/Turasa/libsignal-service-java) (GPL-3.0), [go.mau.fi/libsignal](https://pkg.go.dev/go.mau.fi/libsignal) (GPL-3.0), [meowcaller](https://github.com/purpshell/meowcaller) (MIT) and [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with [ONNX Runtime](https://github.com/microsoft/onnxruntime) (Apache-2.0, MIT). The full list, with versions and notices, is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Dictation's model isn't bundled: turning it on downloads NVIDIA's [Parakeet TDT 110M](https://huggingface.co/nvidia/parakeet-tdt_ctc-110m) (CC-BY-4.0), as packaged by k2-fsa, and the [Silero VAD](https://github.com/snakers4/silero-vad) (MIT).
+Dictation's model isn't bundled: turning it on downloads NVIDIA's [Parakeet TDT 110M](https://huggingface.co/nvidia/parakeet-tdt_ctc-110m) (CC-BY-4.0), as converted to ONNX and quantised by k2-fsa, and the [Silero VAD](https://github.com/snakers4/silero-vad) (MIT).
 
 Photon isn't affiliated with or endorsed by WhatsApp, Meta, Signal or Light. WhatsApp's terms don't allow unofficial clients, so using Photon with WhatsApp may put your account at risk.

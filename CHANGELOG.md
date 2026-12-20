@@ -1,0 +1,92 @@
+# Changelog
+
+What changed in each release of Photon, newest first, with anything to do after updating. Release candidates aren't listed; each version's entry covers them. The APKs are on the [Releases](https://github.com/joshkarlin/photon/releases) page.
+
+## 0.7.0 (in release candidates)
+
+No re-pair is needed.
+
+**Dictation**
+- Type by speaking, in English, entirely on the phone. It's opt-in: Settings › Typing › Dictation downloads a 108 MB speech model, and Off deletes it.
+- A microphone appears under the LP3 keyboard and beside Send in the full-screen editor. The keyboard gives way while it listens, and each phrase is written in at the cursor as you pause.
+
+**Compose**
+- Hide the keyboard to read the whole draft, and Clear the draft in one tap, with Undo.
+
+**Connection**
+- WhatsApp and Signal reconnect at once when the phone moves between WiFi and mobile data. Before, the old connection could look alive while dead, until airplane mode was toggled.
+- Dead connections are noticed within a minute on both platforms.
+- Every WhatsApp send gives up cleanly and shows as failed with Retry (text within 30 seconds, photos and files within about 3 minutes) instead of staying "sending".
+
+**Settings**
+- Six pages: WhatsApp, Signal, Notifications, Typing, History and About. Your settings carry over. Reset is now Unlink and Refresh Connection is Reconnect, each on its platform's page.
+- History replaces Storage and can keep everything. A new install chooses first; an upgraded install keeps the limits it had (50 messages and 7 days unless you changed them).
+- About shows the version, any missing permissions, a privacy page and licences.
+- Permissions are asked when first needed, not all at launch.
+- WhatsApp shows you as online only while Photon is on screen.
+
+**Calls**
+- A ringing call has no Back: it stays until you answer or decline.
+- While a call rings or is under way, the top of the chat list shows it, and a tap returns to it.
+
+**Fixes**
+- Stopping a voice note straight after starting it no longer crashes Photon.
+- Pairing WhatsApp by code works after the QR page has opened, and says why when it can't.
+- Unlink finishes even if you leave the page.
+- A reply's quote follows the message it quotes when that's edited, deleted or disappears.
+- A failed send, reaction, retry or delete says so on screen.
+
+**Privacy and security**
+- Phone numbers, names and message text are kept out of the phone's log.
+- Three unused storage permissions are gone.
+- Android's backup and phone-to-phone transfer can no longer copy your WhatsApp or Signal link.
+- The WhatsApp bridge is checked for known vulnerabilities on every change.
+
+## 0.6.0 (18 December 2026)
+
+No re-pair is needed.
+
+- **WhatsApp voice calls**: answer one-to-one calls on a full-screen ringing page, even over the lock screen, and place them from a chat. Mute, speaker or earpiece, and a choice of call tones.
+- **Chat info**: tap a chat's title for the person or group, with Call, Call by Phone (LightOS Phone) and Add or Edit Contact. Groups list their members.
+- **Calls have their own settings**: how they alert, their tones, and Call Screen.
+- WhatsApp chats muted before you paired are muted again: Photon reads those mutes once on the first start after updating.
+- Signal group members follow each group: people who left or were removed stop getting your messages.
+- Photon is now licensed under the AGPL-3.0.
+
+**After updating:** LightOS shows no other app's notifications, so for a call to ring on screen, open Call Screen in Settings (since 0.7.0, under Notifications) and allow what it names.
+
+## 0.5.0 (5 December 2026)
+
+No re-pair is needed.
+
+- **Disappearing messages** on WhatsApp and Signal: Photon follows each chat's timer, sends with it and deletes messages when their time is up. It never changes a timer.
+- **View-once media** shows as a notice to open on your phone, and is never downloaded.
+- **Signal**: edits, every attachment of a message, polls and shared contacts (as text).
+- **WhatsApp**: messages that couldn't be decrypted show a placeholder until your phone resends them; locations show their name and open in a map app.
+- **Archived chats** follow your phone, and open from Archived in the platform picker.
+- **Calls notify separately from messages**, and a ringing call keeps ringing.
+- **WhatsApp linking works again** after WhatsApp began refusing older builds as outdated.
+- The attachment sheet offers Photos and Files only, and Photon no longer asks for camera access. Take a photo in Light's Camera tool, then attach it.
+- Saved documents keep their real name.
+
+**After updating:** Signal learns each chat's disappearing-messages timer as messages arrive. Until it knows a chat's timer, Photon's own messages there don't disappear.
+
+## 0.4.0 (12 October 2026)
+
+- **LightOS look**: built on the Light SDK, with LightOS menus, bars, type and margins.
+- **New message**: find anyone by name or number, and start a chat on WhatsApp, Signal or SMS.
+- **Attachments**: Photos and Files, with documents sent under their own name.
+- **Message actions**: long-press for Reply, React, Retry, Delete and Delete for Everyone.
+- **One set of display names** on every platform, led by your LP3 contacts.
+- **Fixed: the first message of every new WhatsApp chat was dropped**, sent or received, since 0.3.0.
+
+**After updating from 0.3.x:** re-pair WhatsApp (Unlink, then link again) to get those messages back. WhatsApp only sends history when you pair.
+
+## 0.3.1 to 0.3.4 (September and October 2026)
+
+- Signal sends recover when a saved session can no longer encrypt (0.3.1).
+- Signal photo sending fixed, Signal reactions added, and a contact's changed safety number is shown and can be accepted (0.3.2 to 0.3.4).
+
+## 0.3.0 (3 August 2026)
+
+The first public release: WhatsApp, Signal and SMS in one chat list, with text, replies, reactions, media, groups and notifications.

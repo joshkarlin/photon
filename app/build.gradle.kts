@@ -79,6 +79,14 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            // `-Pscreenshots` has StoreScreenshots render the catalogue's
+            // screenshots into docs/screenshots; without it that class skips.
+            if (project.hasProperty("screenshots")) {
+                all {
+                    it.systemProperty("photon.screenshots", rootProject.file("docs/screenshots").absolutePath)
+                    it.outputs.upToDateWhen { false }
+                }
+            }
         }
     }
 

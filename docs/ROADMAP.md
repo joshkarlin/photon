@@ -1,30 +1,24 @@
 # Roadmap
 
-This is where Photon goes after v0.5.0. It's based on a code and library review done on 2026-10-12: whatsmeow at `662ad1dc6900`, Turasa signal-service-java `2.15.3_unofficial_143`, and Signal-Android's current receive logic. Effort is S, M or L.
+Where Photon goes next. What has shipped is in the [changelog](../CHANGELOG.md), and open bugs and limits are in the README's [Known issues](../README.md#known-issues). Effort is S, M or L.
 
-Some things are out of scope for Photon on purpose: setting a chat's disappearing-messages timer (Photon follows the phone's), live-location tracking, sticker images, link previews, stories, payments, MMS and group SMS. LightOS already handles SMS, so SMS in Photon is only for completeness.
+Out of scope on purpose: setting a chat's disappearing-messages timer (Photon follows the phone's), sticker images, link previews, stories, payments, MMS and group SMS, taking photos, and anything that needs a server. LightOS already handles SMS, so SMS in Photon is only for completeness.
 
-## Shipped in 0.5.0
+## Next
 
-- **Disappearing messages** on WhatsApp and Signal. Photon follows each chat's timer, puts it on every send (Signal with its timer version), deletes messages when their time is up, and shows the timer under the chat's title and a line when it changes. It never sets the timer.
-- **View-once media** shows as "[ view-once photo · open on your phone ]" on both platforms. It counts as unread and is never downloaded, thumbnailed or saved.
-- **Messages that used to vanish:** Signal edits, every Signal attachment, Signal polls and shared contacts (as text), and WhatsApp messages that couldn't be decrypted (a placeholder, replaced when the phone resends the message).
-- **Display fixes:** WhatsApp locations show their name and coordinates and open a `geo:` link. Received Signal documents show their file name. Save keeps a document's real name and gives every file its proper extension.
-- **A separate Calls notification setting**, with its own channels and insistent ringing. Signal group-call starts alert as calls.
-- **Archived chats** sync from the phone on both platforms, leave the lists, and open from an Archived row in the platform picker.
-- **WhatsApp version upkeep:** whatsmeow updated after WhatsApp refused the old version (405). The bridge adopts WhatsApp Web's current version when refused, and Photon asks for an update when that isn't enough.
-
-## Next: 0.6.0
-
-- **WhatsApp voice calls** with [meowcaller](https://github.com/purpshell/meowcaller), in 0.6.0-rc.1: answer and place one-to-one voice calls, with mute, speaker and a ringing page. Pinned at 27a3c6b, its last commit on upstream whatsmeow (later ones use the hypermeow fork).
-  - Still to judge on the LP3: audio quality, delay and echo, and the codec's CPU load.
-  - Later: Android's calling framework (ConnectionService) for Bluetooth headsets and system call handling; video calls; group calls.
-  - Risks: young and unofficial, so it may break when WhatsApp changes the protocol; likely more ban-sensitive than messaging.
-- **Signal calls (research next):** whether RingRTC can run in Photon, and what it costs.
+- **0.7.0 on the phone.** Confirm the checks in [`VERIFY.md`](VERIFY.md), then release it and list Photon on BrightMarket.
+- **Connection, the rest (S–M).**
+  - Say in a chat when its platform is reconnecting.
+  - Store a WhatsApp send made while the bridge restarts, so it can be retried.
+  - Use the phone's own DNS for WhatsApp, not 8.8.8.8.
+  - Don't let a replaced WhatsApp stream stop reconnecting until Settings › Reconnect.
+- **Old WhatsApp media (S–M).** Ask the phone to re-upload media whose copy on WhatsApp's servers has expired.
+- **WhatsApp calls, the rest.** A call row for calls placed from Photon. Later: Android's calling framework (ConnectionService) for Bluetooth headsets, video calls, group calls.
+- **Signal calls (research).** Whether RingRTC can run in Photon, and what it costs.
 
 ## Later
 
-- **Loose ends from 0.5.0 (S each).**
+- **Signal and WhatsApp loose ends (S each).**
   - Download a long Signal message's full text.
   - Follow WhatsApp's "disappear after read" timers.
   - Stop storing a sent transcript's profile key (yours) as the recipient's.
@@ -43,11 +37,28 @@ Some things are out of scope for Photon on purpose: setting a chat's disappearin
 - **Location page and sending your location (M).** A page with a greyscale OpenStreetMap tile, cached like Journey's, and OPEN IN MAPS. Sending needs the location permission and one fix: WhatsApp sends a `LocationMessage`, Signal a maps link.
 - **Editing your own messages (S–M).** The WhatsApp bridge already has `edit_message`. Signal has `sendEditMessage`.
 - **Contact cards (S):** show the numbers, with Save. **Stickers (S):** show as their emoji. **GIFs (S):** label them.
-- **Live locations (S).** 0.5.0 shows only the starting point. Update that row instead of notifying again, after checking whether updates reach linked devices at all.
+- **Live locations (S).** Photon shows only the starting point. Update that row instead of notifying again, after checking whether updates reach linked devices at all.
 - **Mute and archive from Photon.** WhatsApp is straightforward (app-state mute and archive). Signal needs a Storage Service write, which is riskier.
 - **Signal reach and admin (L).** Reaching new numbers (contact discovery), group admin, and history restore.
+- **Dictation (M).** Other languages, the system keyboard with inline compose, and dictation for other apps as Android's speech recogniser.
+- **Message search (M).**
+- **Storage used (S).** Show how much space history takes, in Settings › History.
 
 ## Maybe
 
 - **PDF viewer (M).** Nothing on the LP3 opens PDFs or Office files. An in-app viewer would use `PdfRenderer`, in greyscale and scrolled with the dial, and show `text/*` as text. "Open with" only appears when another app can open the file.
 - **Clearing LightOS's SMS notification (S–M).** LightOS holds the SMS role and posts a single message notification that ignores the provider's read flag. A NotificationListenerService could cancel it, all or nothing, once every SMS chat is read in Photon. Parked: SMS is only for completeness.
+
+## Light SDK readiness
+
+Photon will remain fully on-device; a developer-operated messaging relay is out of scope. Distribution through the Light SDK depends on Light supporting individually approved real-time/background capabilities and vetted protocol dependencies. See [lightphone/light-sdk#128](https://github.com/lightphone/light-sdk/issues/128) for the current discussion.
+
+- [ ] Establish an on-device reliability baseline for each protocol: idle battery drain, memory use, socket uptime, reconnect frequency and backoff, and message latency over a representative 24-48 hour run
+- [ ] Test and document lifecycle behavior for app foreground/background, screen lock, Wi-Fi/cellular transitions, airplane mode, process death, and reboot, with Signal and WhatsApp results recorded separately
+- [ ] Add explicit per-protocol background-operation controls and status, including one action that closes connections and prevents automatic restart
+- [ ] Publish a dependency inventory covering source, license, pinned version or commit, native artifacts and ABIs, update procedure, and reproducible build path
+- [ ] Document protocol-specific distribution risks and support boundaries separately for WhatsApp, Signal, and SMS
+- [ ] State clearly in the README and release notes that Photon is community-supported and that Light does not own protocol outages or compatibility failures
+- [ ] Prototype Light SDK UI and navigation integration independently of protocol and background-service approval
+- [ ] If Light exposes restricted real-time APIs, build a no-cloud SDK compatibility target and validate it against the lifecycle and reliability baseline above
+- [ ] If Light accepts third-party protocol dependencies, request precise allowlist changes for Turasa `signal-service-java`, Signal's `libsignal-android`, and a vetted, reproducible Go/whatsmeow native artifact

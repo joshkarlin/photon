@@ -137,17 +137,20 @@ internal val THIRD_PARTY_LICENCES = listOf(
     "meowcaller · MIT",
     "libsignal · AGPL-3.0",
     "signal-service-java (Turasa) · GPL-3.0",
-    "Light SDK · MIT",
+    "Light SDK and keyboard · MIT",
     "sherpa-onnx · Apache-2.0",
     "ONNX Runtime · MIT",
-    "Parakeet TDT 110M (NVIDIA) · CC-BY-4.0",
+    "Parakeet TDT 110M (NVIDIA; ONNX int8 by k2-fsa) · CC-BY-4.0",
     "Silero VAD · MIT",
     "zxing · Apache-2.0",
     "Apache Commons Compress · Apache-2.0",
-    "OkHttp, Coil, AndroidX, Kotlin · Apache-2.0",
+    "OkHttp, Coil, AndroidX, Kotlin, Jackson, RxJava, libphonenumber, Wire · Apache-2.0",
     "modernc SQLite · BSD-3-Clause",
     "go.mau.fi/libsignal · GPL-3.0",
     "Pion · MIT",
+    "go.mau.fi/util · MPL-2.0",
+    "Go and golang.org/x · BSD-3-Clause",
+    "desugar_jdk_libs · GPL-2.0 with Classpath exception",
 )
 
 internal val LICENCES_TEXT = listOf(
@@ -155,4 +158,5 @@ internal val LICENCES_TEXT = listOf(
         "Its source is at github.com/joshkarlin/photon.",
     "Photon is an unofficial client. It isn't affiliated with WhatsApp, Meta, Signal or Light.",
     THIRD_PARTY_LICENCES.joinToString("\n"),
+    "Versions, copyright notices and attributions for everything bundled are in THIRD_PARTY_NOTICES.md in the source.",
 )

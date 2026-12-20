@@ -4,6 +4,30 @@ Fixes that are implemented (with tests where practical) but not yet confirmed on
 
 Each check has an id (A1, W3, …) so a result can be reported in one line, for example "W3 fails: no missed-call row".
 
+## Tools
+
+**Logs.** The Go bridge's output appears under the `GoBridge` tag. A release build logs at INFO, with chat ids cut to their last four characters; a debug build logs every protocol message:
+
+```sh
+adb logcat -v time -s SignalMessageReceiver SignalMessageSender SignalRepository SignalGroupV2Manager GoBridge BridgeClient PhotonService SmsRepository LocalContacts ChatScreen MediaInput Dictation Settings
+```
+
+**Databases** (debug build only: `run-as` doesn't work on a release build, so checks that query a database need one). WhatsApp is `files/messages.db` and Signal is `databases/signal_messages.db`. Copy the `-wal` file too, or the copy will be missing recent writes:
+
+```sh
+db=files/messages.db   # or: db=databases/signal_messages.db
+mkdir -p /tmp/photon
+adb exec-out run-as app.photon cat "$db" > /tmp/photon/app.db
+adb exec-out run-as app.photon sh -c "cat $db-wal 2>/dev/null" > /tmp/photon/app.db-wal
+sqlite3 /tmp/photon/app.db
+```
+
+**Processes.** `adb shell pidof app.photon` gives Photon's pid. The bridge runs as a separate `libgobridge.so` process: `adb shell ps -A | grep libgobridge`.
+
+**Re-pair.** Go to Settings › WhatsApp (or Signal) › Unlink, confirm with UNLINK, then link again. WhatsApp history sync only runs at pairing, so a WhatsApp fix applied when a message is stored doesn't change rows stored before the fix until you re-pair.
+
+"Other phone" means your primary phone or a contact's phone, whichever the step needs.
+
 ## Start here (v0.7.0)
 
 1. [DI1](#di1-dictation-downloads-on-request) Dictation downloads on request.
@@ -148,11 +172,28 @@ Each check has an id (A1, W3, …) so a result can be reported in one line, for 
 - **Do:** in a chat, swipe a message right to reply.
 - **Expect:** the X at the right of the "Replying to …" line is drawn at the size of the bar's icons, and one tap cancels the reply. The line still fits above the input without crowding it.
 
-## v0.6.0
+## Earlier fixes
 
-### Signal
+Checks from before 0.7.0 that nobody has confirmed on an LP3 yet, by the release that made them. Each release keeps the Start here list it shipped with.
 
-#### S17. Signal group members follow the group
+Their steps use the names of their time. Since 0.7.0:
+
+| Then | Now |
+|---|---|
+| Settings › Connections › WhatsApp or Signal | Settings › WhatsApp, Settings › Signal |
+| Reset (confirm with RESET) | Unlink (confirm with UNLINK) |
+| Refresh Connection | Reconnect |
+| Settings › Storage | Settings › History |
+| Settings › Chat | Settings › Typing |
+| Settings › Calls | Settings › Notifications |
+
+[ST1](#st1-the-settings-tree) to [ST3](#st3-history-keep-and-per-chat) replace the Settings parts of [U9](#u9-settings), [A5](#a5-reset-each-platform), [A7](#a7-reset-asks-first-and-whatsapp-reset-logs-out), [W8](#w8-retention-survives-restarts) and [S8](#s8-retention): run the new ones, and use the old ones only for what they check beyond the menus (the logout, the wipe, the prune).
+
+### v0.6.0
+
+#### Signal
+
+##### S17. Signal group members follow the group
 - **Was:** Photon kept everyone it had ever seen in a Signal group as a member, so messages kept going to people who had left or been removed, and the info page listed them.
 - **Do:** install over an older build and connect. In a Signal group, from the primary, remove someone (or have someone leave) and make someone an admin. Without any message arriving, send a message from Photon. Then open the group's info page.
 - **Expect:**
@@ -161,26 +202,26 @@ Each check has an id (A1, W3, …) so a result can be reported in one line, for 
   - The info page lists the current members, the new admin marked "admin", you last. Someone who left and had written in the group still has their name on their old messages.
   - `adb shell "run-as app.photon sqlite3 databases/signal_messages.db \"SELECT jid, role FROM participants WHERE conversation_jid = '<group>'\""` matches the group's members on the primary.
 
-## Start here (v0.5.0-rc.4)
+### Start here (v0.5.0-rc.4)
 
 1. [W11](#w11-linking-whatsapp-shows-a-qr-code-again) Link WhatsApp: rc.3's WhatsApp version is refused, so this is the first check.
 2. [W12](#w12-an-outdated-photon-says-so) Read the update notice's wording (only seen when WhatsApp refuses a version).
 
-## Start here (v0.5.0-rc.3)
+### Start here (v0.5.0-rc.3)
 
 rc.3 supersedes rc.2, whose APK still declared the SDK's unused CAMERA permission.
 
 1. [AT5](#at5-the-release-apk-does-not-declare-camera-access) Check the release APK's permission cleanup.
 2. [AT4](#at4-only-photos-and-files-are-offered) Check the two-icon attachment sheet and Photos/Files sending on rc.3.
 
-## Start here (v0.5.0-rc.2)
+### Start here (v0.5.0-rc.2)
 
 1. [AT4](#at4-only-photos-and-files-are-offered) Upgrade in place, check the two-icon attachment sheet in both compose styles, and send through Photos and Files.
 2. [AT2](#at2-photos-and-files-send) Check photo, video and document sending, including cancelling each picker.
 
 The broader [v0.5.0-rc.1 checks](#start-here-v050-rc1) remain pending. Passing automated tests does not confirm these LP3 checks.
 
-## Start here (v0.5.0-rc.1)
+### Start here (v0.5.0-rc.1)
 
 These cover the riskiest and most important changes in v0.5.0-rc.1. Run them first, in this order. The v0.4.0 checks still await confirmation too, with their own Start here lists for [rc.2](#start-here-v040-rc2) and [rc.1](#start-here-v040-rc1).
 
@@ -194,68 +235,44 @@ Use **throwaway chats** for anything with disappearing messages: a timer deletes
 6. [N6](#n6-messages-and-calls) The Messages and Calls settings, insistent ringing and Signal group calls
 7. [AR1](#ar1-archived-chats-follow-the-phone) Archived chats follow the phone
 
-## Tools
+### v0.5.0-rc.4
 
-**Logs.** The Go bridge's output appears under the `GoBridge` tag at debug level:
+#### WhatsApp
 
-```sh
-adb logcat -v time -s SignalMessageReceiver SignalMessageSender SignalRepository SignalGroupV2Manager GoBridge BridgeClient PhotonService SmsRepository LocalContacts
-```
-
-**Databases** (debug build only). WhatsApp is `files/messages.db` and Signal is `databases/signal_messages.db`. Copy the `-wal` file too, or the copy will be missing recent writes:
-
-```sh
-db=files/messages.db   # or: db=databases/signal_messages.db
-mkdir -p /tmp/photon
-adb exec-out run-as app.photon cat "$db" > /tmp/photon/app.db
-adb exec-out run-as app.photon sh -c "cat $db-wal 2>/dev/null" > /tmp/photon/app.db-wal
-sqlite3 /tmp/photon/app.db
-```
-
-**Processes.** `adb shell pidof app.photon` gives Photon's pid. The bridge runs as a separate `libgobridge.so` process: `adb shell ps -A | grep libgobridge`.
-
-**Re-pair.** Go to Settings → Connections → WhatsApp (or Signal) → Reset, confirm with RESET, then link again. WhatsApp history sync only runs at pairing, so a WhatsApp fix applied when a message is stored doesn't change rows stored before the fix until you re-pair.
-
-"Other phone" means your primary phone or a contact's phone, whichever the step needs.
-
-## v0.5.0-rc.4
-
-### WhatsApp
-
-#### W11. Linking WhatsApp shows a QR code again
+##### W11. Linking WhatsApp shows a QR code again
 - **Was:** from about 5 December 2026, WhatsApp refused rc.3's WhatsApp version (`Client outdated (405)` in `adb logcat -s GoBridge`), so Link WhatsApp waited for a QR code forever and a linked session couldn't connect.
 - **Do:** upgrade to rc.4, then Settings › Connections › WhatsApp and link. Also try USE PAIRING CODE.
 - **Expect:** a QR code appears within a few seconds, scanning it links, and history syncs. Logcat shows no `Client outdated`.
 
-#### W12. An outdated Photon says so
+##### W12. An outdated Photon says so
 - **Do:** only testable when WhatsApp refuses a version again. Watch for `Adopted WhatsApp Web version` or `WhatsApp refused client version` in `adb logcat -s GoBridge`.
 - **Expect:** the bridge first retries as WhatsApp Web's current version, and usually connects. If WhatsApp still refuses it: Link WhatsApp says "WhatsApp no longer accepts this version of Photon. Update Photon, then try again." A linked session shows "Update needed" in Settings › Connections, "update needed" on an empty WhatsApp list, and posts a "WhatsApp disconnected" notification (Calls channel, else Messages; none if both are Off), which clears once WhatsApp connects. An unscanned QR code that runs out says "The QR code expired. Go back and try again."
 
-## v0.5.0-rc.3
+### v0.5.0-rc.3
 
-### Attachments
+#### Attachments
 
-#### AT5. The release APK does not declare camera access
+##### AT5. The release APK does not declare camera access
 - **Was:** rc.2 removed Photon's camera request, but sdk-ui's manifest still added CAMERA to the APK.
 - **Do:** inspect `photon-0.5.0-rc.3.apk` with `aapt2 dump permissions`, then upgrade in place and repeat AT4.
 - **Expect:** CAMERA is absent from the APK's requested permissions. The release workflow's Verify release APK step passes before publication. Photos and Files work without a camera permission prompt.
 
-## v0.5.0-rc.2
+### v0.5.0-rc.2
 
-### Attachments
+#### Attachments
 
-#### AT4. Only Photos and Files are offered
+##### AT4. Only Photos and Files are offered
 - **Was:** confirming a photo in a camera app could return to the chat without sending or showing an error.
 - **Do:** install the v0.5.0-rc.3 APK over rc.1 or rc.2 with `adb install -r`; chats and linked accounts should remain intact. Open + in WhatsApp and Signal in both compose styles; inspect the full page and close with Back and the down chevron. Check a long chat title too. Send an existing photo with Photos and a document with Files; cancel each picker once. Quit and reopen Photon and check the sheet again.
 - **Expect:** only the two centred Photos and Files icons appear, with the usual top and bottom controls. No camera permission is requested and no camera app opens. Picked items send as before; cancellation sends nothing.
 
-## v0.5.0-rc.1
+### v0.5.0-rc.1
 
 Settings › Chat › Notifications is now Messages, so the v0.4.0 checks that cycle Notifications (N5, U1, U9) mean the Messages row. Received Signal documents now show their names, so AT3's caveat no longer holds (A8 and U12 check them).
 
-### Install & App
+#### Install & App
 
-#### A8. Upgrade in place over v0.4.0
+##### A8. Upgrade in place over v0.4.0
 - **Do:** with v0.4.0 installed and WhatsApp and Signal linked, run `adb install -r` with the rc.1 APK and open Photon, watching logcat (see Tools). Keep the primary phones online for a few minutes. Afterwards, open both databases (see Tools) and Settings › Chat.
 - **Expect:**
   - No re-pair is needed. Every chat, unread badge, mute and name is as it was.
@@ -266,11 +283,11 @@ Settings › Chat › Notifications is now Messages, so the v0.4.0 checks that c
   - Settings › Chat shows Messages with your old Notifications value, and Calls with the same value.
 - **Caveats:** the Signal re-read uses the storage key Photon got in 0.4.0. If it never got one, logcat shows `Requested keys sync from primary` and the read waits for the primary to come online. Going back to v0.4.0 breaks Signal, because it can't open a v8 database.
 
-### Disappearing messages
+#### Disappearing messages
 
 Throwaway chats only, with yourself or a willing contact.
 
-#### T1. Signal: a timer set without a version stays on
+##### T1. Signal: a timer set without a version stays on
 - **Was:** in a 1:1 chat whose timer an older client had set (timer version 1), a message from Photon turned disappearing messages off for both people.
 - **Do:** in a Signal DM, set a timer from an older Signal client, or anything that sends no timer version. Wait for Photon to show the change. Then send a text from Photon.
 - **Expect:**
@@ -278,7 +295,7 @@ Throwaway chats only, with yourself or a willing contact.
   - After Photon's send the timer is still on, on both phones. No "off" line appears anywhere.
   - Photon's message shows the timer on the other phone and disappears for the other person when it runs out.
 
-#### T2. WhatsApp timers in both directions
+##### T2. WhatsApp timers in both directions
 - **Do:** in a DM and in a group, turn on 24 hours from the phone. From Photon send a text and a photo, then a text in airplane mode that fails, and retry it. Have the other person send a message and react to one. After 24 hours, turn the timer off from the phone and send again from Photon.
 - **Expect:**
   - Each chat gets the line `Disappearing messages · 1 day` and the title line `disappearing · 1 day`. `GoBridge` logs `Disappearing timer of <chat> is now 86400s`.
@@ -287,7 +304,7 @@ Throwaway chats only, with yourself or a willing contact.
   - Turning the timer off adds `Disappearing messages off`, the title line goes, and new messages stay.
 - **Caveats:** status updates, broadcasts and channels never have a timer.
 
-#### T3. Signal timers in both directions
+##### T3. Signal timers in both directions
 - **Do:** in a DM and in a group, turn on 30 seconds from the phone, then 1 week. From Photon send a text and a photo after each change. Read the other person's messages. Then turn the timer off and send again.
 - **Expect:**
   - Each change adds its line (`Disappearing messages · 30 seconds`, `… · 1 week`) and updates the title line. In the group the line appears once Photon has fetched the group's new state.
@@ -295,7 +312,7 @@ Throwaway chats only, with yourself or a willing contact.
   - A message sent right after a group timer change carries the new timer.
   - Turning the timer off adds `Disappearing messages off`, the title line goes, and new messages stay.
 
-#### T4. Signal: an incoming message's clock starts when it's read
+##### T4. Signal: an incoming message's clock starts when it's read
 - **Do:** with a 30-second timer in a DM, have the other person send a message while Photon is in the background, and leave it unread for over a minute. Then open the chat in Photon. Have them send another and read it on the primary instead. Finally, read one in Photon, then turn the LP3's screen off for a minute.
 - **Expect:**
   - The unread message stays, with its badge and notification, for as long as it's unread.
@@ -303,16 +320,16 @@ Throwaway chats only, with yourself or a willing contact.
   - Read on the primary (`Sync message kinds: read[1]`), it goes about 30 seconds later.
   - With the screen off past its time, it's gone as soon as the screen comes back on.
 
-#### T5. Signal: a timer Photon hasn't learned yet
+##### T5. Signal: a timer Photon hasn't learned yet
 - **Do:** straight after the upgrade (A8), pick a DM that has a timer on the phone and no messages since. Send a message from Photon. Then have the other person send one, and send again from Photon. For another such DM, force-stop and reopen Photon to get a contact sync (`Sync message kinds: contacts`) before sending.
 - **Expect:**
   - Before Photon learns the timer, the title has no disappearing line, and Photon's first message goes without a timer. The chat's timer stays on on both phones, and that message doesn't disappear (see README Limitations).
   - The other person's message teaches Photon the timer without adding a line, and the title line appears. Photon's next message disappears on both sides.
   - After the contact sync, the second DM's title shows its timer, and Photon's first send there disappears.
 
-### View-once and placeholders
+#### View-once and placeholders
 
-#### V1. View-once media
+##### V1. View-once media
 - **Was:** WhatsApp dropped view-once media without a trace, and Signal kept it as an ordinary photo you could save.
 - **Do:** from the other phone, send a view-once photo, then a view-once video, on WhatsApp and on Signal. Tap and long-press each. Open the Signal one on the primary.
 - **Expect:**
@@ -322,7 +339,7 @@ Throwaway chats only, with yourself or a willing contact.
   - Opening it on the primary clears the Signal row's badge and notification (`Sync message kinds: viewOnceOpen`).
 - **Caveats:** Signal view-once media received before 0.5.0 stays an ordinary photo (see README Limitations).
 
-#### V2. A WhatsApp message the phone resends replaces its placeholder
+##### V2. A WhatsApp message the phone resends replaces its placeholder
 - **Do:** when a `[ waiting for this message · open on your phone ]` row appears (a message this device couldn't decrypt, common after a re-pair or when a contact reinstalls), leave the phone online and wait. Long-press the row while it's there.
 - **Expect:**
   - `GoBridge` logs `Message <id> in <chat> couldn't be decrypted (…); stored as unavailable`. The row counts as unread, notifies as "waiting for this message", and offers only Delete.
@@ -330,9 +347,9 @@ Throwaway chats only, with yourself or a willing contact.
   - In a group, only the original sender's copy replaces it. A resend with nothing to show (a reaction, say) removes the placeholder.
 - **Caveats:** this can't be triggered on demand. Check it when one comes up.
 
-### Signal messages
+#### Signal messages
 
-#### S14. Several photos, a poll, a shared contact and a long message
+##### S14. Several photos, a poll, a shared contact and a long message
 - **Was:** Signal kept only a message's first attachment, and dropped polls and shared contacts.
 - **Do:** from the other phone, send three photos with a caption in one message, a poll, a shared contact, and a text over 2,000 characters.
 - **Expect:**
@@ -341,7 +358,7 @@ Throwaway chats only, with yourself or a willing contact.
   - The contact reads `[ contact: <Name> · <number> ]`.
   - The long text is one row, cut short, with no extra document row.
 
-#### S15. Edits
+##### S15. Edits
 - **Was:** Signal edits were dropped, so the old text stayed.
 - **Do:** have the other person send a message, edit it, then edit it again. React to it from their phone after the second edit, and reply to it in Photon. Then edit a message on the primary that you sent from there.
 - **Expect:**
@@ -350,7 +367,7 @@ Throwaway chats only, with yourself or a willing contact.
   - The primary's edit shows in Photon (`Sync message kinds: sent,sentEdit`).
 - **Caveats:** Photon can't send edits itself.
 
-#### S16. A reply on the primary reads only what came before it
+##### S16. A reply on the primary reads only what came before it
 - **Was:** any sent transcript from the primary marked the whole chat read, including messages that arrived after it, and so did transcripts with nothing to show.
 - **Do:**
   1. In a DM, have the other person send message A, and let it reach the primary and Photon. Turn on the primary's airplane mode and reply to A there, so the reply waits. Have them send B, and let Photon show it. Turn the primary's airplane mode off so the reply goes.
@@ -359,9 +376,9 @@ Throwaway chats only, with yourself or a willing contact.
   1. A turns read with your reply (its disappearing clock starts, if the chat has a timer). B stays unread, with its notification.
   2. C stays unread.
 
-### Thread and media
+#### Thread and media
 
-#### U11. Locations
+##### U11. Locations
 - **Was:** WhatsApp locations read `[ location ]`, with no way to open them.
 - **Do:** from the other phone, share a named place, your current location and a live location on WhatsApp. Tap each.
 - **Expect:**
@@ -370,7 +387,7 @@ Throwaway chats only, with yourself or a willing contact.
   - Locations stored before the upgrade read the same (A8).
 - **Caveats:** WhatsApp only. Live locations don't update (see README Limitations).
 
-#### U12. Saving documents
+##### U12. Saving documents
 - **Was:** Save used Photon's download name, and Office files were saved as `.bin`.
 - **Do:** receive a `.docx`, an `.odt` and an `.epub` on WhatsApp and on Signal. Open each and tap Save. Then save a received photo and video.
 - **Expect:**
@@ -378,13 +395,13 @@ Throwaway chats only, with yourself or a willing contact.
   - The documents land in Download/Photon under their real names, with one extension (no `.docx.docx`, no `.bin`).
   - The photo lands in Pictures/Photon and the video in Movies/Photon, under Photon's own name with the right extension.
 
-#### U13. The disappearing line under a long title
+##### U13. The disappearing line under a long title
 - **Do:** open a chat with a very long name and a timer on.
 - **Expect:** the name ends in `…` with `disappearing · <timer>` in small lower case under it, both clear of the Back icon. Tapping a DM's title still opens the contact editor.
 
-### Notifications
+#### Notifications
 
-#### N6. Messages and Calls
+##### N6. Messages and Calls
 - **Was:** one Notifications setting covered messages and calls, so turning messages off silenced calls too.
 - **Do:** in Settings › Chat, set Messages to Off and Calls to Vibrate. Receive a WhatsApp and a Signal message. Have someone call on WhatsApp and on Signal: let one ring out, and hang up another after 10 seconds. Have someone start a Signal group call in a group, and another in a muted group. Then try Calls at Silent and Off.
 - **Expect:**
@@ -396,14 +413,14 @@ Throwaway chats only, with yourself or a willing contact.
   - Android's notification settings for Photon list "Calls", "Calls (vibrate)" and "Calls (silent)" beside the Messages channels.
 - **Caveats:** Calls at Sound uses the default notification sound, not a ringtone. A group-call start that reaches Photon more than about 2 minutes late is recorded without alerting (`… arrived late; recorded without alerting`).
 
-#### N7. Ringing on LightOS
+##### N7. Ringing on LightOS
 - **Do:** with Calls at Sound, then Vibrate, take a WhatsApp call with the LP3 locked, then with Photon open.
 - **Expect:** report what LightOS does: whether the sound or buzz repeats, whether it stops when the call ends, and whether the call shows heads-up.
 - **Caveats:** this is an observation. LightOS may treat insistent and heads-up notifications its own way.
 
-### Archived chats
+#### Archived chats
 
-#### AR1. Archived chats follow the phone
+##### AR1. Archived chats follow the phone
 - **Do:**
   1. On the phone, archive a WhatsApp DM and a Signal DM, then unarchive one of them.
   2. Tap the filter in the bottom bar, then Archived. Open a chat and go back, then press Back on the Archived page.
@@ -416,9 +433,9 @@ Throwaway chats only, with yourself or a willing contact.
   4. The unmuted Signal chat comes back. The muted one stays archived and silent.
 - **Caveats:** Photon can't archive or unarchive a chat itself. WhatsApp's "Keep chats archived" counts as on until WhatsApp syncs it (see README Limitations).
 
-## v0.4.0-rc.2
+### v0.4.0-rc.2
 
-### Start here (v0.4.0-rc.2)
+#### Start here (v0.4.0-rc.2)
 
 These cover the riskiest and most important changes in v0.4.0-rc.2. Run them after the v0.5.0-rc.1 list, in this order. The rc.1 checks still await confirmation too, with their own [Start here](#start-here-v040-rc1) list at the top of the rc.1 section.
 
@@ -428,9 +445,9 @@ These cover the riskiest and most important changes in v0.4.0-rc.2. Run them aft
 4. [AT1](#at1-the-attachment-sheet) and [AT2](#at2-photos-and-files-send) The attachment sheet and pickers
 5. [M1](#m1-what-a-long-press-offers) and [M2](#m2-the-action-pages) The long-press menu
 
-### WhatsApp
+#### WhatsApp
 
-#### W9. Re-pairing recovers history
+##### W9. Re-pairing recovers history
 - **Was:** since June (v0.3.0), history sync at pairing stored empty chat rows and no messages, so a re-pair left chats missing or empty.
 - **Do:** after installing rc.2, go to Settings → Connections → WhatsApp → Reset, confirm with RESET, then link again. Watch `adb logcat -s GoBridge | grep -E "History sync|Failed to store history"` until the list stops showing "syncing".
 - **Expect:**
@@ -439,7 +456,7 @@ These cover the riskiest and most important changes in v0.4.0-rc.2. Run them aft
   - `SELECT COUNT(DISTINCT conversation_jid), COUNT(*) FROM messages;` on `messages.db` (see Tools) shows the chats and messages restored.
 - **Caveats:** Reset clears Photon's WhatsApp messages before the re-sync. History only covers what WhatsApp sends at pairing, so this is the one way to recover chats lost since June.
 
-#### W10. First messages to and from someone new
+##### W10. First messages to and from someone new
 - **Was:** since June (v0.3.0), the first message of every new WhatsApp chat was dropped. A first send to someone new went out but never showed, a first message from someone new never appeared, and a missed call from a new number left no row.
 - **Do:** with numbers that have never had a WhatsApp chat with you in Photon (yours, or a willing contact's):
   1. Start a chat from New message (NM4) and send one message.
@@ -453,9 +470,9 @@ These cover the riskiest and most important changes in v0.4.0-rc.2. Run them aft
   `GoBridge` never logs `Failed to store message`, `Failed to record call` or `FOREIGN KEY constraint failed`.
 - **Caveats:** send only to yourself or a willing contact.
 
-### LightOS layout
+#### LightOS layout
 
-#### U6. LightOS layout parity
+##### U6. LightOS layout parity
 - **Was:** on rc.1 the chat list's scroll bar sat too far from the screen's edge, with a gap between the times and the bar, and text was smaller than LightOS's.
 - **Do:** compare Photon's chat list and Settings side by side with LightOS Messages and Settings. Scroll a long chat list and a long menu. For exact positions, take a screenshot of each (`adb shell screencap -p /data/local/tmp/s.png && adb pull /data/local/tmp/s.png && adb shell rm /data/local/tmp/s.png`) and measure it at 1080px wide.
 - **Expect:**
@@ -466,7 +483,7 @@ These cover the riskiest and most important changes in v0.4.0-rc.2. Run them aft
   - Chat-list rows are 160px apart, as in LightOS Messages. Menu rows are 200px apart, as in LightOS Settings.
   - The main list starts below an empty top-bar height, as LightOS Messages does.
 
-#### U7. Chat list bottom bar and the platform picker
+##### U7. Chat list bottom bar and the platform picker
 - **Was:** the list had a top bar whose title opened the picker, with Settings at the top right. The picker had no Back and blocked the system's.
 - **Do:** on the main list, tap each bottom-bar item in turn. In the picker, press its Back, then the system Back, then pick each platform. Look at a list while Photon starts, and an empty one.
 - **Expect:**
@@ -474,7 +491,7 @@ These cover the riskiest and most important changes in v0.4.0-rc.2. Run them aft
   - The filter opens the picker, titled "Chats", with Back at the top left. Either Back returns to the list unchanged. Picking a platform lists its chats and shows its name in the bar.
   - While loading, the list shows nothing. An empty list reads "no messages" (Signal: "no messages yet"; WhatsApp: "connecting", "syncing" or "no messages yet"), in lower case, and the bar stays.
 
-#### U8. Chat-list rows
+##### U8. Chat-list rows
 - **Was:** a muted chat's mark sat between its count and its time, so its count stood further left than other rows'.
 - **Do:** look at a list with unread chats, a muted chat with unread messages, and a chat with a very long name, in All Chats and in one platform.
 - **Expect:**
@@ -482,7 +499,7 @@ These cover the riskiest and most important changes in v0.4.0-rc.2. Run them aft
   - Names are in the large LightOS size and end in `…` before the mark, count and time.
   - Only All Chats rows start with a platform icon.
 
-#### U9. Settings
+##### U9. Settings
 - **Was:** labels were in ALL CAPS and a size smaller than LightOS's, with values in capitals. Settings › Chat and Storage showed defaults (Sound, On, 50, 7 days) for a moment before the stored values.
 - **Do:** open Settings and each page under it. Cycle Notifications, Compose and Keyboard in Settings › Chat. Turn the dial on a menu. Enter a phone number on WhatsApp's pairing-code screen (during W9).
 - **Expect:**
@@ -494,7 +511,7 @@ These cover the riskiest and most important changes in v0.4.0-rc.2. Run them aft
   - The version line reads `Photon <version>`.
   - On the pairing-code screen, Get Code is a menu row, faint until a number is entered.
 
-#### U10. Media viewer
+##### U10. Media viewer
 - **Was:** Save was a SAVE TO DEVICE button in a bottom bar, confirmed by a toast, and tapping anywhere closed the viewer.
 - **Do:** open a received photo, tap Save, then tap the photo, then press Back. Do the same with a video.
 - **Expect:**
@@ -502,11 +519,11 @@ These cover the riskiest and most important changes in v0.4.0-rc.2. Run them aft
   - Save is a download-arrow icon at the top right. Tapped, it turns into the "downloaded" arrow and stops responding, with no toast. The photo is in the phone's Pictures (a video in Movies).
   - There's no bottom bar. Tapping the media does nothing. Only Back, at the top left or the system's, closes the viewer.
 
-### New message
+#### New message
 
 Send only to yourself or a willing contact.
 
-#### NM1. The To field and the keyboard
+##### NM1. The To field and the keyboard
 - **Do:** with Keyboard: System, tap New message (bottom right of the chat list). Type part of a name, press Enter, then tap the field. Tap the keypad button, type digits, then tap ABC. Turn the dial. Press Back twice. Repeat with Keyboard: Light.
 - **Expect:**
   1. The page opens with Back and "New message" in the top bar, and the keyboard is already up: the installed keyboard (System), or the LP3 keyboard docked above the bottom bar (Light). The empty field reads "Name or number".
@@ -516,7 +533,7 @@ Send only to yourself or a willing contact.
   5. The first Back puts the keyboard away. The next returns to the chat list.
   6. Nothing typed shows no matches. Text that matches nothing reads "no matches".
 
-#### NM2. Finding people and groups
+##### NM2. Finding people and groups
 - **Do:** search for a contact by the start of their first name, by a later word of their name, and with different case or without accents ("zoe" for "Zoë"). Search for 3 or more digits of a number in national form ("07700") and in international form ("+44 7700"). Type a whole number nobody has. Search for a group. Pick a person whose chats are all on one platform, then a group.
 - **Expect:**
   - Names match ignoring case and accents. Names that start with the query come first, then a later word, then anywhere, and within each the most recent chats first.
@@ -526,14 +543,14 @@ Send only to yourself or a willing contact.
   - A person whose chats are all on one platform opens that chat at once. A group opens.
   - The chat opens in New message's place, so Back from it returns to the chat list.
 
-#### NM3. Send via
+##### NM3. Send via
 - **Do:** pick a person with chats on two platforms, then a contact with no chats. Turn airplane mode on and pick a contact with no WhatsApp chat. Pick someone Signal doesn't know.
 - **Expect:**
   - A "Send via" page titled with the person lists WhatsApp, Signal and SMS. Each has a detail line: "existing chat", "new chat" (with the number, when they have more than one), or, greyed, why not: "not on WhatsApp", "not known to Signal", "WhatsApp disconnected" or "couldn't check WhatsApp". A row reads "checking…" while its platform answers.
   - In airplane mode, WhatsApp reads "WhatsApp disconnected". An existing WhatsApp chat still reads "existing chat".
   - Greyed rows don't respond. Back returns to the search with the query and matches kept.
 
-#### NM4. A new chat on each platform
+##### NM4. A new chat on each platform
 - **Do:** on each of WhatsApp, Signal and SMS, start a chat with someone you have no chat with there, through Send via → "new chat" (or "Send to" a typed number). Send one message, then press Back.
 - **Expect:**
   - Before the first message, the chat is titled with the LP3 contact's name, or the formatted number. On Signal, a contact-sync or profile name can stand in for the LP3 name.
@@ -541,9 +558,9 @@ Send only to yourself or a willing contact.
   - Back returns to the chat list, where the new chat is listed under the same name.
 - **Caveats:** Signal only offers people it already knows (see README Limitations). The WhatsApp chat is also W10's first check, and the Signal one S12's.
 
-### Attachments
+#### Attachments
 
-#### AT1. The attachment sheet
+##### AT1. The attachment sheet
 - **Was:** attach (+) opened the document picker straight away, for photos and videos only.
 - **Do:** in a WhatsApp chat and a Signal chat, with Compose: Inline and then Full screen, tap +. Close it with the down chevron, then with the Back icon, then with the system Back. Then open an SMS chat.
 - **Expect:**
@@ -553,7 +570,7 @@ Send only to yourself or a willing contact.
   - The mic stays where it was, with the same icon in both styles: inline `[+] [field] [mic]` (send once there's text), full screen `[+] [mic] [compose]`.
   - SMS chats have no +.
 
-#### AT2. Photos and Files send
+##### AT2. Photos and Files send
 - **Do:**
   1. Tap Photos and pick a photo, then a video.
   2. Tap Files and pick a PDF. Look for an audio file in the picker.
@@ -562,7 +579,7 @@ Send only to yourself or a willing contact.
   2. The document picker opens, and the PDF arrives on the other phone as a document. Audio files can't be picked.
 - **Caveats:** the file name the recipient sees is AT3's check.
 
-#### AT3. Sent documents keep their file name
+##### AT3. Sent documents keep their file name
 - **Was:** a picked document went out without its own name: with none on WhatsApp, and as Photon's staged copy (`send_media_<time>.pdf`) on Signal. The thread showed a bare `[ document ]`.
 - **Do:** in a WhatsApp chat with yourself or a willing contact, tap +, then Files, and send a PDF with a recognisable name. Do the same in a Signal chat. Then send another in airplane mode, let it fail, turn airplane mode off and tap `failed · tap to retry`.
 - **Expect:**
@@ -571,9 +588,9 @@ Send only to yourself or a willing contact.
   - The retried document keeps its name, in Photon and on the other phone.
 - **Caveats:** a received Signal document still shows no name (see README Limitations).
 
-### Message actions
+#### Message actions
 
-#### M1. What a long-press offers
+##### M1. What a long-press offers
 - **Was:** long-press opened one page with the emoji and Delete side by side, and offered reactions on your own messages.
 - **Do:** in a WhatsApp chat and a Signal chat, long-press an incoming message, one of your sent messages, a failed one (send in airplane mode), a call row and a `[ deleted ]` message, and swipe right on each. In an SMS chat, long-press a sent message, a received one and a failed one.
 - **Expect:** a full-screen menu with Back and a one-line preview of the message in the top bar, and large rows without dividers:
@@ -585,7 +602,7 @@ Send only to yourself or a willing contact.
 
   Swipe-to-reply works on exactly the messages that offer Reply. Opening the menu puts the keyboard away, and turning the dial doesn't move the thread behind it.
 
-#### M2. The action pages
+##### M2. The action pages
 - **Do:** from the menu, try each action: Reply; React, then an emoji; Delete; Delete for Everyone, then Back on its page; Delete for Everyone again, then DELETE. Press Back on the menu and on the React page.
 - **Expect:**
   - Reply returns to the thread with the quote ready. With Compose: Full screen, it opens the editor with the quote.
@@ -594,14 +611,14 @@ Send only to yourself or a willing contact.
   - Delete for Everyone opens a page that says what it does, with DELETE in the bottom bar. Back there leaves the message alone. DELETE removes it here and on the other phone.
   - Back on any page returns to the thread.
 
-### Signal
+#### Signal
 
-#### S12. A first DM starts its conversation
+##### S12. A first DM starts its conversation
 - **Was:** a first DM to someone Photon knew only from contact sync stored the message but no conversation, so the chat wasn't listed and vanished on leaving it.
 - **Do:** from New message, start a Signal chat with someone known from contact sync who has no chat yet, send one message and go back (NM4). Then do the same with another such person in airplane mode, so the send fails.
 - **Expect:** both chats are listed after you leave them. The failed one shows `failed · tap to retry`, and the retry sends it.
 
-#### S13. The safety-number review page
+##### S13. The safety-number review page
 - **Was:** the review was a Material dialog with ACCEPT CHANGE and CANCEL buttons.
 - **Do:** when a contact's safety number changes (they reinstall Signal, for example), open their chat and tap the notice under the top bar ("Review" is underlined). Press Back. Open it again and tap ACCEPT CHANGE.
 - **Expect:**
@@ -611,9 +628,9 @@ Send only to yourself or a willing contact.
   - Back returns to the chat with the notice still there. Accepting removes the notice and allows sending.
 - **Caveats:** needs a contact whose safety number has changed. Check it when one comes up.
 
-### App
+#### App
 
-#### A7. Reset asks first, and WhatsApp Reset logs out
+##### A7. Reset asks first, and WhatsApp Reset logs out
 - **Was:** Reset cleared a platform at once, with no confirmation. WhatsApp Reset deleted its session without telling WhatsApp, so the phone kept listing Photon under Linked devices and the slot stayed taken.
 - **Do:** go to Settings → Connections → WhatsApp → Reset, then press Back. Tap Reset again and press the system Back. Tap Reset a third time and tap RESET. Afterwards, open Linked devices in WhatsApp on your phone. Then do the same for Signal. Watch `adb logcat -s PhotonService`.
 - **Expect:**
@@ -622,9 +639,9 @@ Send only to yourself or a willing contact.
   3. After the WhatsApp reset, your phone's Linked devices no longer lists Photon. Logcat shows no `WhatsApp logout before reset failed`. The Signal reset unlinks Photon from the primary too, as before.
 - **Caveats:** the WhatsApp logout is best effort. If WhatsApp is offline or doesn't answer within 10s, Photon logs `WhatsApp logout before reset failed (…)` and resets anyway, and the phone may still list Photon until you remove it there. This check can be done alongside W9 and A5.
 
-## v0.4.0-rc.1
+### v0.4.0-rc.1
 
-### Start here (v0.4.0-rc.1)
+#### Start here (v0.4.0-rc.1)
 
 These cover the riskiest changes in v0.4.0-rc.1. Run them after the rc.2 list, in this order:
 
@@ -642,14 +659,14 @@ These cover the riskiest changes in v0.4.0-rc.1. Run them after the rc.2 list, i
 12. [S11](#s11-mutes-follow-the-primary) and [W7](#w7-mutes) Mutes from the primary silence chats on both platforms
 13. [N5](#n5-notification-levels) Notification levels: Sound, Vibrate, Silent and Off
 
-### Install & App
+#### Install & App
 
-#### A1. Upgrade in place over v0.3.4
+##### A1. Upgrade in place over v0.3.4
 - **Do:** with v0.3.4 installed and WhatsApp and Signal linked, run `adb install -r` with the rc.1 APK, then open Photon.
 - **Expect:** it installs and opens on the chat list with every chat, unread badge and link intact. No re-pair is needed.
 - **Caveats:** `INSTALL_FAILED_OLDER_SDK` means the phone is below Android 14 (check `adb shell getprop ro.build.version.sdk`, which needs to be 34 or higher). Going back to v0.3.4 afterwards breaks Signal, because v0.3.4 can't open the upgraded Signal database. It would need a Signal Reset.
 
-#### A2. Database migrations ran
+##### A2. Database migrations ran
 - **Do:** watch logcat during A1's first start. Afterwards, open the Signal database (see Tools).
 - **Expect:**
   - `GoBridge` logs `Applied message DB migration 1`, `2` and `3`, once each, on the first start only.
@@ -657,7 +674,7 @@ These cover the riskiest changes in v0.4.0-rc.1. Run them after the rc.2 list, i
   - `PRAGMA user_version;` on `signal_messages.db` returns 6. Signal unread badges survived the upgrade, and opening a Signal chat clears it on the primary too.
 - **Caveats:** migration 1 also logs `Backfilled mute end time for N chats` when WhatsApp is paired. That line must not appear on later starts.
 
-#### A3. Every platform's chats open and go back
+##### A3. Every platform's chats open and go back
 - **Was:** each platform had its own chat screen, chat list and routes. There is now one chat screen and one chat list for all three.
 - **Do:**
   1. From All Chats, open a WhatsApp DM, a WhatsApp group, a Signal DM, a Signal group and an SMS chat, pressing Back after each.
@@ -670,7 +687,7 @@ These cover the riskiest changes in v0.4.0-rc.1. Run them after the rc.2 list, i
   3. Each action works. The delete for everyone also goes from the other phone.
   4. SMS chats offer no attach, voice note, reply, reaction or delete, and sent or received SMS have no long-press. An alphanumeric sender's title isn't tappable.
 
-#### A4. Pairing only when unlinked
+##### A4. Pairing only when unlinked
 - **Do:**
   1. With WhatsApp linked, force-stop Photon, reopen it, and pick WhatsApp from the platform picker (the filter in the bottom bar) straight away, while it's still connecting.
   2. After a WhatsApp Reset (A5), pick WhatsApp again.
@@ -682,7 +699,7 @@ These cover the riskiest changes in v0.4.0-rc.1. Run them after the rc.2 list, i
   
   After pairing, you land on that platform's chats.
 
-#### A5. Reset each platform
+##### A5. Reset each platform
 - **Do:** Settings → Connections → WhatsApp → Reset, confirm with RESET, then link again. Then do the same for Signal.
 - **Expect:**
   - Each Reset asks first (A7). RESET then opens that platform's pairing screen, and Back from it returns to the chat list.
@@ -691,7 +708,7 @@ These cover the riskiest changes in v0.4.0-rc.1. Run them after the rc.2 list, i
   - The Signal re-link is clean: messages flow both ways, and Settings shows Connected.
 - **Caveats:** Reset wipes the platform's messages. WhatsApp re-syncs history at pairing, but Signal has no history. The WhatsApp half can double as W9.
 
-#### A6. One status vocabulary
+##### A6. One status vocabulary
 - **Was:** each platform stored message status in its own words. Incoming WhatsApp messages were `sent`, and Signal and SMS ones were `received`.
 - **Do:** on each platform, tap one of your sent messages. Then send one with airplane mode on.
 - **Expect:**
@@ -699,28 +716,28 @@ These cover the riskiest changes in v0.4.0-rc.1. Run them after the rc.2 list, i
   - A send in progress shows `sending…`, and a failed one shows `failed · tap to retry`.
   - Incoming messages never show a status.
 
-### Notifications
+#### Notifications
 
-#### N1. Tapping a notification opens its chat
+##### N1. Tapping a notification opens its chat
 - **Do:** with Photon in the background, have the other phone send a WhatsApp DM and a Signal group message, then call and hang up before you answer. Tap each notification in turn. Repeat once with Photon force-stopped, once with a different chat open, and once while you're in a filtered list (the SMS list, for example).
 - **Expect:** Photon opens straight into the chat the notification is for, over the list you were on. Back returns to that list, not to a second copy of it.
 
-#### N2. No notification for the chat on screen
+##### N2. No notification for the chat on screen
 - **Do:** keep a WhatsApp chat open while that contact messages you. Then do the same in a Signal chat. Then have someone else message you.
 - **Expect:** messages in the open chat appear with no sound and no banner. Other chats still notify. A ringing call still notifies, even in its own chat.
 
-#### N3. Read elsewhere clears the notification
+##### N3. Read elsewhere clears the notification
 - **Do:** get a WhatsApp notification and a Signal notification, then read both chats on the primary phone without touching Photon.
 - **Expect:** both notifications and badges clear within a few seconds.
 
-#### N4. Group notifications name the group
+##### N4. Group notifications name the group
 - **Do:** receive a group message on WhatsApp and on Signal, then a WhatsApp group call.
 - **Expect:**
   - A group message is titled `<Group> · WhatsApp` (or `· Signal`), and its body reads `Alice: …`.
   - A WhatsApp group call is titled `Alice · <Group> · WhatsApp`.
   - A DM notification is titled with the person.
 
-#### N5. Notification levels
+##### N5. Notification levels
 - **Do:** after upgrading, open Settings › Chat. Then cycle Notifications through each level and receive a message, and a call, at each one.
 - **Expect:**
   - It shows Sound if notifications were on before, Off if they were off.
@@ -731,13 +748,13 @@ These cover the riskiest changes in v0.4.0-rc.1. Run them after the rc.2 list, i
   - Android's notification settings for Photon list "Messages", "Messages (vibrate)" and "Messages (silent)", and any changes you'd made to "Messages" are kept.
   - After a Signal delete-for-everyone, the notification is corrected without alerting. At Off it's removed.
 
-### Display names
+#### Display names
 
-#### D1. LP3 contacts name people everywhere
+##### D1. LP3 contacts name people everywhere
 - **Do:** in the LP3 Contacts app, save "Mum" for a number that reaches you on WhatsApp, Signal and SMS. Go back to Photon. Then rename her from Photon's own editor: tap her DM title.
 - **Expect:** within a few seconds, both times, the list rows, chat titles, group sender labels, quotes and new notifications show the new name on all three platforms.
 
-#### D2. No raw ids, and one fallback everywhere
+##### D2. No raw ids, and one fallback everywhere
 - **Was:** unnamed WhatsApp DMs showed `…@s.whatsapp.net` in the list but `+<number>` in the header. Signal showed `aci[:8]` in the header but the full id in the list.
 - **Do:** browse All Chats, a few groups and their quotes, and some notifications, including chats with unsaved numbers.
 - **Expect:**
@@ -745,39 +762,39 @@ These cover the riskiest changes in v0.4.0-rc.1. Run them after the rc.2 list, i
   - No `@s.whatsapp.net`, `@lid`, ACI (uuid) or base64 group id appears anywhere.
   - A person with no name or number shows `WhatsApp contact` or `Signal contact`.
 
-#### D3. WhatsApp names follow the phone's address book
+##### D3. WhatsApp names follow the phone's address book
 - **Do:** on the primary phone, rename a contact who isn't saved on the LP3. Then look at a business chat (a bank or a delivery service).
 - **Expect:**
   - The WhatsApp DM title and their name in group labels change within seconds, without reopening the chat.
   - The business chat keeps its verified name.
 
-#### D4. Group member names arrive without reopening
+##### D4. Group member names arrive without reopening
 - **Was:** a participant name learned after a group was opened could stay stale until the chat changed. Names now refresh as they're learned.
 - **Do:** open a WhatsApp group that has members saved in your address book but known to WhatsApp only by LID. Wait about 60s after connecting.
 - **Expect:** their sender labels change to address-book names while the group is open, and logcat shows `Backfill: updated N contact names`.
 
-#### D5. Signal names stay put
+##### D5. Signal names stay put
 - **Do:** open a Signal DM, send and receive a few messages, then go to Settings → Connections → Signal → Refresh Connection. Separately, take a contact saved only on the primary phone (not on the LP3) whose name there differs from their Signal profile name. Force-stop and reopen Photon, which requests a contact sync.
 - **Expect:**
   - The DM title never changes.
   - After logcat shows `Sync message kinds: contacts`, the primary-only contact shows the primary's name.
   - The Signal list has no chats without messages.
 
-#### D6. Quotes and the contact editor
+##### D6. Quotes and the contact editor
 - **Do:** reply to a message in a DM and in a group. Then tap a DM's title on each platform.
 - **Expect:**
   - The DM quote reads `↳ text`, and the group quote reads `↳ Name: text` (or `↳ You: text` for your own message).
   - The editor's name field isn't prefilled with a number or a placeholder.
   - Tapping the title of an `@lid`-only WhatsApp chat, or of a Signal contact with no known number, does nothing. A Signal number learned while the chat is open works on the next tap.
 
-### WhatsApp
+#### WhatsApp
 
-#### W1. The bridge runs over stdin/stdout
+##### W1. The bridge runs over stdin/stdout
 - **Was:** Photon talked to the bridge over a WebSocket on `127.0.0.1:8765`, which any app on the phone could reach.
 - **Do:** open Photon and send and receive a WhatsApp message, then run `adb shell netstat -ltn | grep 8765`.
 - **Expect:** messages flow both ways. `netstat` prints nothing, because nothing listens on a port. Logcat never shows `(517)` (a SQLite busy error).
 
-#### W2. The bridge restarts and resets cleanly
+##### W2. The bridge restarts and resets cleanly
 - **Do:**
   1. Find the bridge's pid (see Tools) and kill it: `adb shell run-as app.photon kill <pid>` (debug build).
   2. Tap Settings → Connections → WhatsApp → Refresh Connection a few times.
@@ -786,7 +803,7 @@ These cover the riskiest changes in v0.4.0-rc.1. Run them after the rc.2 list, i
   1. Within about a second, `PhotonService` logs `WhatsApp bridge not running; restarting in 1000ms`, and WhatsApp reconnects.
   2. `adb shell ps -T -p $(adb shell pidof app.photon) | grep -c gobridge-stdout` prints 1. `ps -A | grep -c libgobridge` also prints 1.
 
-#### W3. Calls
+##### W3. Calls
 - **Was:** call events carried raw `@lid` JIDs (typing events too, but Photon shows no typing indicator).
 - **Do:** from another phone, call the LP3's WhatsApp number:
   1. Let a voice call ring out.
@@ -803,7 +820,7 @@ These cover the riskiest changes in v0.4.0-rc.1. Run them after the rc.2 list, i
   
   Each call has exactly one row: the `Call log message call_X in …` id in `adb logcat -s GoBridge | grep "Call "` matches the `Call terminate X` id. A call from a contact WhatsApp knows by LID lands in their existing chat, under their name.
 
-#### W4. Read state
+##### W4. Read state
 - **Do:**
   1. While a chat is unread in Photon, let someone read one of your messages in it. In a group: post from Photon, let another member post, then have a third member read yours.
   2. Read an unread chat on the primary.
@@ -813,19 +830,19 @@ These cover the riskiest changes in v0.4.0-rc.1. Run them after the rc.2 list, i
   2. The badge and the notification clear.
   3. Photon follows each change: unread shows a badge of 1, then read clears it.
 
-#### W5. Delete for everyone and edits
+##### W5. Delete for everyone and edits
 - **Do:** have a contact send a message and delete it for everyone before you read it. Then have them send and edit a message.
 - **Expect:**
   - The deleted message shows `[ deleted ]`. If it was the only unread message, the badge and the notification clear.
   - The edit replaces the text.
   - Deletes and edits only apply when they come from the sender. In a group, an admin can also delete.
 
-#### W6. Business chats and other message types
+##### W6. Business chats and other message types
 - **Do:** receive messages from a business (a bank, a delivery service), and a poll in a group.
 - **Expect:** the business chat is listed with its verified name and readable text. The poll shows as `Poll: …` with its options. Anything Photon can't show reads `[ unsupported message ]`.
 - **Caveats:** rows stored before rc.1 only gain these types after a re-pair.
 
-#### W7. Mutes
+##### W7. Mutes
 - **Do:**
   1. On the primary, mute a chat for 8 hours.
   2. Mute another chat "always".
@@ -836,13 +853,13 @@ These cover the riskiest changes in v0.4.0-rc.1. Run them after the rc.2 list, i
   3. The unmuted chat stays unmuted across the restart, with no `Backfilled mute end time` line. Each change logs `Mute update: … muted_until=…`.
   4. Muted chats show a speaker-off mark before their unread count and time in the chat list, and keep their unread badge. The mark goes when the mute ends or is removed (within about 45s for a timed mute). Calls in a muted chat still ring.
 
-#### W8. Retention survives restarts
+##### W8. Retention survives restarts
 - **Do:** set Settings → Storage to 200 messages and 30 days. Force-stop and reopen Photon.
 - **Expect:** `GoBridge` logs `Retention: {MaxMessages:200 MaxDays:30 …}`, and older history is still there after the 5-minute prune.
 
-### Signal
+#### Signal
 
-#### S1. Signal works on the production libsignal library
+##### S1. Signal works on the production libsignal library
 - **Was:** the APK shipped libsignal's testing native library, and libsignal's loader picked it over the production one.
 - **Do:** link Signal if needed. Send and receive DM text, group text, a photo each way and a reaction. Then delete one of your messages for everyone.
 - **Expect:**
@@ -850,7 +867,7 @@ These cover the riskiest changes in v0.4.0-rc.1. Run them after the rc.2 list, i
   - `unzip -l <apk> | grep signal_jni` lists only `lib/arm64-v8a/libsignal_jni.so`.
 - **Caveats:** this also covers the rewritten send pipeline.
 
-#### S2. Calls
+##### S2. Calls
 - **Do:** from another phone, call the LP3's Signal account:
   1. Let one ring out.
   2. Answer one on the primary.
@@ -870,7 +887,7 @@ These cover the riskiest changes in v0.4.0-rc.1. Run them after the rc.2 list, i
   7. Marking read clears the notification if the chat has nothing else unread. Deleting removes the row.
   8. A `Group call started` row and a notification titled with the group, reading `<Name> started a group call`.
 
-#### S3. Connection and reconnects
+##### S3. Connection and reconnects
 - **Do:**
   1. Turn airplane mode on until logcat shows `Reconnecting in 160s`, then turn it off.
   2. Tap Refresh Connection three times.
@@ -880,7 +897,7 @@ These cover the riskiest changes in v0.4.0-rc.1. Run them after the rc.2 list, i
   2. Each tap logs one `WebSocket opened, reading messages...`, and a new message then arrives exactly once.
   3. Settings shows Not linked, and logcat shows `Signal server rejected our credentials (HTTP 401/403) 2 times`, with no further retries.
 
-#### S4. Notifications and deletes
+##### S4. Notifications and deletes
 - **Do:**
   1. Have a contact send one message and delete it for everyone before you read it.
   2. Have them send A, then B, and delete B for everyone.
@@ -888,15 +905,15 @@ These cover the riskiest changes in v0.4.0-rc.1. Run them after the rc.2 list, i
   1. The badge goes to 0 and the notification clears.
   2. The notification now shows A, without sounding or buzzing again.
 
-#### S5. Retry sends exactly once
+##### S5. Retry sends exactly once
 - **Do:** turn airplane mode on, send a DM, and let it fail. Turn airplane mode off, tap `failed · tap to retry`, then have the recipient react to it.
 - **Expect:** the recipient gets exactly one message, and their reaction shows on Photon's message.
 
-#### S6. Reaction removal
+##### S6. Reaction removal
 - **Do:** have a contact react to a message, then remove the reaction.
 - **Expect:** the reaction disappears in Photon.
 
-#### S7. Mark read once per new message
+##### S7. Mark read once per new message
 - **Was:** Signal sent a mark-read on every message-list update, not only for new messages.
 - **Do:**
   1. Keep a Signal chat open while the other phone sends three messages a few seconds apart.
@@ -907,17 +924,17 @@ These cover the riskiest changes in v0.4.0-rc.1. Run them after the rc.2 list, i
   
   A read sync that fails while offline goes out once Signal reconnects, if the chat is still open.
 
-#### S8. Retention
+##### S8. Retention
 - **Do:** set Messages per Chat to 25 and open a Signal chat with more than 25 messages.
 - **Expect:** within about 5 minutes, logcat shows `Pruned N Signal messages (cap=25/chat, …)`, and the chat keeps its newest 25.
 
-#### S9. PNI conversations merge into the ACI
+##### S9. PNI conversations merge into the ACI
 - **Was:** a contact known by their phone-number identity (PNI) could get a second chat, separate from their account-id (ACI) chat.
 - **Do:** after an upgrade, or after a contact messages you for the first time, check logcat and the Signal database.
 - **Expect:** any PNI chat merges into the ACI chat, with the log `Merged conversation PNI:… into ACI …`. Once contacts have synced, `SELECT jid FROM conversations WHERE jid LIKE 'PNI:%';` returns nothing.
 - **Caveats:** until a mapping is known, Photon keeps the raw id, so no message is lost: `non-ACI service id … has no ACI mapping`.
 
-#### S10. Pre-key refill uses KeysApi only
+##### S10. Pre-key refill uses KeysApi only
 - **Was:** if `KeysApi` failed, pre-keys were uploaded through a reflection fallback.
 - **Do:** watch logcat on connect.
 - **Expect:**
@@ -925,7 +942,7 @@ These cover the riskiest changes in v0.4.0-rc.1. Run them after the rc.2 list, i
   - When a count drops below 10, it shows `Uploaded fresh keys via KeysApi: …`.
   - `Failed to upload pre-keys` never appears. A failed refill would be retried on the next connect.
 
-#### S11. Mutes follow the primary
+##### S11. Mutes follow the primary
 - **Do:**
   1. After upgrading, keep the primary online for a minute.
   2. On the primary, mute a Signal DM and a group for 1 hour.
@@ -939,9 +956,9 @@ These cover the riskiest changes in v0.4.0-rc.1. Run them after the rc.2 list, i
   4. Notifications resume and the mark clears within about 45s.
   5. The change applies on connect.
 
-### SMS
+#### SMS
 
-#### SMS1. Sends show sent or failed, and failed ones retry
+##### SMS1. Sends show sent or failed, and failed ones retry
 - **Do:**
   1. Send an SMS, then a long one (over 160 characters).
   2. Turn airplane mode on and send one. Turn airplane mode off and tap `failed · tap to retry`.
@@ -952,7 +969,7 @@ These cover the riskiest changes in v0.4.0-rc.1. Run them after the rc.2 list, i
   3. The message shows `failed · tap to retry` at once. The retry sends that same message, with no second copy in the thread.
 - **Caveats:** delivery reports aren't requested, so an SMS never shows `delivered`.
 
-#### SMS2. Threads and the list stay live
+##### SMS2. Threads and the list stay live
 - **Was:** the SMS list didn't use the shared refresh flow, so a provider error could blank or stall it.
 - **Do:** open a long SMS conversation. Then have someone text you while the SMS list is open.
 - **Expect:**
@@ -960,14 +977,14 @@ These cover the riskiest changes in v0.4.0-rc.1. Run them after the rc.2 list, i
   - The new text moves its chat to the top within a second or two.
   - `SmsRepository` logs no repeating `DB read error`.
 
-#### SMS3. Mark read once
+##### SMS3. Mark read once
 - **Was:** SMS marked a chat read on every message-list update, and each mark triggered another update.
 - **Do:** open an unread SMS chat, wait for a new text to arrive in it, then go back.
 - **Expect:** opening the chat clears its badge. The thread doesn't flicker or reload over and over, and the chat isn't unread when you go back.
 
-### UI and settings
+#### UI and settings
 
-#### U1. Settings › Chat
+##### U1. Settings › Chat
 - **Do:** open Settings › Chat. Tap Scroll Dial, Compose and Keyboard to cycle each, and use the dial at each Scroll Dial value.
 - **Expect:**
   - The rows read Notifications, Thumbnails, Scroll Dial, Compose, Keyboard (Title Case since rc.2, see U9), each with its value beneath.
@@ -975,7 +992,7 @@ These cover the riskiest changes in v0.4.0-rc.1. Run them after the rc.2 list, i
   - Off leaves the dial to LightOS, so turning it changes brightness.
   - After the upgrade, Scroll Dial shows your old Chat scroll speed.
 
-#### U2. Full-screen compose
+##### U2. Full-screen compose
 - **Do:** set Compose to Full screen. In a WhatsApp chat:
   1. Tap compose with Keyboard set to Light, then with it set to System.
   2. Send.
@@ -991,7 +1008,7 @@ These cover the riskiest changes in v0.4.0-rc.1. Run them after the rc.2 list, i
   5. Both send.
   6. The bottom bar shows only compose.
 
-#### U3. Inline compose
+##### U3. Inline compose
 - **Do:** set Compose to Inline and Keyboard to Light. Tap the text field, then tap the thread. Show the keyboard again and turn the dial, then press Back. Show it again, swipe a message, send a message, then long-press a message.
 - **Expect:**
   - The LP3 keyboard docks under the field.
@@ -999,7 +1016,7 @@ These cover the riskiest changes in v0.4.0-rc.1. Run them after the rc.2 list, i
   - A swipe leaves it up, and so does sending.
   - A long-press opens the full-screen action menu (M1) and puts the keyboard away, as any full-screen page does.
 
-#### U4. Look and feel
+##### U4. Look and feel
 - **Was:** long chat titles overlapped the back button.
 - **Do:** browse the lists, a chat, Settings and a chat with a very long name.
 - **Expect:**
@@ -1008,96 +1025,96 @@ These cover the riskiest changes in v0.4.0-rc.1. Run them after the rc.2 list, i
   - Menus are large left-aligned rows in Title Case, without dividers.
   - Long titles end in `…` clear of the Back icon.
 
-#### U5. Thread styles
+##### U5. Thread styles
 - **Do:** open a busy DM and a busy group.
 - **Expect:**
   - DM: a timestamp above the first message of each run (a sender change, or a gap of more than 15 minutes). Tapping any other message reveals its time.
   - Group: a `Name  12:36` line above each run of incoming messages, and your messages right-aligned without a name.
   - Calls: one centred line.
 
-## Earlier fixes
+### Before v0.4.0
 
 Fixes from releases before v0.4.0-rc.1 that still await confirmation.
 
-### WhatsApp
+#### WhatsApp
 
-#### Received images not loading *(partial, open in README)*
+##### Received images not loading *(partial, open in README)*
 - **Was:** tapping a received image opened the viewer, but no image appeared.
 - **Changed:** the viewer now re-downloads when the cached file has been pruned, instead of drawing a broken fallback. When a download fails, it shows the bridge's error text.
 - **Verify:** receive a photo, wait more than 5 minutes (the media TTL), then tap it. It should re-download and display. If it fails, write down the red error text in the viewer and capture `adb logcat -s GoBridge BridgeClient` around the tap. A fresh image (minutes old) that fails is the case still under investigation.
 - **Caveats:** very old images can fail for a legitimate reason: WhatsApp's CDN copy expires.
 
-#### Ghost conversations
+##### Ghost conversations
 - **Was:** history sync left message-less rows with blank names in the chat list (about 117 on device). The retention prune that should delete them never ran, because its query used the wrong column.
 - **Changed:** the list only shows conversations that have a message. The prune query is fixed, so empty rows and messages over the per-chat cap are deleted every 5 minutes.
 - **Verify:** the chat list has no message-less rows with blank or `…@s.whatsapp.net` names. After at least 5 minutes connected:
   - `SELECT COUNT(*) FROM conversations WHERE jid NOT IN (SELECT DISTINCT conversation_jid FROM messages);` returns 0.
   - `SELECT conversation_jid, COUNT(*) n FROM messages GROUP BY 1 ORDER BY n DESC LIMIT 3;` shows no chat above the Messages per chat setting (default 50).
 
-#### Group switches to DM layout after sending
+##### Group switches to DM layout after sending
 - **Was:** sending into a group set its `is_group` to 0, so the chat jumped from the group layout to the DM layout.
 - **Changed:** every write to a conversation sets `is_group` from the JID (`@g.us`).
 - **Verify:** in a group, send a text, then a photo. The thread keeps its group style (a sender name above incoming runs), including after you leave and reopen the chat. `SELECT is_group FROM conversations WHERE jid = '<group>@g.us';` stays 1.
 
-#### Stale "last message" date and group/DM misclassification
+##### Stale "last message" date and group/DM misclassification
 - **Was:** a group could show an old preview date (6/6, while newer messages had arrived that day). A chat could also be stored as the wrong type (DM vs group).
 - **Changed:** every write sets `is_group` from the JID, so a row an older build got wrong is corrected by the chat's next write. There's no connect-time repair any more. The history-sync preview comes from the newest inserted message, and deleting a chat's newest message moves the preview back.
 - **Verify:** after connecting, every chat in the list shows the time of its newest message. Both of these return no rows:
   - `SELECT jid FROM conversations c WHERE last_timestamp < (SELECT MAX(timestamp) FROM messages m WHERE m.conversation_jid = c.jid);`
   - `SELECT jid, is_group FROM conversations WHERE (jid LIKE '%@g.us') <> (is_group = 1);`
 
-#### @-mentions show a number instead of a name
+##### @-mentions show a number instead of a name
 - **Was:** mentions showed the raw `@447…` number from the message body.
 - **Changed:** when it stores a message, the bridge resolves each mentioned JID (LID to phone, then address-book name or push name) and puts the name in its place.
 - **Verify:** in a group, ask someone to @-mention a member who is in your contacts. Photon shows `@Name`.
 - **Caveats:** only messages received after the fix are affected. Older messages keep the number until a re-pair. A mentioned LID with a known number but no name becomes the number. One with neither stays as digits (see README Limitations).
 
-#### Push names win over address-book names
+##### Push names win over address-book names
 - **Was:** DM names came from WhatsApp push names, even for contacts saved in your address book. The push-name handler also wrote rows under malformed JID keys.
 - **Changed:** names follow one ranking. An LP3 contact comes first, then the primary's address-book name (`FullName`), then a verified business name, then the push name. The bridge stores each name with its source's rank and never lets a lower rank replace a higher one. A backfill about 60s after connect upgrades existing rows.
 - **Verify:** pick a contact who isn't saved on the LP3 and whose WhatsApp profile name differs from their name in your primary phone's address book. Photon's list and chat header show the address-book name. About 60s after connect, logcat shows `Backfill: updated N contact names`.
 
-#### Duplicate conversations from `@lid` JIDs
+##### Duplicate conversations from `@lid` JIDs
 - **Was:** one person could appear as two chats, one under their phone JID and one under an `@lid` JID.
 - **Changed:** every write path (push names, history sync, sends) now resolves LIDs to phone JIDs. A merge about 60s after each connect folds existing `@lid` rows into the matching phone-JID rows.
 - **Verify:** the list has no duplicate chats for the same person. `SELECT jid, name FROM conversations WHERE jid LIKE '%@lid';` returns nothing, or only contacts WhatsApp hasn't mapped to a number. If any duplicates existed, logcat shows `Merged N LID conversations into phone-based rows`.
 
-#### Photo send silently vanished
+##### Photo send silently vanished
 - **Was:** picking a photo to send could do nothing at all when the file couldn't be read. No sending message and no failed message appeared.
 - **Changed:** the picker copies the file off the main thread and only sends a non-empty file. If the copy fails, it shows a "Couldn't attach that file" toast.
 - **Verify:** in a WhatsApp chat, tap attach (+), then Photos, and send a photo. It appears in the thread and the recipient gets the photo. If you can find a file the picker can't read (a cloud-only item, for example), the toast appears instead of nothing happening.
 
-#### Unread badge stuck after opening a chat
+##### Unread badge stuck after opening a chat
 - **Was:** the badge only cleared if the read receipt to WhatsApp went through, so offline and `@lid` chats stayed unread.
 - **Changed:** opening a chat always clears the local unread state through the newest message shown. The read receipt is still sent; if it fails, Photon sends it again once WhatsApp reconnects while the chat is open.
 - **Verify:** with airplane mode on, open a WhatsApp chat that has an unread badge, then go back. The badge is gone.
 
-#### Group chats stay unread on the primary phone
+##### Group chats stay unread on the primary phone
 - **Was:** reading a group in Photon never cleared it on your main WhatsApp. The group read receipt named you as the participant, so the server ignored it.
 - **Changed:** `MarkRead` groups the message ids by sender and sends one correctly attributed receipt per sender.
 - **Verify:** get unread messages from at least two different people in one group. Open the group in Photon without reading it on the primary. Within a few seconds, the group's unread badge clears on the primary phone.
 
-#### Failed media couldn't be retried
+##### Failed media couldn't be retried
 - **Was:** tap-to-retry only worked for text. The bridge rejected retries of failed photos, videos and voice notes.
 - **Changed:** retry re-reads the original local file, uploads it again, and re-sends it with the original message id so the recipient's app treats it as the same message.
 - **Verify:** turn airplane mode on and send a photo, then a voice note, so that both end up failed. Turn airplane mode off and tap each failed message. Each one sends, and the recipient gets exactly one copy.
 - **Caveats:** retry needs the staged source file, and staged files are deleted 24 hours after sending.
 
-#### Reactions and mark-read used unresolved `@lid` JIDs
+##### Reactions and mark-read used unresolved `@lid` JIDs
 - **Was:** outgoing reactions, edits and mark-read used the raw JID, while incoming handlers used the resolved phone JID. As a result, group reactions could get detached from their message, edits didn't refresh, and unread badges could stick on `@lid` chats.
 - **Changed:** all three now resolve LIDs to phone JIDs the same way the incoming path does. Edits also broadcast `message_updated`.
 - **Verify:** in a group, long-press another member's message, then React. The reaction shows on Photon and on the other phone. Then open a group that has unread messages: the badge clears in Photon and on the primary.
 - **Caveats:** Photon has no edit UI yet, so the edit path can't be tested on the device.
 
-### Signal
+#### Signal
 
-#### Send results not fully checked *(partial, open in README)*
+##### Send results not fully checked *(partial, open in README)*
 - **Was:** sends ignored the library's per-recipient results, so identity failures and other failures could show as sent.
 - **Changed:** DM sends check `SendMessageResult.isSuccess`, including identity failures, and mark the message failed when it's false. Group sends log each recipient that failed, and only fail the message when every recipient fails.
 - **Verify:** send a DM to a contact whose verified safety number has changed, before accepting the change. The message shows `failed · tap to retry`, not sent. For groups, logcat `Group send had failures (n/m): …` lists who failed and why.
 - **Still open:** the sent transcript to your own devices doesn't check per-device results (see README).
 
-#### Group name shows a base64 id
+##### Group name shows a base64 id
 - **Was:** every reconnect and contact sync overwrote group titles with null, so groups showed their base64 id instead.
 - **Changed:**
   - Name re-resolution never writes null.
@@ -1105,7 +1122,7 @@ Fixes from releases before v0.4.0-rc.1 that still await confirmation.
   - Titles go through the shared naming policy, which never shows a raw id.
 - **Verify:** go to Settings → Connections → Signal → Refresh Connection. Groups show their real titles in the list and in chat headers, and logcat shows `Resolved group …: <title> (N members)`. Once the fetches succeed, `SELECT jid FROM conversations WHERE is_group = 1 AND (name IS NULL OR name = '');` returns nothing.
 
-#### Group messages from others not received
+##### Group messages from others not received
 - **Was:** in groups, Photon could send but never showed messages from other members, for two reasons:
   - Sender-key distribution messages were dropped.
   - The retry receipt for a failed decrypt named Photon's device instead of the sender's, so senders never re-sent their key.
@@ -1122,13 +1139,13 @@ Fixes from releases before v0.4.0-rc.1 that still await confirmation.
   3. On the Signal DB, `SELECT substr(id, 1, 50) p, COUNT(*) n FROM messages GROUP BY p HAVING n > 1;` returns no rows. The first 50 characters of an id are the author ACI, `_`, and the timestamp in milliseconds.
 - **Caveats:** messages that older builds acknowledged and discarded can't be recovered.
 
-#### Linked-device name garbled
+##### Linked-device name garbled
 - **Was:** the primary's Linked devices list showed text like "Photog==", because Photon sent the device name as plaintext.
 - **Changed:** registration encrypts the name with the identity key (`DeviceNameUtil.encryptDeviceName`).
 - **Verify:** after linking, on the primary phone go to Signal → Settings → Linked devices. Photon is listed as "Photon".
 - **Caveats:** only new links get the fix. A device linked before the fix needs Settings → Connections → Signal → Reset, then a new link.
 
-#### Incoming media dropped
+##### Incoming media dropped
 - **Was:** Photon dropped incoming Signal attachments, so photos never appeared.
 - **Changed:**
   - Attachments are stored with their CDN pointer, and the caption becomes the message text.
@@ -1140,57 +1157,57 @@ Fixes from releases before v0.4.0-rc.1 that still await confirmation.
   3. After 5 minutes, logcat shows `Pruned N downloaded Signal media files`. Tap the photo again and it downloads again.
 - **Caveats:** re-downloading only works while Signal's attachment pointer is valid (about 45 days).
 
-#### Sent messages missing on the primary
+##### Sent messages missing on the primary
 - **Was:** messages sent from Photon never appeared on the primary or on other linked devices. The sent transcript carried no destination id.
 - **Changed:** the message sender is built with both binary and string service ids enabled.
 - **Verify:** send a DM and a group message from Photon. Both appear in the right threads on the primary phone, and on Signal Desktop if it's linked, and not in a separate "Unknown contact" thread. Logcat shows no `sync transcript failed` warnings.
 
-#### Video send untested *(partial, open in README)*
+##### Video send untested *(partial, open in README)*
 - **Was:** Signal chats had no + attach button, so media couldn't be sent.
 - **Changed:** the attach button calls `SignalRepository.sendMedia`, and attachments upload through a REST upload-form request. Photo send was confirmed on device in v0.3.2-rc.2.
 - **Verify:** tap attach (+), then Photos, pick a short video, and send it in a DM and in a group. It arrives and plays on the other phone.
 
-#### Read state not synced to the primary
+##### Read state not synced to the primary
 - **Was:** messages read in Photon stayed unread on the primary, because Photon never sent `SyncMessage.read`.
 - **Changed:** opening a Signal chat sends a read sync for incoming messages that haven't been synced yet. Each message is synced once.
 - **Verify:** receive messages that are unread on both devices, then open the chat in Photon. The primary's unread badge for that chat clears, and logcat shows `Sent read sync for N message(s)`.
 - **Caveats:** Photon deliberately doesn't send read receipts to the message author (see README Limitations).
 
-#### Reads on other devices not applied
+##### Reads on other devices not applied
 - **Was:** reading a message on the primary left it unread, with its notification, in Photon.
 - **Changed:** Photon matches incoming `sync.read` entries to stored messages by author and timestamp, and clears the unread count and notification for the affected chat only. Group messages are found through their stored conversation.
 - **Verify:** receive a DM and a group message, then read both on the primary without opening Photon. Photon's badges and notifications for both chats clear, and logcat shows `Sync message kinds: read[N]`.
 
-#### Replying on the primary left Photon unread
+##### Replying on the primary left Photon unread
 - **Was:** after you replied on the primary, Photon could get the sent transcript without the read sync, so the chat stayed unread.
 - **Changed:** a valid sent transcript from the primary marks that conversation's incoming messages read and clears its notification, in DMs and groups.
 - **Verify:** receive a message so it's unread in Photon, then reply from the primary. Photon shows your reply and the chat is no longer unread. Logcat shows `Sync message kinds: sent`.
 
-#### Receiver socket dropped when sending
+##### Receiver socket dropped when sending
 - **Was:** the receiver's authenticated WebSocket closed soon after the sender opened its own, and no incoming messages were decrypted after that.
 - **Changed:** the sender reuses the receiver's sockets, so the linked device keeps a single authenticated connection. The sender never disconnects sockets it doesn't own.
 - **Verify:** start Photon, send a few messages, then have someone message you. Their messages keep arriving. Logcat shows `Attached sender to receiver-owned Signal WebSockets`, and no `Reconnecting in …` line right after the sends.
 
-#### Incoming reactions never displayed
+##### Incoming reactions never displayed
 - **Was:** incoming reactions were stored under the `{author}_{timestamp}` prefix but looked up by the full message id, so none showed.
 - **Changed:** `getReactions` queries by prefix and maps the results back to full ids.
 - **Verify:** from another phone, react to one message they sent and one you sent, in a DM and in a group. Each emoji shows under its message on Photon.
 
-#### "Delete for everyone" ignored on receive
+##### "Delete for everyone" ignored on receive
 - **Was:** a remote delete looked for the message by its exact id, which never matched the stored id, so nothing was deleted.
 - **Changed:** `markDeletedByPrefix` finds the message by prefix and clears its body and media.
 - **Verify:** from another phone, send a message, then delete it for everyone. On Photon the message shows as `[ deleted ]`.
 
-### SMS
+#### SMS
 
-#### Voice-note button did nothing
+##### Voice-note button did nothing
 - **Was:** SMS chats showed a mic button, but SMS can't send audio, so recordings were thrown away.
 - **Changed:** the chat only offers what the platform supports, so SMS chats have no mic and no attach button.
 - **Verify:** with the text input empty, an SMS chat shows neither a mic nor an attach (+) icon with Compose: Inline, and only compose with Full screen. WhatsApp and Signal chats still show both.
 
-### App
+#### App
 
-#### Service notification badged the launcher icon
+##### Service notification badged the launcher icon
 - **Was:** the always-on service notification showed up as an unread asterisk on launcher icons (inkOS, for example).
 - **Changed:** the service channel is now `photon_service_v3` at `IMPORTANCE_NONE`, and the old `photon_service_v2` channel is deleted. This hides the notification from the shade, but the service keeps running.
 - **Verify:**
@@ -1199,12 +1216,12 @@ Fixes from releases before v0.4.0-rc.1 that still await confirmation.
   3. `adb shell dumpsys notification | grep photon_service_v3` shows `mImportance=0`.
 - **Caveats:** turning the "Background Service" channel back on in Android settings brings the status line back, which is expected. What still needs checking is whether this Android build shows foreground-service notifications in a minimal form anyway.
 
-#### No way to link from Settings
+##### No way to link from Settings
 - **Was:** the WhatsApp and Signal settings pages showed only a status when unlinked, with no way to link.
 - **Changed:** both pages show a Link Device row when unlinked, which opens the pairing screen. Both show the status as Not linked.
 - **Verify:** the next time a platform is unlinked (during A5, for example), open Settings → Connections → WhatsApp, then Signal. Each shows Status: Not linked and a Link Device row that opens pairing.
 
-#### Voice notes untested *(partial, open in README)*
+##### Voice notes untested *(partial, open in README)*
 - **State:** recording and sending are wired up for WhatsApp and Signal, but neither has been tested on device.
 - **Verify:**
   1. In a WhatsApp chat, with the text input empty, tap the mic and grant microphone permission. A `● 0:07`-style timer appears between cancel (✕) and send icons. With Compose: Full screen, the bottom bar shows the same.
@@ -1217,4 +1234,4 @@ Fixes from releases before v0.4.0-rc.1 that still await confirmation.
 - **Fix lands**: its README Known issues line moves here with verification steps, under the release it ships in. A *(partial)* entry also keeps a one-line open entry in the README.
 - **User confirms on device**: delete the entry, and any *(partial)* README line it has. Only delete on the user's explicit confirmation. A code change or a passing test doesn't count. The fix history stays in git.
 - **Verification fails**: move it back to README Known issues as an open bug, saying what you saw.
-- When a release section empties, delete it. Each release candidate of the version in progress keeps its own section. Entries still open when the next version is released move under Earlier fixes.
+- When a release section empties, delete it. Each release candidate of the version in progress keeps its own section. Entries still open when the next version is released move under Earlier fixes, a section per release.

@@ -177,7 +177,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 Use `./gradlew clean assembleDebug` when Go bridge binary changed — Gradle may cache the old native lib. Machine-specific build paths are in `CLAUDE.local.md` (gitignored). The first build downloads sherpa-onnx's Android archive (about 50 MB, see Speech/voice › Dictation).
 
-- **Tests**: `cd gobridge && go test ./...` and `./gradlew testReleaseUnitTest`. CI runs both on every push to main and every PR, with `govulncheck` on the bridge (as built for android/arm64) and Android Lint (`lintRelease`, which fails on errors). The release workflow runs `testReleaseUnitTest` before `assembleRelease`. Robolectric tests use `@Config(sdk = [34])` to match minSdk.
+- **Tests**: `cd gobridge && go test ./...` and `./gradlew testReleaseUnitTest`. CI runs both on every push to main and every PR, with `govulncheck` on the bridge (as built for android/arm64) and Android Lint (`lintRelease`, which fails on errors). The release workflow runs `testReleaseUnitTest` before `assembleRelease`, and attaches the APK's SHA-256. Both workflows pin their actions to commits (the tag is in the comment beside each): to update one, change the SHA and the comment together. Robolectric tests use `@Config(sdk = [34])` to match minSdk.
   - Go tests' in-memory message database has foreign keys off. A test of anything that inserts messages should use `newFKClientBridge` (`firstmessage_test.go`), which opens the production DSN with foreign keys on. That gap hid the dropped first messages.
   - `NotificationLevelChannelTest` runs under a plain `Application`, because `PhotonApp`'s notification-level collector raced the level each test sets.
 - **Manifest**: no storage permissions (attachments come from Android's pickers, saves go through MediaStore) and no camera; the release workflow checks the APK for both and that it isn't debuggable. `allowBackup` is off and `data_extraction_rules.xml` excludes everything from cloud backup and device transfer: a copied WhatsApp session or Signal identity would put two devices on one link.
@@ -387,6 +387,16 @@ Two files track problems. Keep both accurate.
   - Each check has an id (A1, W3, …), the steps (**Do**), the expected result (**Expect**), and any useful `adb logcat` lines, DB queries and caveats such as "needs a re-pair".
   - An entry that came from a README issue says what was wrong (**Was**).
 - Neither file holds fix narratives. Root-cause stories go in commit messages.
+
+Other docs, each with one job:
+
+- **`README.md`** is written for someone deciding whether to install Photon (BrightMarket shows it, and reads its first 2,500 characters): what it is, install, set up, privacy, how to use it, Known issues. Build and architecture notes don't go there.
+- **`CHANGELOG.md`**: user-visible changes per release, with anything to do after updating. Add a line with each such change. Release candidates aren't listed.
+- **`PRIVACY.md`**: what Photon connects to and stores. Keep it and `PRIVACY_TEXT` (`AboutSettings.kt`) true together: a new host, permission or stored thing changes both.
+- **`THIRD_PARTY_NOTICES.md`**: what the APK bundles or downloads, with versions and licences. Update it, `THIRD_PARTY_LICENCES` (`AboutSettings.kt`) and the README's License section when a dependency is added, removed or bumped.
+- **`CONTRIBUTING.md`**: reporting a problem, building, tests, how the code is put together.
+- **`docs/ROADMAP.md`**: the one list of what's planned and what's out of scope.
+- **`docs/icon.png` and `docs/screenshots/`**: the store listing's icon and screenshots.
 
 Lifecycle:
 

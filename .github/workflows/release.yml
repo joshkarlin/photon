@@ -1,6 +1,7 @@
 name: Release
 
 # Push a tag like v0.3.0 to build a signed APK and publish a GitHub Release.
+# Actions are pinned to commits; the comment beside each names its tag.
 # Obtainium watches this repo's releases and picks up the attached APK.
 on:
   push:
@@ -14,7 +15,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           # The Light SDK is built from the third_party/light-sdk submodule.
           submodules: recursive
@@ -43,7 +44,7 @@ jobs:
           echo "Version $TAG -> versionCode $CODE (prerelease=$PRERELEASE)"
 
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
           # Read the version from go.mod so it can't drift from what the module
           # requires (setup-go v6 defaults to GOTOOLCHAIN=local, so a pinned
@@ -63,13 +64,13 @@ jobs:
             -o ../app/src/main/jniLibs/arm64-v8a/libgobridge.so .
 
       - name: Set up JDK
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
 
       - name: Decode keystore
         env:
@@ -121,10 +122,19 @@ jobs:
           mkdir -p out
           cp app/build/outputs/apk/release/app-release.apk \
              "out/photon-${{ steps.ver.outputs.name }}.apk"
+          # The APK's SHA-256, as a file beside it and in the release notes.
+          (cd out && sha256sum "photon-${{ steps.ver.outputs.name }}.apk" > "photon-${{ steps.ver.outputs.name }}.apk.sha256")
+          {
+            echo "**SHA-256** (\`photon-${{ steps.ver.outputs.name }}.apk\`): \`$(cut -d' ' -f1 out/*.sha256)\`"
+            echo
+          } > out/notes.md
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3
         with:
-          files: out/photon-${{ steps.ver.outputs.name }}.apk
+          files: |
+            out/photon-${{ steps.ver.outputs.name }}.apk
+            out/photon-${{ steps.ver.outputs.name }}.apk.sha256
+          body_path: out/notes.md
           prerelease: ${{ steps.ver.outputs.prerelease }}
           generate_release_notes: true

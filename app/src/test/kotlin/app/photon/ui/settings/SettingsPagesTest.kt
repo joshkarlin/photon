@@ -226,7 +226,7 @@ class SettingsPagesTest {
         rule.onNodeWithText(PRIVACY_TEXT.first()).assertExists()
 
         assertEquals(true, LICENCES_TEXT.first().contains("GNU Affero General Public License, version 3"))
-        assertEquals(true, LICENCES_TEXT.last().lines().containsAll(listOf("whatsmeow · MPL-2.0", "libsignal · AGPL-3.0")))
+        assertEquals(true, LICENCES_TEXT[2].lines().containsAll(listOf("whatsmeow · MPL-2.0", "libsignal · AGPL-3.0")))
         assertEquals(true, THIRD_PARTY_LICENCES.all { " · " in it })
     }
 }
