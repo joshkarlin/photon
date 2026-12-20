@@ -96,7 +96,7 @@ class SignalSession(private val context: Context, private val scope: CoroutineSc
         sender.shutdown()
     }
 
-    /** Drop the connection and open a new one (Settings → Refresh connection). */
+    /** Drop the connection and open a new one (Settings › Signal › Reconnect). */
     fun refresh() {
         receiver.stop()
         receiver.start()
@@ -128,7 +128,7 @@ class SignalSession(private val context: Context, private val scope: CoroutineSc
     }
 
     // Signal's ephemeral window: downloaded media TTL plus the message
-    // cap/age from Settings → Chat (WhatsApp's is enforced inside the bridge).
+    // cap/age from Settings › History (WhatsApp's is enforced inside the bridge).
     private suspend fun pruneEvery5Minutes() {
         val prefs = PhotonPreferences(context)
         while (true) {

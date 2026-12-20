@@ -130,6 +130,20 @@ class SmsRepositoryTest {
         assertEquals(listOf(dad, mum), recovered.map { it.jid })
     }
 
+    /** Without READ_SMS there's nothing to list; granting it later lists the chats without a restart. */
+    @Test
+    fun chatsAppearOnceThePermissionIsGranted() {
+        provider.add(mum, "Home soon", 1_000, Telephony.Sms.MESSAGE_TYPE_INBOX, thread = 1)
+        provider.denied = true
+        val repo = repo()
+        assertEquals(emptyList(), await(repo.conversations.filterNotNull()) { true })
+
+        provider.denied = false
+        repo.onPermissionChanged()
+        val granted: List<Conversation> = await(repo.conversations.filterNotNull()) { it.isNotEmpty() }
+        assertEquals(listOf(mum), granted.map { it.jid })
+    }
+
     /**
      * A chat started from New message: no thread for the number yet. The send
      * shows at once, and the chat is listed once Android stores it.

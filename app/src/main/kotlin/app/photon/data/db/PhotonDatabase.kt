@@ -50,7 +50,7 @@ class PhotonDatabase(context: Context) {
 
     /**
      * Drop the cached handle. Must be called after the underlying file is
-     * replaced (WhatsApp Reset deletes messages.db) — a handle to the deleted
+     * replaced (unlinking WhatsApp deletes messages.db) — a handle to the deleted
      * inode would otherwise keep serving the old data forever.
      */
     @Synchronized

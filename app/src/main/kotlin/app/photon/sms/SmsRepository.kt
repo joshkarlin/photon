@@ -23,12 +23,15 @@ import app.photon.data.repository.messagesFlow
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onStart
 
 /**
  * SMS chats and messages, read from the system SMS provider. Photon isn't
@@ -83,17 +86,35 @@ class SmsRepository internal constructor(
         resolver.notifyChange(Telephony.Sms.CONTENT_URI, null)
     }
 
+    // The SMS permissions may have been granted: observe and read again.
+    private val permissionChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** Call when READ_SMS may have just been granted, so the chats show without a restart. */
+    fun onPermissionChanged() {
+        permissionChanges.tryEmit(Unit)
+    }
+
     // Emits on every SMS provider change. The ContentObserver callback runs
     // on the main looper, so it only signals; the refresh flows read the
-    // provider on IO.
-    private fun providerChanges(): Flow<Unit> = callbackFlow {
-        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
-            override fun onChange(selfChange: Boolean) {
-                trySend(Unit)
+    // provider on IO. Without READ_SMS the provider can't be observed, so
+    // the observer is registered again after each permission change.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun providerChanges(): Flow<Unit> = permissionChanges.onStart { emit(Unit) }.flatMapLatest {
+        callbackFlow {
+            val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) {
+                    trySend(Unit)
+                }
             }
+            val observing = try {
+                resolver.registerContentObserver(Telephony.Sms.CONTENT_URI, true, observer)
+                true
+            } catch (_: SecurityException) {
+                false
+            }
+            trySend(Unit)
+            awaitClose { if (observing) resolver.unregisterContentObserver(observer) }
         }
-        resolver.registerContentObserver(Telephony.Sms.CONTENT_URI, true, observer)
-        awaitClose { resolver.unregisterContentObserver(observer) }
     }
 
     // Names re-resolve when the LP3 address book changes, too.
@@ -231,7 +252,18 @@ class SmsRepository internal constructor(
 
     // ─── Reading the provider ───────────────────────────────────────
 
-    private fun loadConversations(): List<Conversation> {
+    @Volatile private var listed = false
+
+    private fun loadConversations(): List<Conversation> = try {
+        readConversations().also { listed = true }
+    } catch (e: SecurityException) {
+        // Refused before anything was read: READ_SMS isn't granted, so there's
+        // nothing to list. Refused later, the last list stays (the refresh flow).
+        if (listed) throw e
+        emptyList()
+    }
+
+    private fun readConversations(): List<Conversation> {
         val conversations = mutableMapOf<String, Conversation>()
         val threads = mutableMapOf<String, MutableSet<Long>>()
 

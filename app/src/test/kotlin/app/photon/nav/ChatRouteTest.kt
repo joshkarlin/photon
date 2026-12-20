@@ -1,5 +1,6 @@
 package app.photon.nav
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.ComponentActivity
@@ -18,6 +19,7 @@ import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
@@ -72,6 +74,8 @@ class ChatRouteTest {
 
     @Test
     fun switchingPlatformLeavesOneChatListAndGatesPairing() {
+        // With SMS allowed, picking it has nothing to ask first.
+        shadowOf(rule.activity.application).grantPermissions(Manifest.permission.READ_SMS, Manifest.permission.SEND_SMS)
         lateinit var nav: NavHostController
         rule.setContent {
             PhotonTheme {

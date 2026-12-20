@@ -14,7 +14,7 @@ Photon connects to WhatsApp, Signal, and SMS and presents your messages in a mon
 
 ### Ephemeral by design
 
-Messages don't live forever. Photon keeps a configurable rolling window of recent messages (default: 50 per chat or 7 days) and prunes the rest. Chats with disappearing messages also follow their own timer. Media downloads are temporary — viewed then auto-deleted after 5 minutes unless explicitly saved to the device.
+Messages don't live forever. Photon can keep a rolling window of recent messages and prune the rest (Settings › History: a new install chooses between everything and one week). Chats with disappearing messages also follow their own timer. Media downloads are temporary — viewed then auto-deleted after 5 minutes unless explicitly saved to the device.
 
 ## Installation
 
@@ -26,12 +26,20 @@ adb install -r app-release.apk
 
 `-r` upgrades an existing install in place and keeps your chats and links. Downgrading isn't supported: an older build can't open the newer Signal database.
 
+### Upgrading to 0.7.0
+
+No re-pair is needed.
+
+- **Settings is regrouped**: WhatsApp, Signal, Notifications, Typing, History and About. Your settings carry over. Reset is now Unlink, and Refresh Connection is Reconnect, each on its platform's page.
+- **History replaces Storage** and can keep everything. An upgraded install keeps the limits it had. A new install chooses first.
+- **Permissions are asked when first needed**, not all at launch. Anything missing is listed in Settings › About › Permissions.
+
 ### Upgrading to 0.6.0
 
 No re-pair is needed.
 
-- **Allow the call screen**: LightOS shows no other app's notifications, so for a WhatsApp call to ring on screen, open Settings › Calls › Call Screen and allow what it names (display over other apps, then full-screen notifications).
-- **Calls have their own settings page**: Settings › Calls holds Notifications (the old Settings › Chat › Calls), Sounds and Call Screen.
+- **Allow the call screen**: LightOS shows no other app's notifications, so for a WhatsApp call to ring on screen, open Settings › Notifications › Call Screen and allow what it names (display over other apps, then full-screen notifications).
+- **Calls have their own settings**: how calls alert, their tones and Call Screen (since 0.7.0, under Settings › Notifications).
 - **WhatsApp chats muted before you paired are muted again**: Photon reads those mutes once on the first start after updating.
 - **Signal group members follow each group**: people who left or were removed stop getting your messages, once Photon reads the group's state.
 - **Photon is now AGPL-3.0** (see [License](#license)).
@@ -45,11 +53,11 @@ No re-pair is needed.
 
 - **Signal reads your mutes and archived chats again** on its next connect, with the storage key Photon already has. Your primary phone only needs to come online if Photon never got that key.
 - **Signal learns each chat's disappearing-messages timer as messages arrive** (or from your primary's contact sync), and fetches each group's state once. Until Photon knows a chat's timer, its own messages there don't disappear. WhatsApp reads timers from the messages it already has, so only a DM with no stored sign of its timer waits for the next message.
-- **Calls** (Settings › Chat) starts at your old Notifications value. Notifications is now called Messages.
+- **Calls** (since 0.7.0, Settings › Notifications) starts at your old Notifications value. Notifications is now called Messages.
 
 ### Upgrading to 0.4.0
 
-After installing, re-pair WhatsApp: Settings → Connections → WhatsApp → Reset, confirm with RESET, then link again. Since June (v0.3.0), Photon dropped the first message of every new WhatsApp chat, sent or received, and a re-pair brought back no messages. 0.4.0 fixes this, but WhatsApp only sends history when you pair, so re-pairing is how you get those messages back. You get what WhatsApp sends at pairing, within your Storage settings (default 50 messages per chat, 7 days).
+After installing, re-pair WhatsApp: Settings › WhatsApp › Unlink, confirm with UNLINK, then link again. Since June (v0.3.0), Photon dropped the first message of every new WhatsApp chat, sent or received, and a re-pair brought back no messages. 0.4.0 fixes this, but WhatsApp only sends history when you pair, so re-pairing is how you get those messages back. You get what WhatsApp sends at pairing, within your Storage settings (default 50 messages per chat, 7 days).
 
 ## Building from source
 
@@ -147,35 +155,62 @@ Threads follow the LightOS look: no bubbles, received messages on the left, your
 
 ## Settings
 
-Organized into sub-pages:
+Six rows, each showing how it's set:
 
-### Chat
+### WhatsApp and Signal
+Each platform's row shows its connection: Connected, Connecting, Not linked, Update needed or Disconnected. Its page has the state under the name (Signal's with your number), then:
+
+- **Reconnect** drops the connection and opens a new one. If it fails, the row says why.
+- **Unlink** asks first, then removes Photon from your account's linked devices (WhatsApp logs out, Signal unlinks) and deletes that platform's messages from this phone. Your other phone keeps them. Pairing opens afterwards.
+- **Link Device** is all an unlinked platform offers.
+
+### Notifications
 | Setting | Options | Default |
 |---|---|---|
 | Messages | Sound / Vibrate / Silent / Off | Sound |
 | Calls | Sound / Vibrate / Silent / Off | Your Messages level |
-| Scroll Dial | Off / Slow / Medium / Fast | Medium |
-| Compose | Inline / Full screen | Inline |
-| Keyboard | System / Light | System |
-| Dictation | Off / English | Off |
+| Call Tones | Analog / Pulse / Marimba / Breath / Arcade / Cat | Analog |
+| Call Screen | On, or the Android permission it needs | |
 
 - **Messages** sets how message notifications alert. Sound, Vibrate and Silent each post through their own Android channel ("Messages", "Messages (vibrate)", "Messages (silent)"), so any system settings you made for "Messages" still apply.
 - **Calls** sets how ringing, missed and group calls alert, through the "Calls", "Calls (vibrate)" and "Calls (silent)" channels. At Sound or Vibrate a ringing call keeps ringing or buzzing until it ends or 60 seconds pass. Every level but Off shows a call heads-up, even Silent. With Messages Off and Calls on Vibrate, messages stay quiet but you still know when someone calls.
-- **Scroll Dial** sets how far one turn of the dial scrolls chats and menus. Off hands the dial back to LightOS, which uses it for brightness.
-- **Compose: Full screen** follows LightOS Messages: the thread has a bottom bar with attach (+), voice note and compose, and compose opens a full-screen editor. Inline keeps a text field under the thread.
-- **Keyboard: Light** is the LP3 keyboard from the Light SDK. System is the phone's installed keyboard (Gboard, for example). Tap the text field to show the keyboard; tap the thread or turn the dial to hide it.
-- **Dictation: English** downloads a speech model (108 MB) and adds a microphone under the LP3 keyboard and in the full-screen editor's bottom bar (the one beside the message field still records voice notes). While it listens the keyboard goes away; words go in at the cursor as you pause. It runs on the phone: nothing you say leaves it. Off deletes the model.
+- **Call Tones** are the ringback while you call and the tone as a call ends. Picking a set plays it.
+- **Call Screen**: LightOS shows no other app's notifications, so a ringing WhatsApp call opens its own page. That needs two Android permissions (display over other apps, then full-screen notifications). The row names the one that's missing and opens Android's page for it.
 
-### Storage
+### Typing
 | Setting | Options | Default |
 |---|---|---|
-| Messages per Chat | 25 / 50 / 100 / 200 | 50 |
-| Message History | 1 / 3 / 7 / 14 / 30 days | 7 |
+| Compose | Inline / Full screen | Inline |
+| Keyboard | System / Light | System |
+| Dictation | Off / English | Off |
+| Scroll Dial | Off / Slow / Medium / Fast | Medium |
 
-Each opens a page of its values. Keeping less deletes WhatsApp and Signal messages from Photon (your phone keeps them), so a smaller value asks first.
+- **Compose: Full screen** follows LightOS Messages: the thread has a bottom bar with attach (+), voice note and compose, and compose opens a full-screen editor. Inline keeps a text field under the thread.
+- **Keyboard: Light** is the LP3 keyboard from the Light SDK. System is the phone's installed keyboard (Gboard, for example). Tap the text field to show the keyboard; tap the thread or turn the dial to hide it.
+- **Dictation: English** downloads a speech model (108 MB) and adds a microphone under the LP3 keyboard and in the full-screen editor's bottom bar (the one beside the message field still records voice notes). While it listens the keyboard goes away; words go in at the cursor as you pause. It runs on the phone: nothing you say leaves it. Off deletes the model. With Compose: Inline and Keyboard: System there's no microphone for it, and the row says so.
+- **Scroll Dial** sets how far one turn of the dial scrolls chats and menus. Off hands the dial back to LightOS, which uses it for brightness.
 
-### Connections
-Per-platform status, Refresh Connection, and Reset (clear data + re-pair). Reset asks first, then unlinks Photon from your phone (WhatsApp logs out, Signal unlinks) before clearing its data. An unlinked platform offers Link Device.
+### History
+| Setting | Options |
+|---|---|
+| Keep | Everything / 1 year / 3 months / 1 month / 1 week / 1 day |
+| Per Chat | No limit / 500 / 200 / 100 / 50 / 25 messages |
+| Photos and Files | Deleted after viewing |
+
+How much WhatsApp and Signal history Photon keeps on this phone. Your other phone keeps everything. A new install asks once, before anything else: Keep Everything or Keep One Week. An install from before 0.7.0 keeps the limits it had.
+
+Each limit opens a page of its values. One that keeps less deletes messages from this phone, so it asks first. Per Chat is off while Keep is Everything.
+
+### About
+The version, then:
+
+- **Permissions** shows only while Android withholds a permission Photon uses (notifications, contacts, SMS, microphone), names what's missing, and opens Android's page for Photon.
+- **Privacy** says what Photon connects to and what it stores.
+- **Licences** lists Photon's licence and those of the code it includes.
+
+### Permissions
+
+Photon asks for each permission when it's first needed, once: notifications and contacts when the chat list first shows with a platform linked, SMS when you first choose SMS, the microphone when you record, call or dictate, and contact editing when you save a contact. One you refuse can be granted later from Settings › About › Permissions.
 
 ## Current features
 
@@ -191,7 +226,7 @@ Per-platform status, Refresh Connection, and Reset (clear data + re-pair). Reset
 - [x] View-once media (WhatsApp + Signal) shows as a placeholder to open on your phone, and is never downloaded or saved
 - [x] Locations (WhatsApp): the place's name and coordinates, opened in a map app with a tap
 - [x] Archived chats (WhatsApp + Signal) follow your phone, and open from Archived in the platform picker
-- [x] Calls (WhatsApp + Signal): notifications and call rows for incoming, missed, and answered or declined on another device, including group calls. WhatsApp one-to-one voice calls can be answered (full screen, over the lock screen) and placed from a chat, with mute, speaker, and a choice of call sounds. Settings › Calls holds their notifications, sounds and Call Screen access.
+- [x] Calls (WhatsApp + Signal): notifications and call rows for incoming, missed, and answered or declined on another device, including group calls. WhatsApp one-to-one voice calls can be answered (full screen, over the lock screen) and placed from a chat, with mute, speaker, and a choice of call sounds. Settings › Notifications holds their notifications, call tones and Call Screen access.
 - [x] Dictation (English, opt-in): type by speaking, from the LP3 keyboard or the full-screen editor, entirely on the phone
 - [x] Chat info: tapping a chat's title shows the person or group, with Call, Call by Phone (LightOS Phone) and Add or Edit Contact. A group lists its members, each with Message and Call. Tapping a missed call in a DM calls back.
 - [x] Display names follow one policy everywhere: LP3 contact, then the platform's address book (WhatsApp's synced contact name, or the Signal primary's contact name), then a verified business name, then the profile or push name, then the formatted number. Raw ids are never shown, and edits in the LP3 Contacts app show within seconds.
@@ -203,10 +238,10 @@ Per-platform status, Refresh Connection, and Reset (clear data + re-pair). Reset
 - [x] Attachments (WhatsApp + Signal): Photos (the system photo picker) and Files (documents such as PDFs, sent under their own file name). Saved documents keep their real name, and every saved file gets its proper extension.
 - [x] Voice notes: record and send on WhatsApp and Signal; incoming voice notes autoplay on open
 - [x] In-app contact editor: tap a DM's title → save/update directly via `ContactsContract` (no AOSP handoff)
-- [x] Ephemeral retention (configurable count + days) on WhatsApp and Signal, kept across bridge restarts
+- [x] History (Settings › History): keep everything, or only so many days and messages per chat, on WhatsApp and Signal. A new install chooses first.
 - [x] Notifications (WhatsApp + Signal): Messages and Calls each Sound, Vibrate, Silent or Off. Chats muted on your primary stay silent on both platforms, with a muted mark in the chat list. Tapping one opens that chat, and the chat on screen never gets one.
-- [x] Connection status in settings
-- [x] Reset/refresh per connection
+- [x] Connection status in Settings, with Reconnect and Unlink for each platform
+- [x] Permissions asked when first needed, with anything missing listed in Settings › About
 - [x] Light SDK look: Akkurat font, LightOS menus, top and bottom bars, margins and type sizes measured against LightOS, haptics, monochrome
 - [x] Thread styles: LP3 for DMs, LP2 for groups
 - [x] Inline or full-screen compose, with the system keyboard or the LP3 keyboard, and buttons to hide the keyboard and clear the draft (with undo)
@@ -220,7 +255,7 @@ This section lists open bugs and by-design limitations, one line each. Fixes wai
 ### Bugs
 
 - **A send while the WhatsApp bridge restarts vanishes**: if the bridge isn't running at that moment (it restarts within a minute of a crash), the message isn't stored, so there's no failed row to retry: Photon says "Send failed" and the text is lost.
-- **WhatsApp can stop reconnecting until Refresh**: after WhatsApp replaces the session's stream or bans it temporarily, the bridge stops reconnecting until Settings › Refresh or a restart, and nothing on the chat screens says so.
+- **WhatsApp can stop reconnecting until Settings › WhatsApp › Reconnect**: after WhatsApp replaces the session's stream or bans it temporarily, the bridge stops reconnecting until Settings › WhatsApp › Reconnect or a restart, and nothing on the chat screens says so.
 - **Photos can omit recent Light Camera photos**: Android can retain an incomplete zero-byte media record for a valid photo, excluding it from the picker even though Album and Files can see it.
 - **Photos attachment failure reported**: choosing a photo reportedly returned to the chat without sending, but repeats on 0.5.0-rc.1 succeeded both before and after reopening Photon; the earlier failure remains unexplained.
 - **WhatsApp received images may not load**: tapping a received image can still fail to show it. The stale-cache cause is fixed, but real download failures (expired CDN media, bridge errors) need on-device logs to diagnose.

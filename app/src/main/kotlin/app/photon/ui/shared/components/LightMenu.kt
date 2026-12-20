@@ -72,7 +72,13 @@ fun MenuRow(
     ) {
         LightText(text = label, variant = LightTextVariant.Heading, color = if (enabled) null else PhotonColors.Faint)
         if (value != null) {
-            LightText(text = value, variant = LightTextVariant.Detail, lighten = !emphasizeValue)
+            // A disabled row recedes whole: its value too.
+            LightText(
+                text = value,
+                variant = LightTextVariant.Detail,
+                lighten = enabled && !emphasizeValue,
+                color = if (enabled) null else PhotonColors.Faint,
+            )
         }
     }
 }

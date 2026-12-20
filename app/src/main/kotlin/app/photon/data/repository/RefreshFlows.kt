@@ -41,7 +41,7 @@ private fun triggers(changes: Flow<Unit>): Flow<Unit> = merge(
  *  - Exceptions are swallowed (the SQLite file can be briefly inaccessible
  *    during FBE unlock after the screen turns on); the flow re-emits the last
  *    good value and retries on the next trigger.
- *  - An empty read when we previously had data is suspicious — a legit Reset
+ *  - An empty read when we previously had data is suspicious — a legit Unlink
  *    looks the same as a transient WAL-checkpoint/FBE glitch, so it's
  *    re-checked for a few seconds before the empty is believed.
  */

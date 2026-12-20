@@ -25,7 +25,7 @@ interface CallTonesPort {
 }
 
 /**
- * [CallTonesPort] on the phone, in the set Settings › Calls › Sounds
+ * [CallTonesPort] on the phone, in the set Settings › Notifications › Call Tones
  * picks ([CallSounds]), followed for the life of [scope]. The tones are
  * synthesised by `tools/call-tones/make_tones.py` into `res/raw`. They play
  * as call signalling, so they follow the call's earpiece or speaker.

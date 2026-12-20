@@ -107,7 +107,7 @@ class DictationControl internal constructor(private val context: Context, privat
 
 /**
  * Dictation for [draft], or null while the model isn't installed (Settings ›
- * Chat › Dictation), so nothing offers it. Asks for the microphone on first
+ * Typing › Dictation), so nothing offers it. Asks for the microphone on first
  * use, and stops listening when it leaves the screen.
  */
 @Composable

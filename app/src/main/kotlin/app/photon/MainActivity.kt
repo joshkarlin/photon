@@ -1,9 +1,7 @@
 package app.photon
 
 import android.annotation.SuppressLint
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Bundle
 import android.view.KeyEvent
@@ -11,10 +9,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
@@ -32,6 +31,8 @@ import app.photon.data.ScrollDial
 import app.photon.nav.ChatDeepLink
 import app.photon.nav.PhotonNavGraph
 import app.photon.service.PhotonService
+import app.photon.ui.settings.FirstRunScreen
+import app.photon.ui.settings.Launch
 import app.photon.ui.shared.ScrollDialEvent
 import app.photon.ui.shared.ScrollDialState
 import app.photon.ui.theme.PhotonTheme
@@ -43,10 +44,6 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MainActivity : ComponentActivity() {
-
-    private val permissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { /* results don't need handling — permissions are checked at point of use */ }
 
     private val deepLink = mutableStateOf<ChatDeepLink?>(null)
 
@@ -63,23 +60,29 @@ class MainActivity : ComponentActivity() {
         }
         startPhotonService()
         openRingingCalls()
-        requestPermissionsIfNeeded()
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.BLACK),
             navigationBarStyle = SystemBarStyle.dark(Color.BLACK),
         )
+        val prefs = PhotonPreferences(this)
         setContent {
             PhotonTheme {
-                val navController = rememberNavController()
-                PhotonNavGraph(
-                    navController = navController,
-                    deepLink = deepLink.value,
-                    onDeepLinkHandled = { deepLink.value = null },
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(LightThemeTokens.colors.background)
-                        .systemBarsPadding(),
-                )
+                val page = Modifier
+                    .fillMaxSize()
+                    .background(LightThemeTokens.colors.background)
+                    .systemBarsPadding()
+                when (Launch.of(prefs.historyChosen.collectAsState(initial = null).value)) {
+                    Launch.WAIT -> Box(page)
+                    // A new install chooses its history before anything else: before
+                    // a platform can be linked, and ahead of a notification's chat.
+                    Launch.FIRST_RUN -> Box(page) { FirstRunScreen() }
+                    Launch.APP -> PhotonNavGraph(
+                        navController = rememberNavController(),
+                        deepLink = deepLink.value,
+                        onDeepLinkHandled = { deepLink.value = null },
+                        modifier = page,
+                    )
+                }
             }
         }
     }
@@ -144,21 +147,6 @@ class MainActivity : ComponentActivity() {
             this,
             Intent(this, PhotonService::class.java),
         )
-    }
-
-    private fun requestPermissionsIfNeeded() {
-        val needed = listOf(
-            Manifest.permission.RECORD_AUDIO,
-            Manifest.permission.READ_SMS,
-            Manifest.permission.SEND_SMS,
-            Manifest.permission.READ_CONTACTS,
-            Manifest.permission.WRITE_CONTACTS,
-            Manifest.permission.POST_NOTIFICATIONS,
-        ).filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
-
-        if (needed.isNotEmpty()) {
-            permissionLauncher.launch(needed.toTypedArray())
-        }
     }
 
     private companion object {

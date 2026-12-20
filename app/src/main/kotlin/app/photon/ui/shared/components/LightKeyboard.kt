@@ -28,7 +28,7 @@ import com.thelightphone.sdk.ui.keyboard.LightEmbeddedLp3Keyboard
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 
-// The LP3 keyboard for the inline input (Settings › Chat › Keyboard: LIGHT).
+// The LP3 keyboard for the inline input (Settings › Typing › Keyboard: LIGHT).
 // The SDK embeds it only in its full-screen LightTextInputEditor; here it is
 // docked under the inline bar and types into the same draft.
 

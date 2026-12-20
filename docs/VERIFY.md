@@ -16,6 +16,7 @@ Each check has an id (A1, W3, …) so a result can be reported in one line, for 
 8. [RP1](#rp1-a-voice-note-stopped-at-once) to [RP8](#rp8-dictation-says-why-it-stopped): the pre-release fixes in rc.3, RP7 (starting offline) first.
 9. [CN1](#cn1-switching-between-wifi-and-mobile-data) Switching between WiFi and mobile data.
 10. [CN2](#cn2-a-dead-connection-is-noticed) A dead connection is noticed.
+11. [ST1](#st1-the-settings-tree) to [ST6](#st6-permissions-are-asked-when-first-needed): Settings and first run in rc.4. ST5 (first run) needs a fresh install, so run it last or on a spare phone.
 
 ## v0.7.0
 
@@ -23,8 +24,8 @@ Each check has an id (A1, W3, …) so a result can be reported in one line, for 
 
 #### DI1. Dictation downloads on request
 - **Was:** the LP3 has no speech-to-text, so Photon had no dictation.
-- **Do:** Settings › Chat › Dictation. Read the page, tap English, leave the page and come back while it downloads. Then tap Off, and English again.
-- **Expect:** the page says the microphone is under the LP3 keyboard and in the full-screen editor, and that the one beside the field still records voice notes. English reads "108 MB download", then "downloading… N%" rising (it carries on with the page closed), "unpacking… N%" rising, then "On"; Chat shows Dictation "English". Off deletes it (Chat shows "Off", and no microphone appears anywhere). Without a network, English reads "couldn't download · tap to retry".
+- **Do:** Settings › Typing › Dictation. Read the page, tap English, leave the page and come back while it downloads. Then tap Off, and English again.
+- **Expect:** the page says the microphone is under the LP3 keyboard and in the full-screen editor, and that the one beside the field still records voice notes. English reads "108 MB download", then "downloading… N%" rising (it carries on with the page closed), "unpacking… N%" rising, then "On"; Typing shows Dictation "English" ("Not with the system keyboard inline" with Compose: Inline and Keyboard: System). Off deletes it (Typing shows "Off", and no microphone appears anywhere). Without a network, English reads "couldn't download · tap to retry".
 - `adb logcat -s Dictation` shows `Installed parakeet-tdt-110m-en` and `Removed parakeet-tdt-110m-en`. `adb shell run-as app.photon ls files/dictation/parakeet-tdt-110m-en` lists the four model files and `silero_vad.onnx`.
 
 #### DI2. Dictating under the LP3 keyboard
@@ -53,6 +54,38 @@ Each check has an id (A1, W3, …) so a result can be reported in one line, for 
 - **Expect:** within about a minute both platforms reconnect by themselves once there's a working network. A send that can't go shows as failed with Retry within 30 seconds, never "sending" for minutes, and never vanishes.
 - Logs: `Replacing the Signal connection: keepalive unanswered after 10s`, `WhatsApp keepalive unanswered 2 times; replacing the socket`. A failed action logs `ChatScreen: Send failed in WHATSAPP chat: …`, and the bridge `Request send_message failed: …`.
 
+### Settings and first run (rc.4)
+
+#### ST1. The Settings tree
+- **Was:** Settings had Connections, Chat, Calls and Storage, with the version as a caption.
+- **Do:** open Settings. Read each row's value, then open each page: Notifications, Typing, and back. Change Messages, Calls, Call Tones, Compose, Keyboard and Scroll Dial, and leave and reopen Settings.
+- **Expect:** six rows: WhatsApp, Signal, Notifications, Typing, History, About. Each has a value: the connection ("Connected", "Connecting", "Not linked", "Update needed", "Disconnected"), "Messages sound · calls vibrate", "Inline · system keyboard", "1 week" or "Everything", "Photon 0.7.0". A healthy "Connected" is grey; "Disconnected" and "Update needed" are white. Nothing flashes a default value as a page opens. Notifications has Messages, Calls, Call Tones (picking one plays it) and Call Screen. Typing has Compose, Keyboard, Dictation and Scroll Dial. Every setting kept the value it had before the update.
+
+#### ST2. Reconnect and Unlink
+- **Was:** each platform's page had Status, Phone and Device rows, Refresh Connection and Reset.
+- **Do:** Settings › WhatsApp, then Settings › Signal. Read the line under the name. Tap Reconnect online, then in airplane mode. Tap Unlink and press Back on the question. On a platform that isn't linked, open its page.
+- **Expect:** the line under the name is the state in lower case, and Signal's has your number ("connected · +44 7700 900123"). There are no Status, Phone or Device rows. Reconnect reads "Reconnecting…" while it works, and the state follows; if it fails, the row gives a short reason until the next tap. Unlink opens "Unlink WhatsApp" (or Signal) saying what's deleted, with UNLINK in the bottom bar; Back cancels. An unlinked platform shows "not linked" and only Link Device. ([RP3](#rp3-unlink-runs-to-the-end) covers the unlink itself, which needs a re-pair.)
+
+#### ST3. History: Keep and Per Chat
+- **Was:** Storage offered at most 30 days and 200 messages per chat.
+- **Do:** Settings › History. Set Keep to Everything. Then set Keep to 1 Week and press Back on the question; pick it again and DELETE. Open Per Chat and pick No Limit, then 50 Messages. Tap Photos and Files.
+- **Expect:** the page starts with a line saying what History is. With Everything, Per Chat is grey, reads "No limit" and doesn't open. Going from Everything to 1 Week asks first ("Keep 1 Week", what's deleted, DELETE), and Back keeps everything. No Limit applies at once; 50 Messages asks ("50 per Chat"). Photos and Files reads "Deleted after viewing" and does nothing. An install that had 3 or 14 days shows "3 days" or "2 weeks", with no value marked Current on the Keep page. After a DELETE, chats shrink within 5 minutes.
+- With Everything, nothing is pruned by age or count: a chat keeps messages older than a week over the following days.
+
+#### ST4. About
+- **Do:** Settings › About. If Permissions shows, tap it, grant what's missing in Android's page and come back. Open Privacy and Licences and scroll each with the dial.
+- **Expect:** "Photon 0.7.0" under the title. Permissions shows only while one is missing, naming them ("Contacts, microphone"), and opens Android's page for Photon; back in Photon the row has updated, and it goes once everything is granted. Granting Contacts there puts names on chats within a few seconds, and granting SMS lists the SMS chats, without restarting. Privacy and Licences are plain text pages with Back. Nothing opens a browser.
+
+#### ST5. First run *(needs a fresh install)*
+- **Do:** install on a phone that has never had Photon, or clear Photon's data (Android Settings › Apps › Photon › Storage › Clear storage). Clearing data loses the WhatsApp and Signal links, so both need pairing again. Open Photon. Press the back key. Tap Keep One Week. Clear data again and tap Keep Everything.
+- **Expect:** before the chat list, a page titled History with no Back: "Photon can keep all your messages, or only recent ones.", Keep Everything, Keep One Week, and "Change it in Settings › History." at the bottom. The back key does nothing. Tapping a row goes to the chat list, and Settings › History shows "1 week" (Per Chat "No limit") or "Everything". No permission dialog appears on this page. After pairing WhatsApp, the history that arrives matches the choice.
+- An updated install never sees this page, not even for a moment, and keeps its old limits.
+
+#### ST6. Permissions are asked when first needed
+- **Was:** every launch asked for microphone, SMS, contacts and notifications together while any was missing.
+- **Do:** on a fresh install (as ST5), go through first run to the chat list, then link WhatsApp or Signal. Back on the chat list, answer the dialogs. Open the platform picker and choose SMS. Open a chat's title › Add Contact and save. Record a voice note. Deny one of them, restart Photon, and look at Settings › About.
+- **Expect:** nothing is asked at launch. Notifications and contacts are asked together once a platform is linked and the chat list shows. SMS is asked when SMS is first chosen (or an SMS chat is opened from New message), and the SMS chats appear as soon as it's allowed. Saving a contact asks for contacts editing if it isn't allowed, and saves once it is; refusing shows "Save failed — check permissions." The microphone is asked on the first voice note, call or dictation. Nothing is asked twice by itself: a refused permission shows in Settings › About › Permissions instead.
+
 ### Pre-release fixes (rc.3)
 
 #### RP1. A voice note stopped at once
@@ -62,18 +95,18 @@ Each check has an id (A1, W3, …) so a result can be reported in one line, for 
 
 #### RP2. Pairing WhatsApp by code *(needs a re-pair)*
 - **Was:** asking for a pairing code after the QR page had opened failed, with a confusing error.
-- **Do:** Settings › Connections › WhatsApp › Reset, then on the pairing page choose the pairing code, enter your number, and enter the code on your phone (Linked devices › Link with phone number).
+- **Do:** Settings › WhatsApp › Unlink › UNLINK, then on the pairing page choose the pairing code, enter your number, and enter the code on your phone (Linked devices › Link with phone number).
 - **Expect:** a code appears and pairing completes. Offline, the page says why instead of doing nothing.
 
-#### RP3. Reset runs to the end
-- **Was:** Back during a reset's logout (up to 10s) could stop it half-way, and nothing showed it was working.
-- **Do:** Settings › Connections › a platform › Reset › RESET, and press Back at once.
-- **Expect:** Status reads "Resetting…" until it's done; the platform ends up Not linked whether or not you left the page, and your phone no longer lists Photon.
+#### RP3. Unlink runs to the end
+- **Was:** Back during an unlink's logout (up to 10s) could stop it half-way, and nothing showed it was working.
+- **Do:** Settings › WhatsApp or Signal › Unlink › UNLINK, and press Back at once.
+- **Expect:** the line under the platform's name reads "unlinking…" until it's done, with no rows; the platform ends up Not linked whether or not you left the page, and your phone no longer lists Photon.
 
-#### RP4. Storage limits ask before deleting
+#### RP4. History limits ask before deleting
 - **Was:** the limits cycled on a tap, so one tap too many went from 30 days to 1 and deleted history.
-- **Do:** Settings › Storage. Open Message History and pick a larger value, then a smaller one and press Back on the question, then a smaller one and DELETE. Same for Messages per Chat.
-- **Expect:** each row shows its value with a unit ("50 messages", "7 days") and opens a page of values, the current one marked. Larger applies at once; smaller asks first and Back keeps everything. After DELETE, within 5 minutes WhatsApp and Signal chats shrink to the limit, and their unread counts and previews still match what's left.
+- **Do:** Settings › History. Open Keep and pick a value that keeps more, then one that keeps less and press Back on the question, then one that keeps less and DELETE. Same for Per Chat. ([ST3](#st3-history-keep-and-per-chat) covers Everything.)
+- **Expect:** each row shows its value ("1 week", "50 messages") and opens a page of values, the current one marked. Keeping more applies at once; keeping less asks first and Back keeps everything. After DELETE, within 5 minutes WhatsApp and Signal chats shrink to the limit, and their unread counts and previews still match what's left.
 
 #### RP5. A quote follows its message
 - **Was:** a reply kept showing a quoted message's old text after it was edited, deleted for everyone, or had disappeared, until the chat was reopened.
@@ -88,7 +121,7 @@ Each check has an id (A1, W3, …) so a result can be reported in one line, for 
 #### RP7. Starting offline, and slow networks
 - **Was:** while offline the bridge started a new reconnect loop every 15 seconds, so its backoff never applied.
 - **Do:** restart the phone in airplane mode, open Photon, wait a minute, then turn airplane mode off. Also make a WhatsApp call (its media library was updated).
-- **Expect:** WhatsApp connects within about a minute of the network returning (Settings › Connections shows Connected), and the call connects with audio both ways.
+- **Expect:** WhatsApp connects within about a minute of the network returning (Settings shows WhatsApp as Connected), and the call connects with audio both ways.
 - `adb logcat -s GoBridge` shows `retrying in 5s`, then 10s, up to 1m, with no pile of `Error reconnecting` lines. No phone numbers appear in full in the bridge's lines (`…1234@s.whatsapp.net`).
 
 #### RP8. Dictation says why it stopped

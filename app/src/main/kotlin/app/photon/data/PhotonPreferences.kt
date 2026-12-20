@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.map
 internal val Context.dataStore: DataStore<Preferences> by preferencesDataStore("photon_prefs")
 
 /**
- * How notifications alert: Settings › Chat › Messages and Settings › Calls › Notifications each pick
+ * How notifications alert: Settings › Notifications › Messages and Calls each pick
  * one. Each level but [OFF] posts to its own channel (`PhotonApp`), because a
  * channel's sound, vibration and importance are fixed once it exists.
  *
@@ -128,7 +128,7 @@ enum class KeyboardStyle(val label: String) {
 }
 
 /**
- * Settings › Calls › Sounds: the ringback heard while calling and the
+ * Settings › Notifications › Call Tones: the ringback heard while calling and the
  * tone as a call ends, played by `CallTones`. Each set is synthesised by
  * `tools/call-tones/make_tones.py` into `res/raw/call_<set>_*.ogg`.
  */
@@ -183,6 +183,8 @@ class PhotonPreferences(private val context: Context) {
     private val maxMessagesKey = intPreferencesKey("max_messages")
     private val maxDaysKey = intPreferencesKey("max_days")
     private val historyCheckedKey = booleanPreferencesKey("history_checked")
+    private val firstPermissionsAskedKey = booleanPreferencesKey("first_permissions_asked")
+    private val smsPermissionAskedKey = booleanPreferencesKey("sms_permission_asked")
     // Messages keeps the key from when it was the one NOTIFICATIONS setting.
     private val messageLevelKey = stringPreferencesKey("notification_level")
     private val callLevelKey = stringPreferencesKey("call_level")
@@ -207,17 +209,31 @@ class PhotonPreferences(private val context: Context) {
     /** False on a new install until the first-run page (or Settings) has set a policy. */
     val historyChosen: Flow<Boolean> = context.dataStore.data.map { it[maxDaysKey] != null }
 
+    /** Whether notifications and contacts have been asked for; they're asked for once. */
+    val firstPermissionsAsked: Flow<Boolean> = context.dataStore.data.map { it[firstPermissionsAskedKey] == true }
+
+    /** Whether the SMS permissions have been asked for; they're asked for once. */
+    val smsPermissionAsked: Flow<Boolean> = context.dataStore.data.map { it[smsPermissionAskedKey] == true }
+
+    suspend fun setFirstPermissionsAsked() {
+        context.dataStore.edit { it[firstPermissionsAskedKey] = true }
+    }
+
+    suspend fun setSmsPermissionAsked() {
+        context.dataStore.edit { it[smsPermissionAskedKey] = true }
+    }
+
     /** The limits the platforms prune by ([HistoryPolicy.maxMessages], [HistoryPolicy.maxDays]). */
     val maxMessages: Flow<Int> = history.map { it.maxMessages }
     val maxDays: Flow<Int> = history.map { it.maxDays }
-    /** Settings › Chat › Messages: how message notifications alert. */
+    /** Settings › Notifications › Messages: how message notifications alert. */
     val messageLevel: Flow<NotificationLevel> = context.dataStore.data.map(::messageLevelOf)
 
-    /** Settings › Calls › Notifications: how ringing, missed and group-call notifications alert. */
+    /** Settings › Notifications › Calls: how ringing, missed and group-call notifications alert. */
     val callLevel: Flow<NotificationLevel> = context.dataStore.data.map {
         NotificationLevel.resolveCalls(it[callLevelKey], messageLevelOf(it))
     }
-    /** Settings › Calls › Sounds. */
+    /** Settings › Notifications › Call Tones. */
     val callSounds: Flow<CallSounds> = context.dataStore.data.map { CallSounds.resolve(it[callSoundsKey]) }
 
     suspend fun setCallSounds(value: CallSounds) {

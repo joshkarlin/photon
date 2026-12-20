@@ -1,8 +1,12 @@
 package app.photon.ui.contact
 
+import android.Manifest
 import android.content.ContentProviderOperation
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.ContactsContract
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -92,7 +96,7 @@ fun ContactScreen(
         }
     }
 
-    fun save() {
+    fun write() {
         saving = true
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
@@ -115,8 +119,21 @@ fun ContactScreen(
                 LocalContacts.get(context).invalidate()
             }
             saving = false
-            status = if (ok) "Saved." else "Save failed — check permissions."
+            status = if (ok) "Saved." else SAVE_FAILED
             if (ok) onBack()
+        }
+    }
+
+    // Saving is what needs WRITE_CONTACTS, so it's asked for here.
+    val writePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) write() else status = SAVE_FAILED
+    }
+
+    fun save() {
+        if (context.checkSelfPermission(Manifest.permission.WRITE_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
+            write()
+        } else {
+            writePermission.launch(Manifest.permission.WRITE_CONTACTS)
         }
     }
 
@@ -177,6 +194,8 @@ fun ContactScreen(
         )
     }
 }
+
+private const val SAVE_FAILED = "Save failed — check permissions."
 
 /**
  * Insert (or update) a system contact record. We use applyBatch so the

@@ -150,7 +150,7 @@ class SignalMessageReceiver(
     val state: StateFlow<String> = _state
 
     // Lifecycle. Every start() begins a new generation and a loop only runs
-    // while its generation is current, so "Refresh connection" (stop();
+    // while its generation is current, so Reconnect (stop();
     // start()) can never leave an old loop reconnecting next to the new one.
     // Guarded by lifecycleLock; @Volatile for the lock-free isCurrent() reads.
     private val lifecycleLock = Any()
@@ -192,7 +192,7 @@ class SignalMessageReceiver(
             running = true
             networkMonitor.start()
             val gen = ++generation
-            // A fresh start (including "Refresh connection") re-runs upkeep.
+            // A fresh start (including Reconnect) re-runs upkeep.
             lastMaintenanceAt = 0L
             val previous = receiveJob
             receiveJob = scope.launch {
@@ -266,7 +266,7 @@ class SignalMessageReceiver(
         val drained = runBlocking {
             withTimeoutOrNull(RESET_DRAIN_TIMEOUT_MS) { work.forEach { it.join() } } != null
         }
-        if (!drained) Log.w(TAG, "Reset: receiver work still running after ${RESET_DRAIN_TIMEOUT_MS}ms")
+        if (!drained) Log.w(TAG, "Unlink: receiver work still running after ${RESET_DRAIN_TIMEOUT_MS}ms")
         contactsSyncRequested = false
         storageMutes.reset()
         sessionPings.reset()
@@ -374,7 +374,7 @@ class SignalMessageReceiver(
                 if (authFailures >= SignalReconnect.AUTH_FAILURES_BEFORE_LOGOUT) {
                     Log.e(TAG, "Signal server rejected our credentials (HTTP 401/403) $authFailures times. " +
                         "This usually means the device was unlinked on the primary — stopping until " +
-                        "Photon is re-paired from Settings → Connections → Signal → RESET.")
+                        "Photon is unlinked and linked again from Settings › Signal › Unlink.")
                     markLoggedOut(gen)
                     return
                 }
@@ -396,7 +396,7 @@ class SignalMessageReceiver(
 
     /**
      * Credentials rejected: stop reconnecting and report "logged_out" (shown
-     * as NOT LINKED in settings). "Refresh connection" or a re-pair starts a
+     * as "Not linked" in Settings). Reconnect or a re-pair starts a
      * new generation.
      */
     private fun markLoggedOut(gen: Long) {
@@ -590,7 +590,7 @@ class SignalMessageReceiver(
 
     /**
      * Enforce the ephemeral message window (per-chat cap and max age from
-     * Settings → Chat). Called periodically by the Signal session alongside
+     * Settings › History). Called periodically by the Signal session alongside
      * [pruneMedia]; see SignalMessageDatabase.pruneMessages for the policy.
      */
     fun pruneMessages(maxPerConversation: Int, maxAgeDays: Int) {

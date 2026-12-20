@@ -14,7 +14,7 @@ internal data class ModelDownload(val url: String, val bytes: Long, val sha256: 
  * k2-fsa packages it for sherpa-onnx, plus the Silero voice activity detector
  * (MIT), which splits speech into phrases at each pause.
  *
- * It's downloaded from Settings › Chat › Dictation into [dir] and nothing is
+ * It's downloaded from Settings › Typing › Dictation into [dir] and nothing is
  * bundled, so Photon only carries it for people who turn dictation on.
  */
 internal object DictationModel {

@@ -11,7 +11,7 @@ import android.provider.Settings
  * notifications, so Photon needs two of Android's special permissions:
  * "display over other apps", to open the ringing page while the phone is in
  * use, and "full screen notifications", to show it over the lock screen.
- * Neither is on after install. Settings › Calls › Call Screen opens the
+ * Neither is on after install. Settings › Notifications › Call Screen opens the
  * missing one.
  */
 enum class CallScreenAccess(val value: String) {

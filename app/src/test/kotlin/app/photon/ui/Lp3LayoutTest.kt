@@ -14,7 +14,7 @@ import app.photon.ui.preview.ChatListSample
 import app.photon.ui.preview.DmThreadSample
 import app.photon.ui.preview.GroupThreadSample
 import app.photon.ui.preview.PreviewSamples
-import app.photon.ui.settings.SettingsScreen
+import app.photon.ui.settings.SettingsHomeSample
 import app.photon.ui.shared.CHAT_LIST_TAG
 import app.photon.ui.shared.ChatListFrame
 import app.photon.ui.shared.ChatListLayout
@@ -93,11 +93,11 @@ class Lp3LayoutTest {
     /** LightOS Settings: large labels at the margin, rows five units apart. */
     @Test
     fun menuRowsSitAtTheMarginFiveUnitsApart() {
-        rule.setContent { PhotonTheme { SettingsScreen(onBack = {}) } }
-        val connections = bounds("Connections")
-        val chat = bounds("Chat")
-        assertEquals(margin, connections.left, 0.5f)
-        assertEquals(5 * 360f / 27, chat.top - connections.top, 0.5f)
+        rule.setContent { PhotonTheme { SettingsHomeSample() } }
+        val whatsapp = bounds("WhatsApp")
+        val signal = bounds("Signal")
+        assertEquals(margin, whatsapp.left, 0.5f)
+        assertEquals(5 * 360f / 27, signal.top - whatsapp.top, 0.5f)
     }
 
     @Test

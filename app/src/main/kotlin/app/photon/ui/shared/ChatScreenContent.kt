@@ -73,7 +73,7 @@ import kotlinx.coroutines.launch
  * the LP3 thread ([MessageRow]); groups add the sender above each incoming
  * burst, as the LP2 group thread does.
  *
- * The input follows Settings › Chat: COMPOSE puts an inline bar under the
+ * The input follows Settings › Typing: COMPOSE puts an inline bar under the
  * thread, or (FULL SCREEN) a LightOS bottom bar whose compose action opens a
  * full-screen editor; KEYBOARD writes with the system keyboard or the LP3
  * keyboard, in either style.

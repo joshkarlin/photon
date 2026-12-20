@@ -19,6 +19,8 @@ import app.photon.ui.chat.ChatScreen
 import app.photon.ui.contact.ContactScreen
 import app.photon.ui.home.PlatformsScreen
 import app.photon.ui.newmessage.NewMessageScreen
+import app.photon.ui.permissions.FirstPermissionsEffect
+import app.photon.ui.permissions.rememberSmsPermission
 import app.photon.ui.call.CallActivity
 import app.photon.ui.settings.SettingsScreen
 import app.photon.ui.signal.SignalPairingScreen
@@ -43,6 +45,8 @@ fun PhotonNavGraph(
             launchSingleTop = true
         }
     }
+
+    val withSmsPermission = rememberSmsPermission()
 
     fun openChat(platform: Platform, jid: String) = navController.navigate(Routes.chat(platform, jid))
 
@@ -74,6 +78,7 @@ fun PhotonNavGraph(
                 },
             ),
         ) { backStackEntry ->
+            FirstPermissionsEffect()
             ChatListScreen(
                 filter = Routes.platformOf(backStackEntry.arguments?.getString("platform")),
                 onChat = ::openChat,
@@ -85,13 +90,16 @@ fun PhotonNavGraph(
         composable(Routes.PLATFORMS) {
             PlatformsScreen(
                 onPick = { filter ->
-                    lateralSwitch(
-                        pickedRoute(
-                            filter,
-                            whatsappState = Sessions.whatsapp?.bridge?.whatsappState?.value,
-                            signalLinked = Sessions.signal?.credentials?.isRegistered() == true,
-                        ),
-                    )
+                    val open = {
+                        lateralSwitch(
+                            pickedRoute(
+                                filter,
+                                whatsappState = Sessions.whatsapp?.bridge?.whatsappState?.value,
+                                signalLinked = Sessions.signal?.credentials?.isRegistered() == true,
+                            ),
+                        )
+                    }
+                    if (filter == Platform.SMS) withSmsPermission(open) else open()
                 },
                 onArchived = { navController.openArchived() },
                 onBack = { navController.popBackStack() },
@@ -189,7 +197,10 @@ fun PhotonNavGraph(
         }
         composable(Routes.NEW_MESSAGE) {
             NewMessageScreen(
-                onOpenChat = navController::openChatFromNewMessage,
+                onOpenChat = { platform, jid ->
+                    val open = { navController.openChatFromNewMessage(platform, jid) }
+                    if (platform == Platform.SMS) withSmsPermission(open) else open()
+                },
                 onBack = { navController.popBackStack() },
             )
         }
