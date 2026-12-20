@@ -118,10 +118,11 @@ func NewBridge(client *whatsmeow.Client, msgDB *sql.DB, dataDir string, log waLo
 func (b *Bridge) SetRetention(maxMessages, maxDays, mediaTTLMins int) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if maxMessages > 0 {
+	// 0 keeps everything; a negative value wasn't given, and leaves the limit.
+	if maxMessages >= 0 {
 		b.retention.MaxMessages = maxMessages
 	}
-	if maxDays > 0 {
+	if maxDays >= 0 {
 		b.retention.MaxDays = maxDays
 	}
 	if mediaTTLMins > 0 {

@@ -17,6 +17,7 @@ import app.photon.ui.call.CallScreenAccess
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
+import app.photon.data.HistoryPolicy
 import app.photon.data.CallSounds
 import app.photon.dictation.DictationInstall
 import app.photon.dictation.DictationInstaller
@@ -512,8 +513,8 @@ private fun StoragePage(onBack: () -> Unit) {
         maxMessages = maxMessages,
         maxDays = maxDays,
         onBack = onBack,
-        onSetMessages = { v -> scope.launch { prefs.setMaxMessages(v); syncRetention(bridge, v, maxDays) } },
-        onSetDays = { v -> scope.launch { prefs.setMaxDays(v); syncRetention(bridge, maxMessages, v) } },
+        onSetMessages = { v -> scope.launch { prefs.setHistory(HistoryPolicy(maxDays, v)); syncRetention(bridge, v, maxDays) } },
+        onSetDays = { v -> scope.launch { prefs.setHistory(HistoryPolicy(v, maxMessages)); syncRetention(bridge, maxMessages, v) } },
     )
 }
 

@@ -1,5 +1,8 @@
 package app.photon
 
+import app.photon.signal.db.SignalMessageDatabase
+import java.io.File
+import kotlinx.coroutines.runBlocking
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -21,8 +24,14 @@ class PhotonApp : Application() {
         DisplayNames.defaultCountry = deviceCountry(this)
         createNotificationChannels()
         val prefs = PhotonPreferences(this)
+        // Before the service starts a platform, which reads the history limits.
+        runBlocking { prefs.adoptHistoryFromBeforeChoice(existing = hasPlatformData()) }
         NotificationHelper.followLevels(prefs.messageLevel, prefs.callLevel, scope)
     }
+
+    // The WhatsApp bridge or Signal has run here before: an install from before this one.
+    private fun hasPlatformData(): Boolean =
+        File(filesDir, "messages.db").exists() || getDatabasePath(SignalMessageDatabase.DATABASE_NAME).exists()
 
     // Never called on a device; emulated runs (Robolectric) end each app here,
     // and its notification-level collector mustn't outlive it.

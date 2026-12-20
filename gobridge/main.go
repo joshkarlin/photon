@@ -95,8 +95,8 @@ func parseConfig(args []string) (bridgeConfig, error) {
 	fs := flag.NewFlagSet("gobridge", flag.ContinueOnError)
 	fs.StringVar(&cfg.dataDir, "data-dir", ".", "Path to data directory")
 	fs.StringVar(&cfg.logLevel, "log-level", "INFO", "Log level (DEBUG, INFO, WARN, ERROR)")
-	fs.IntVar(&cfg.retention.MaxMessages, "max-messages", 0, "Messages kept per chat (0 = default)")
-	fs.IntVar(&cfg.retention.MaxDays, "max-days", 0, "Days of history kept (0 = default)")
+	fs.IntVar(&cfg.retention.MaxMessages, "max-messages", -1, "Messages kept per chat (0 = no limit)")
+	fs.IntVar(&cfg.retention.MaxDays, "max-days", -1, "Days of history kept (0 = everything)")
 	fs.IntVar(&cfg.retention.MediaTTLMins, "media-ttl-mins", 0, "Minutes downloaded media is kept (0 = default)")
 	err := fs.Parse(args)
 	return cfg, err

@@ -16,8 +16,10 @@ func TestParseConfig_retention(t *testing.T) {
 		{"defaults", []string{"--data-dir", "/d"}, RetentionConfig{MaxMessages: 50, MaxDays: 7, MediaTTLMins: 5}},
 		{"user settings", []string{"--max-messages", "200", "--max-days", "30", "--media-ttl-mins", "10"},
 			RetentionConfig{MaxMessages: 200, MaxDays: 30, MediaTTLMins: 10}},
-		{"zero keeps the default", []string{"--max-messages", "0", "--max-days", "1"},
+		{"a limit not given keeps its default", []string{"--max-days", "1"},
 			RetentionConfig{MaxMessages: 50, MaxDays: 1, MediaTTLMins: 5}},
+		{"zero keeps everything", []string{"--max-messages", "0", "--max-days", "0"},
+			RetentionConfig{MaxMessages: 0, MaxDays: 0, MediaTTLMins: 5}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

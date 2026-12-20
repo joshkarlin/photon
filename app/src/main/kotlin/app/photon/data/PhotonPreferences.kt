@@ -149,10 +149,40 @@ enum class CallSounds(val label: String) {
     }
 }
 
+/**
+ * How much WhatsApp and Signal history Photon keeps on the phone: messages
+ * newer than [days] (0 = everything), and at most [perChat] in a chat (0 = no
+ * limit). Keeping everything has no per-chat limit, whatever is stored.
+ */
+data class HistoryPolicy(val days: Int, val perChat: Int) {
+    /** The age limit the platforms prune by; 0 keeps everything. */
+    val maxDays: Int get() = days
+
+    /** The per-chat limit the platforms prune by; 0 is no limit. */
+    val maxMessages: Int get() = if (days == 0) 0 else perChat
+
+    /** True when this keeps less than [other], so choosing it deletes history. */
+    fun keepsLessThan(other: HistoryPolicy): Boolean =
+        shorter(maxDays, other.maxDays) || shorter(maxMessages, other.maxMessages)
+
+    companion object {
+        /** A new install's policy until one is chosen. */
+        val EVERYTHING = HistoryPolicy(days = 0, perChat = 0)
+        val ONE_WEEK = HistoryPolicy(days = 7, perChat = 0)
+
+        /** What every install kept before the choice existed. */
+        val BEFORE_CHOICE = HistoryPolicy(days = 7, perChat = 50)
+
+        // 0 is unlimited, so it's the largest.
+        private fun shorter(limit: Int, than: Int): Boolean = limit != 0 && (than == 0 || limit < than)
+    }
+}
+
 class PhotonPreferences(private val context: Context) {
 
     private val maxMessagesKey = intPreferencesKey("max_messages")
     private val maxDaysKey = intPreferencesKey("max_days")
+    private val historyCheckedKey = booleanPreferencesKey("history_checked")
     // Messages keeps the key from when it was the one NOTIFICATIONS setting.
     private val messageLevelKey = stringPreferencesKey("notification_level")
     private val callLevelKey = stringPreferencesKey("call_level")
@@ -166,8 +196,20 @@ class PhotonPreferences(private val context: Context) {
     // Superseded by notification_level; read for migration, removed on the next write.
     private val legacyNotificationsKey = booleanPreferencesKey("notifications_enabled")
 
-    val maxMessages: Flow<Int> = context.dataStore.data.map { it[maxMessagesKey] ?: 50 }
-    val maxDays: Flow<Int> = context.dataStore.data.map { it[maxDaysKey] ?: 7 }
+    /** Settings › History. An install that hasn't chosen keeps everything. */
+    val history: Flow<HistoryPolicy> = context.dataStore.data.map {
+        HistoryPolicy(
+            days = it[maxDaysKey] ?: HistoryPolicy.EVERYTHING.days,
+            perChat = it[maxMessagesKey] ?: HistoryPolicy.EVERYTHING.perChat,
+        )
+    }
+
+    /** False on a new install until the first-run page (or Settings) has set a policy. */
+    val historyChosen: Flow<Boolean> = context.dataStore.data.map { it[maxDaysKey] != null }
+
+    /** The limits the platforms prune by ([HistoryPolicy.maxMessages], [HistoryPolicy.maxDays]). */
+    val maxMessages: Flow<Int> = history.map { it.maxMessages }
+    val maxDays: Flow<Int> = history.map { it.maxDays }
     /** Settings › Chat › Messages: how message notifications alert. */
     val messageLevel: Flow<NotificationLevel> = context.dataStore.data.map(::messageLevelOf)
 
@@ -188,12 +230,26 @@ class PhotonPreferences(private val context: Context) {
     val composeStyle: Flow<ComposeStyle> = context.dataStore.data.map { ComposeStyle.resolve(it[composeStyleKey]) }
     val keyboardStyle: Flow<KeyboardStyle> = context.dataStore.data.map { KeyboardStyle.resolve(it[keyboardStyleKey]) }
 
-    suspend fun setMaxMessages(value: Int) {
-        context.dataStore.edit { it[maxMessagesKey] = value }
+    suspend fun setHistory(policy: HistoryPolicy) {
+        context.dataStore.edit {
+            it[maxDaysKey] = policy.days
+            it[maxMessagesKey] = policy.perChat
+        }
     }
 
-    suspend fun setMaxDays(value: Int) {
-        context.dataStore.edit { it[maxDaysKey] = value }
+    /**
+     * Once per install, at startup: an install from before the history choice
+     * ([existing]) keeps the limits it had, including the old defaults it
+     * never stored. A new install stores nothing, so it's asked.
+     */
+    suspend fun adoptHistoryFromBeforeChoice(existing: Boolean) {
+        context.dataStore.edit {
+            if (it[historyCheckedKey] == true) return@edit
+            it[historyCheckedKey] = true
+            if (!existing) return@edit
+            if (it[maxDaysKey] == null) it[maxDaysKey] = HistoryPolicy.BEFORE_CHOICE.days
+            if (it[maxMessagesKey] == null) it[maxMessagesKey] = HistoryPolicy.BEFORE_CHOICE.perChat
+        }
     }
 
     /**
