@@ -65,23 +65,18 @@ class StyledTextTest {
         assertEquals("He $HIDDEN_SPOILER", formatContent(withoutSpoilers(ending)))
     }
 
+    /** A caption's styles start after its "[ image ] " label. */
     @Test
-    fun italicIsUnderlinedWithoutARealFace() {
-        fun spans(faces: MessageFaces) = styledText(
+    fun stylesLandOnTheirText() {
+        val spans = styledText(
             "[ image ] ab", 10,
             listOf(TextStyleRange(TextStyleKind.ITALIC, 0, 2), TextStyleRange(TextStyleKind.STRIKETHROUGH, 1, 9), TextStyleRange(TextStyleKind.BOLD, 0, 1)),
-            spoilersShown = false, quoteColor = Color.Gray, faces = faces,
+            spoilersShown = false, quoteColor = Color.Gray,
         ).spanStyles
 
-        val real = spans(MessageFaces(heavier = true, italic = true))
-        assertEquals(FontStyle.Italic, real[0].item.fontStyle)
-        assertEquals(10 to 12, real[0].start to real[0].end)
-        assertEquals(11 to 12, real[1].start to real[1].end)
-        assertEquals(FontWeight.Bold, real[2].item.fontWeight)
-
-        val plain = spans(MessageFaces(heavier = true, italic = false))
-        assertEquals(TextDecoration.Underline, plain[0].item.textDecoration)
-        assertEquals(TextDecoration.Underline + TextDecoration.LineThrough, plain.last().item.textDecoration)
-        assertEquals(11 to 12, plain.last().start to plain.last().end)
+        assertEquals(listOf(10 to 12, 11 to 12, 10 to 11), spans.map { it.start to it.end })
+        assertEquals(FontStyle.Italic, spans[0].item.fontStyle)
+        assertEquals(TextDecoration.LineThrough, spans[1].item.textDecoration)
+        assertEquals(FontWeight.Bold, spans[2].item.fontWeight)
     }
 }

@@ -32,7 +32,7 @@ sqlite3 /tmp/photon/app.db
 
 #### TF1. WhatsApp formatting
 - **Do:** from another phone, send Photon `*bold* _italic_ ~gone~ ` and a word in backticks, then a message with a "> " line and "- " lines. Send `*hello*` from Photon. Look at an older formatted message.
-- **Expect:** no markers. Bold is a real heavier weight, italic is slanted or, if the LP3 has no italic, underlined, code is monospace, the quoted line is grey and list lines start with "•". "5*3*2" and links with underscores are unchanged. The other phone shows "hello" in bold. Notifications and reply quotes show no markers.
+- **Expect:** no markers. Bold and italic are drawn, code is monospace, the quoted line is grey and list lines start with "•". "5*3*2" and links with underscores are unchanged. The other phone shows "hello" in bold. Notifications and reply quotes show no markers.
 
 #### TF2. Signal formatting and spoilers
 - **Do:** from another phone, send a Signal message with bold, italic and a spoiler (select text, then the format menu). Then edit it, and reply to it from Photon.
