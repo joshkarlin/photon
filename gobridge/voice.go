@@ -152,6 +152,12 @@ func (v *voiceCalls) attachAudio(vc *voiceCall) {
 func (v *voiceCalls) answer(callID string) error {
 	vc, err := v.get(callID)
 	if err != nil {
+		if c := v.b.calls.get(callID); c != nil && !c.answered {
+			// It still rings, but meowcaller couldn't take the offer (its
+			// key didn't decrypt, say).
+			v.b.log.Warnf("Voice: call %s rings but can't be answered here", callID)
+			return errors.New("this call can only be answered on your phone")
+		}
 		return err
 	}
 	if vc.call.IsVideo() {

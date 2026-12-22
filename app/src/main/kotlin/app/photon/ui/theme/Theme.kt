@@ -54,6 +54,9 @@ object PhotonGrid {
      */
     const val TOP_BAR_HEIGHT = 3f
 
+    /** Height of the call banner: a name over the call's state. */
+    const val CALL_BANNER_HEIGHT = 4f
+
     /** Height of a menu row, as LightOS Settings spaces its rows. */
     const val MENU_ROW_HEIGHT = 5f
 

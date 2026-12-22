@@ -64,7 +64,7 @@ sealed interface CallRequest {
  * bottom bar. It asks for the microphone before answering or calling. A
  * ringing page has no Back: LightOS shows no notification to answer from,
  * so it's ANSWER or DECLINE. Back from a call under way leaves it running;
- * the chat list's call line returns here. The page closes itself once the
+ * the call banner returns here. The page closes itself once the
  * call has ended.
  */
 @Composable
@@ -129,7 +129,7 @@ fun CallScreen(
     }
 
     // A ringing page closes when the call stops ringing (the caller gave up,
-    // or it was answered or declined elsewhere), or after a minute regardless.
+    // or it was answered or declined elsewhere), or after a while regardless.
     val ringing by (voice?.ringing ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyMap<String, String>()) }).collectAsState()
     val ring = action as? CallRequest.Ring
     var seenRinging by remember { mutableStateOf(false) }
@@ -181,6 +181,7 @@ fun CallScreen(
         }
         val decline = ringId?.let { id ->
             LightBarButton.Text(text = "DECLINE", onClick = {
+                voice?.stopRinging(id)
                 voice?.launch { decline(id, jid) }
                 onBack()
             })
@@ -250,8 +251,9 @@ internal fun elapsed(since: Long): String {
     return formatCallLength((now - since).coerceAtLeast(0))
 }
 
-// Longer than WhatsApp rings for: a ringing page never outlives its call.
-private const val RING_PAGE_TIMEOUT_MS = 60_000L
+// Longer than the bridge lets a call ring (ringTimeout, 75s), so the page
+// closes with its call and this only catches one whose end was never heard.
+private const val RING_PAGE_TIMEOUT_MS = 90_000L
 
 /** A call's length as m:ss, or h:mm:ss from an hour. */
 internal fun formatCallLength(millis: Long): String {

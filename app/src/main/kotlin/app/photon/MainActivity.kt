@@ -11,7 +11,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +26,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import app.photon.service.AppVisibility
 import app.photon.service.Sessions
 import app.photon.ui.call.CallActivity
+import app.photon.ui.call.CallBanner
 import app.photon.ui.call.CallRequest
 import androidx.navigation.compose.rememberNavController
 import app.photon.data.PhotonPreferences
@@ -76,12 +79,15 @@ class MainActivity : ComponentActivity() {
                     // A new install chooses its history before anything else: before
                     // a platform can be linked, and ahead of a notification's chat.
                     Launch.FIRST_RUN -> Box(page) { FirstRunScreen() }
-                    Launch.APP -> PhotonNavGraph(
-                        navController = rememberNavController(),
-                        deepLink = deepLink.value,
-                        onDeepLinkHandled = { deepLink.value = null },
-                        modifier = page,
-                    )
+                    Launch.APP -> Column(page) {
+                        CallBanner()
+                        PhotonNavGraph(
+                            navController = rememberNavController(),
+                            deepLink = deepLink.value,
+                            onDeepLinkHandled = { deepLink.value = null },
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                        )
+                    }
                 }
             }
         }
@@ -121,19 +127,19 @@ class MainActivity : ComponentActivity() {
         return super.dispatchKeyEvent(event)
     }
 
-    // A call ringing while Photon is open gets its ringing page, once per call:
-    // in use, Android shows a call's notification rather than its full-screen page.
-    private val ringPagesShown = mutableSetOf<String>()
-
+    // A ringing call gets its page each time Photon comes to the front: one
+    // left with the home button or lost to an unlock is what the user came
+    // back for. (In use, Android shows a call's notification rather than its
+    // full-screen page, and LightOS shows no notifications.)
     private fun openRingingCalls() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
+                val opened = mutableSetOf<String>()
                 snapshotFlow { Sessions.whatsapp?.voice }
                     .flatMapLatest { it?.ringing ?: flowOf(emptyMap()) }
                     .collect { ringing ->
-                        ringPagesShown.retainAll(ringing.keys)
                         for ((callId, jid) in ringing) {
-                            if (ringPagesShown.add(callId)) {
+                            if (opened.add(callId)) {
                                 startActivity(CallActivity.intent(this@MainActivity, jid, CallRequest.Ring(callId)))
                             }
                         }

@@ -54,6 +54,16 @@ class CallActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        inFront = true
+    }
+
+    override fun onPause() {
+        inFront = false
+        super.onPause()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -61,6 +71,10 @@ class CallActivity : ComponentActivity() {
     }
 
     companion object {
+        /** Whether a call page is on screen. */
+        @Volatile var inFront = false
+            private set
+
         /** Opens the call page for [jid]: answering, ringing, placing, or showing the call under way. */
         fun intent(context: Context, jid: String, request: CallRequest): Intent =
             Intent(context, CallActivity::class.java).apply {

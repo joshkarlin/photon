@@ -35,7 +35,7 @@ sqlite3 /tmp/photon/app.db
 3. [DI3](#di3-dictating-in-the-full-screen-editor) Dictating in the full-screen editor.
 4. [DI4](#di4-hiding-the-keyboard-and-clearing-the-draft) Hiding the keyboard and clearing the draft.
 5. [C7](#c7-a-ringing-call-has-no-back) A ringing call has no Back.
-6. [C8](#c8-the-chat-list-shows-a-call-under-way) The chat list shows a call under way, and returns to it.
+6. [C8](#c8-the-call-banner) to [C10](#c10-missed-calls-are-in-the-chat): the call banner, a ringing page coming back after an unlock, and missed calls in the chat (new in rc.5; C9 first).
 7. [U14](#u14-the-replys-x-is-full-size) The reply's X is full size.
 8. [RP1](#rp1-a-voice-note-stopped-at-once) to [RP8](#rp8-dictation-says-why-it-stopped): the pre-release fixes in rc.3, RP7 (starting offline) first.
 9. [CN1](#cn1-switching-between-wifi-and-mobile-data) Switching between WiFi and mobile data.
@@ -161,9 +161,22 @@ sqlite3 /tmp/photon/app.db
 - **Do:** have someone call your WhatsApp number. Look at the ringing page's top bar, and press the phone's back key if it has one.
 - **Expect:** no Back: only the caller's name on top, and DECLINE and ANSWER below. The back key does nothing.
 
-##### C8. The chat list shows a call under way
-- **Do:** on a call (one you placed and one you answered), press Back. Then, in a chat with someone else, tap the phone icon. Also leave a ringing page with the home button and open Photon.
-- **Expect:** the top of the chat list reads "on a call · <name> · m:ss", ticking ("calling <name>…" before they answer). Tapping it returns to the call page. The phone icon opens the call under way rather than a second call. A ringing call shows "incoming call · <name>", which opens the ringing page. The line goes when the call ends.
+##### C8. The call banner
+- **Was:** a ringing call's small line at the top of the chat list didn't show, and no other page had one.
+- **Do:** on a call (one you placed and one you answered), press Back, then open a chat and Settings. In a chat with someone else, tap the phone icon.
+- **Expect:** a banner at the top of every page: the name over "on a call · m:ss", ticking ("calling…" before they answer). Tapping it returns to the call page. The phone icon opens the call under way rather than a second call. The banner goes when the call ends. A ringing call's banner is black on white and says "incoming call"; it mostly shows for a moment, as the ringing page opens over it.
+
+##### C9. A ringing call comes back
+- **Was:** unlocking the phone while a call rang lost the ringing page, and opening Photon showed the normal chat list.
+- **Do:** have someone call your WhatsApp number, three times. (a) Phone locked: unlock it while it rings. (b) Press the menu button to leave the ringing page, then open Photon. (c) As (b), then tap DECLINE.
+- **Expect:** (a) the ringing page is back within about 2 seconds of unlocking. (b) Photon opens on the ringing page. (c) The page closes, the phone stops vibrating and the page doesn't return. ANSWER works after (a) and (b), with audio both ways.
+- (a) needs "display over other apps" (Settings › Notifications › Call Screen). `adb logcat -s PhotonService GoBridge` shows `Bringing back the ringing call's page`. If ANSWER says "this call can only be answered on your phone", look for `decrypt callKey failed` or `call rejected by server` from `GoBridge`.
+
+##### C10. Missed calls are in the chat
+- **Was:** missed WhatsApp calls weren't seen in the chat with the caller.
+- **Do:** have someone call and give up, once with the phone awake and once locked. Open their chat.
+- **Expect:** a centred "Missed voice call · <time>" in white for each, and the chat counted them unread. One line per call, within 75 seconds of the call starting to ring. A call answered on your other phone reads "Voice call" instead.
+- `adb logcat -s GoBridge` shows `Call offer …` and `Call terminate …`, or `Call … rang out with no terminate`.
 
 #### Layout
 

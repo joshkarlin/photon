@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import app.photon.data.model.BridgeEvent
+import app.photon.data.model.boolean
 import app.photon.data.model.string
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -61,7 +62,9 @@ class WhatsAppVoice internal constructor(
     private val _call = MutableStateFlow<VoiceCall?>(null)
     val call: StateFlow<VoiceCall?> = _call
 
-    // Calls ringing here that Photon can answer: call id to conversation.
+    // Calls ringing here that Photon can answer: call id to conversation. They
+    // come from call_incoming, which also vibrates the phone and opens the
+    // ringing page, so whatever rings can be reached from Photon's own pages.
     private val _ringing = MutableStateFlow<Map<String, String>>(emptyMap())
     val ringing: StateFlow<Map<String, String>> = _ringing
 
@@ -75,11 +78,13 @@ class WhatsAppVoice internal constructor(
     fun start() {
         if (started) return
         started = true
-        val states = bridge.subscribeLossless(setOf("voice_state"))
-        scope.launch { states.consumeEach { onState(it) } }
+        // One channel, so a call's end can't overtake its start.
+        val events = bridge.subscribeLossless(setOf("voice_state", "call_incoming", "call_ended", "call_missed"))
+        scope.launch { events.consumeEach { if (it.type == "voice_state") onState(it) else onRinging(it) } }
         // A bridge that stops mid-call takes the call with it.
         scope.launch {
             bridge.isConnected.collect { connected ->
+                if (!connected) _ringing.value = emptyMap()
                 if (!connected && _call.value.let { it != null && it.phase != CallPhase.ENDED }) end("Call dropped")
             }
         }
@@ -107,7 +112,7 @@ class WhatsAppVoice internal constructor(
     private suspend fun answerNow(callId: String, conversationJid: String): Boolean {
         if (_call.value.let { it != null && it.phase != CallPhase.ENDED }) return false
         NotificationHelper.cancelIncomingCall(context, conversationJid)
-        _ringing.value -= callId
+        stopRinging(callId)
         begin(VoiceCall(callId, conversationJid, outgoing = false, phase = CallPhase.CONNECTING))
             ?: return false
         return request { bridge.voiceRequest("voice_answer", callId) }
@@ -116,13 +121,16 @@ class WhatsAppVoice internal constructor(
     /** Decline a ringing call: WhatsApp stops ringing everywhere. */
     suspend fun decline(callId: String, conversationJid: String): Unit = withContext(NonCancellable) {
         NotificationHelper.cancelIncomingCall(context, conversationJid)
-        _ringing.value -= callId
+        stopRinging(callId)
         try {
             bridge.voiceRequest("voice_reject", callId).string("error")?.let { Log.w(TAG, "Decline failed: $it") }
         } catch (e: Exception) {
             Log.w(TAG, "Decline failed", e)
         }
     }
+
+    /** [callId] no longer rings here. A page that declines calls this before it closes, or the call would reopen it. */
+    fun stopRinging(callId: String) = _ringing.update { it - callId }
 
     /** Call a person ([jid], their phone JID). */
     suspend fun place(jid: String): Boolean = withContext(NonCancellable) {
@@ -216,19 +224,27 @@ class WhatsAppVoice internal constructor(
         return true
     }
 
+    private fun onRinging(evt: BridgeEvent) {
+        val id = evt.string("call_id") ?: return
+        if (evt.type != "call_incoming") {
+            stopRinging(id)
+        } else if (evt.boolean("answerable") == true) {
+            evt.string("conversation_jid")?.let { jid -> _ringing.update { it + (id to jid) } }
+        }
+    }
+
     internal fun onState(evt: BridgeEvent) {
         val id = evt.string("call_id") ?: return
         val state = evt.string("state")
-        // Only an end stops a call ringing: meowcaller may start its media
-        // (connecting, even active) while it still rings.
         val current = _call.value
         // An outgoing call reports "ringing" too, once the far end rings.
         val ours = current != null && current.outgoing &&
             (current.callId == id || (current.callId.isEmpty() && evt.string("conversation_jid") == current.conversationJid))
-        when (state) {
-            "ringing" -> if (ours) _call.update { c -> if (c != null && c.phase != CallPhase.ENDED) c.copy(farEndRinging = true) else c }
-                else evt.string("conversation_jid")?.let { _ringing.value += id to it }
-            "ended" -> _ringing.value -= id
+        // Only that: a call ringing here is followed by its own events
+        // ([onRinging]), as meowcaller drops one it can't take (a server
+        // error) and may start one's media while it rings on.
+        if (state == "ringing" && ours) {
+            _call.update { c -> if (c != null && c.phase != CallPhase.ENDED) c.copy(farEndRinging = true) else c }
         }
         if (current == null) return
         // An outgoing call's events can come before the bridge's reply names it.

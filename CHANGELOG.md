@@ -27,7 +27,9 @@ No re-pair is needed.
 
 **Calls**
 - A ringing call has no Back: it stays until you answer or decline.
-- While a call rings or is under way, the top of the chat list shows it, and a tap returns to it.
+- While a call rings or is under way, a banner at the top of every Photon page shows it, and a tap returns to it.
+- A ringing call's page comes back when you unlock the phone or open Photon.
+- A missed WhatsApp call is recorded in its chat even if WhatsApp never says the call ended, and missed calls stand out in the thread.
 
 **Fixes**
 - Stopping a voice note straight after starting it no longer crashes Photon.

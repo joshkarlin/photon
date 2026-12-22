@@ -10,7 +10,7 @@ import app.photon.chat.ChatBackend
 import app.photon.data.model.Conversation
 import app.photon.data.model.Platform
 import app.photon.service.Sessions
-import app.photon.ui.call.rememberCallLine
+import app.photon.ui.call.hasCallBanner
 import app.photon.ui.shared.ChatListContent
 import app.photon.ui.shared.ChatListFrame
 import app.photon.ui.whatsapp.WhatsAppSyncStatus
@@ -49,7 +49,7 @@ internal fun ChatListScreen(
             onFilter = onSwitch,
             onSettings = onSettings,
             onNewMessage = onNewMessage,
-            call = rememberCallLine(),
+            callBanner = hasCallBanner(),
         ),
         chats = listed,
         all = all,

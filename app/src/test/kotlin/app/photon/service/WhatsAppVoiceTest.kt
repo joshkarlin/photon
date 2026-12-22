@@ -93,6 +93,13 @@ class WhatsAppVoiceTest {
         """{"type":"voice_state","payload":{"call_id":"$callId","conversation_jid":"$alice","state":"$state","reason":"$reason"}}""",
     )
 
+    private fun rings(callId: String, answerable: Boolean = true) = bridgePrints(
+        """{"type":"call_incoming","payload":{"call_id":"$callId","conversation_jid":"$alice","answerable":$answerable}}""",
+    )
+
+    private fun stops(callId: String, type: String) =
+        bridgePrints("""{"type":"$type","payload":{"call_id":"$callId","conversation_jid":"$alice"}}""")
+
     private suspend fun awaitPhase(phase: CallPhase) = withTimeout(3_000) { voice.call.first { it?.phase == phase } }
 
     /** Answers CALL1 and replies to the answer request. */
@@ -211,11 +218,27 @@ class WhatsAppVoiceTest {
 
     @Test
     fun ringingCallsAreTrackedUntilTheyStop() = runBlocking {
-        state("R1", "ringing")
+        rings("R1")
         withTimeout(3_000) { voice.ringing.first { "R1" in it } }
         assertEquals(alice, voice.ringing.value["R1"])
-        state("R1", "ended", "timeout")
+        stops("R1", "call_missed")
         withTimeout(3_000) { voice.ringing.first { "R1" !in it } }
+        Unit
+    }
+
+    /** meowcaller giving up on a call (a server error) doesn't stop the phone ringing, so it stays reachable. */
+    @Test
+    fun aCallTheLibraryDropsStillRings() = runBlocking {
+        rings("R4")
+        withTimeout(3_000) { voice.ringing.first { "R4" in it } }
+        state("R4", "ended", "server:500")
+        rings("VIDEO", answerable = false)
+        rings("R5")
+        withTimeout(3_000) { voice.ringing.first { "R5" in it } }
+        assertEquals(setOf("R4", "R5"), voice.ringing.value.keys)
+        // A bridge that stops takes its ringing calls with it.
+        bridgeOut.close()
+        withTimeout(3_000) { voice.ringing.first { it.isEmpty() } }
         Unit
     }
 
@@ -269,7 +292,7 @@ class WhatsAppVoiceTest {
 
     @Test
     fun mediaStartingWhileItRingsKeepsItRinging() = runBlocking {
-        state("R2", "ringing")
+        rings("R2")
         withTimeout(3_000) { voice.ringing.first { "R2" in it } }
         state("R2", "connecting")
         state("R2", "active")
@@ -294,9 +317,9 @@ class WhatsAppVoiceTest {
 
     @Test
     fun aCallAnsweredOnThePhoneStopsRingingHere() = runBlocking {
-        state("R3", "ringing")
+        rings("R3")
         withTimeout(3_000) { voice.ringing.first { "R3" in it } }
-        state("R3", "ended", "accepted_elsewhere")
+        stops("R3", "call_ended")
         withTimeout(3_000) { voice.ringing.first { "R3" !in it } }
         assertEquals("Answered on another device", WhatsAppVoice.endReasonText("accepted_elsewhere"))
     }

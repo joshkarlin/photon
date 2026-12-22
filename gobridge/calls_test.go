@@ -378,3 +378,73 @@ func TestCall_declinedInPhotonIsNotMissed(t *testing.T) {
 		t.Errorf("unread = %d, want 0", got)
 	}
 }
+
+// A call whose end never arrives still stops ringing and leaves its row.
+func TestCall_ringsOutWithoutATerminate(t *testing.T) {
+	b := newClientBridge(t)
+	sent := captureEvents(b)
+	b.HandleEvent(&events.CallOffer{BasicCallMeta: callMeta("c1", caller, caller), Data: voiceOffer()})
+
+	b.callRangOut("c1")
+	// The terminate turning up late changes nothing.
+	b.HandleEvent(&events.CallTerminate{BasicCallMeta: callMeta("c1", caller, caller)})
+
+	if _, text, _ := callRow(t, b, "c1"); text != "Missed voice call" {
+		t.Errorf("text = %q", text)
+	}
+	if n := len(sent.ofType("call_missed")); n != 1 {
+		t.Errorf("call_missed sent %d times, want 1", n)
+	}
+	if got := unreadCount(t, b, caller.String()); got != 1 {
+		t.Errorf("unread = %d, want 1", got)
+	}
+}
+
+func TestCall_anAnsweredCallDoesntRingOut(t *testing.T) {
+	b := newClientBridge(t)
+	sent := captureEvents(b)
+	b.HandleEvent(&events.CallOffer{BasicCallMeta: callMeta("c1", caller, caller), Data: voiceOffer()})
+	b.callAnsweredHere("c1")
+	b.callRangOut("c1")
+	if n := len(sent.ofType("call_missed")); n != 0 {
+		t.Error("an answered call rang out as missed")
+	}
+}
+
+func TestCall_terminateSayingAnsweredElsewhereIsNotMissed(t *testing.T) {
+	b := newClientBridge(t)
+	sent := captureEvents(b)
+	b.HandleEvent(&events.CallOffer{BasicCallMeta: callMeta("c1", caller, caller), Data: voiceOffer()})
+	b.HandleEvent(&events.CallTerminate{BasicCallMeta: callMeta("c1", caller, caller), Reason: "accepted_elsewhere"})
+	if _, text, status := callRow(t, b, "c1"); text != "Voice call" || status != "read" {
+		t.Errorf("row = (%q, %s)", text, status)
+	}
+	if n := len(sent.ofType("call_missed")); n != 0 {
+		t.Error("a call answered on the phone was reported missed")
+	}
+}
+
+// An offer that arrives already over goes in the chat without ringing.
+func TestCall_offerAlreadyOver(t *testing.T) {
+	b := newClientBridge(t)
+	sent := captureEvents(b)
+	over := voiceOffer()
+	over.Attrs = waBinary.Attrs{"is_call_ended": "1"}
+	b.HandleEvent(&events.CallOffer{BasicCallMeta: callMeta("c1", caller, caller), Data: over})
+	if n := len(sent.ofType("call_incoming")); n != 0 {
+		t.Error("a call already over rang")
+	}
+	if _, text, _ := callRow(t, b, "c1"); text != "Missed voice call" {
+		t.Errorf("text = %q", text)
+	}
+
+	elsewhere := voiceOffer()
+	elsewhere.Attrs = waBinary.Attrs{"is_call_ended": "1", "terminate_reason": "accepted_elsewhere"}
+	b.HandleEvent(&events.CallOffer{BasicCallMeta: callMeta("c2", caller, caller), Data: elsewhere})
+	if _, text, _ := callRow(t, b, "c2"); text != "Voice call" {
+		t.Errorf("answered elsewhere: text = %q", text)
+	}
+	if n := len(sent.ofType("call_missed")); n != 1 {
+		t.Errorf("call_missed sent %d times, want 1", n)
+	}
+}

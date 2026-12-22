@@ -1,6 +1,7 @@
 package app.photon.ui.call
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -12,9 +13,7 @@ import app.photon.service.CallPhase
 import app.photon.service.VoiceCall
 import app.photon.ui.RegisterComposeHostActivity
 import app.photon.ui.preview.PreviewSamples
-import app.photon.ui.shared.CALL_LINE_TAG
 import app.photon.ui.shared.CHAT_LIST_TAG
-import app.photon.ui.shared.CallLine
 import app.photon.ui.shared.ChatListFrame
 import app.photon.ui.shared.ChatListLayout
 import app.photon.ui.theme.PhotonTheme
@@ -32,7 +31,7 @@ import kotlin.test.assertTrue
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w360dp-h413dp-xxhdpi")
-class CallLineTest {
+class CallBannerTest {
     private val rule = createAndroidComposeRule<ComponentActivity>()
 
     @get:Rule val rules: RuleChain = RuleChain.outerRule(RegisterComposeHostActivity()).around(rule)
@@ -41,34 +40,38 @@ class CallLineTest {
         VoiceCall(callId = "c1", conversationJid = "447700900001@s.whatsapp.net", outgoing = outgoing, phase = phase)
 
     @Test
-    fun theLineSaysWhatTheCallIsDoing() {
-        assertEquals("incoming call · Alice", callLineText(null, "Alice", null))
-        assertEquals("calling Alice…", callLineText(call(CallPhase.CALLING, outgoing = true), "Alice", null))
-        assertEquals("calling Alice…", callLineText(call(CallPhase.CONNECTING, outgoing = true), "Alice", null))
-        assertEquals("on a call · Alice", callLineText(call(CallPhase.CONNECTING), "Alice", null))
-        assertEquals("on a call · Alice · 2:14", callLineText(call(CallPhase.ACTIVE, outgoing = true), "Alice", "2:14"))
+    fun theBannerSaysWhatTheCallIsDoing() {
+        assertEquals("incoming call", callBannerState(null, null))
+        assertEquals("calling…", callBannerState(call(CallPhase.CALLING, outgoing = true), null))
+        assertEquals("calling…", callBannerState(call(CallPhase.CONNECTING, outgoing = true), null))
+        assertEquals("on a call", callBannerState(call(CallPhase.CONNECTING), null))
+        assertEquals("on a call · 2:14", callBannerState(call(CallPhase.ACTIVE, outgoing = true), "2:14"))
     }
 
-    /** The line takes the empty top-bar height, so the list doesn't move, and a tap opens the call. */
+    /** The banner takes the list's empty top-bar height's place, fits a long name, and opens the call. */
     @Test
-    fun theCallLineSitsAboveTheListAndOpensTheCall() {
+    fun theBannerSitsAboveTheListAndOpensTheCall() {
         var opened = false
-        val call = CallLine("on a call · Alice · 2:14") { opened = true }
         rule.setContent {
             PhotonTheme {
-                ChatListLayout(
-                    frame = ChatListFrame.Main("All Chats", call = call),
-                    conversations = PreviewSamples.conversations,
-                    platformOf = PreviewSamples::platformOf,
-                    onChat = {},
-                )
+                Column {
+                    CallBannerLayout("Alexandra Featherstonehaugh-Cholmondeley", "incoming call", ringing = true) { opened = true }
+                    ChatListLayout(
+                        frame = ChatListFrame.Main("All Chats", callBanner = true),
+                        conversations = PreviewSamples.conversations,
+                        platformOf = PreviewSamples::platformOf,
+                        onChat = {},
+                    )
+                }
             }
         }
         val list = rule.onNodeWithTag(CHAT_LIST_TAG).getBoundsInRoot()
-        val line = rule.onNodeWithTag(CALL_LINE_TAG).getBoundsInRoot()
-        assertEquals(line.bottom, list.top)
-        assertEquals(120f / 3, line.bottom.value, 0.5f) // 3 units of 40px at 3x
-        rule.onNodeWithText("on a call · Alice · 2:14").performClick()
+        val banner = rule.onNodeWithTag(CALL_BANNER_TAG).getBoundsInRoot()
+        assertEquals(banner.bottom, list.top)
+        assertEquals(160f / 3, banner.bottom.value, 0.5f) // 4 units of 40px at 3x
+        val state = rule.onNodeWithText("incoming call", useUnmergedTree = true).getBoundsInRoot()
+        assertTrue(state.bottom <= banner.bottom)
+        rule.onNodeWithTag(CALL_BANNER_TAG).performClick()
         assertTrue(opened)
     }
 

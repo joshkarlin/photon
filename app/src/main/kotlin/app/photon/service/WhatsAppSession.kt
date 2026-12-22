@@ -75,6 +75,11 @@ class WhatsAppSession internal constructor(
                 launch { notify(events) }
                 launch { followUpdateNeeded() }
                 launch { followVisibility() }
+                launch {
+                    returnToRingingCall(context, voice.ringing, inFront = { CallActivity.inFront }) { callId, jid ->
+                        CallActivity.openRinging(context, jid, callId)
+                    }
+                }
                 try {
                     bridge.connect()
                 } catch (e: Exception) {

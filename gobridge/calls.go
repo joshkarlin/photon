@@ -21,6 +21,12 @@ import (
 // pendingCallTTL bounds how long an offer with no terminate is remembered.
 const pendingCallTTL = 10 * time.Minute
 
+// ringTimeout is when a call still ringing counts as missed. WhatsApp stops
+// ringing within about a minute, but the terminate that says so can be lost
+// (the socket was being replaced, say), and the call must still end here and
+// leave its missed-call row. Past the notification's own limit.
+const ringTimeout = 75 * time.Second
+
 // pendingCall is a call that has rung and not yet ended.
 type pendingCall struct {
 	chatJID    string
@@ -92,14 +98,32 @@ func (t *callTracker) markAnswered(id string) bool {
 	return true
 }
 
-// end forgets a call and remembers that it ended.
-func (t *callTracker) end(id string) {
+// end forgets a call and remembers that it ended; false if it already had.
+func (t *callTracker) end(id string) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	return t.endLocked(id)
+}
+
+// endRinging is end for a call nobody has answered; nil if there's none.
+func (t *callTracker) endRinging(id string) *pendingCall {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	c := t.calls[id]
+	if c == nil || c.answered {
+		return nil
+	}
+	t.endLocked(id)
+	return c
+}
+
+func (t *callTracker) endLocked(id string) bool {
+	_, live := t.calls[id]
 	delete(t.calls, id)
 	if t.ended != nil {
 		t.ended[id] = time.Now()
 	}
+	return live
 }
 
 // offerIsVideo reports whether an <offer> node describes a video call: video
@@ -235,7 +259,11 @@ func (b *Bridge) handleCallEvent(evt interface{}) {
 	case *events.CallOffer:
 		video := offerIsVideo(v.Data)
 		group := !v.GroupJID.IsEmpty() || offerIsGroup(v.Data)
-		b.callOffered(v.BasicCallMeta, video, group, !video && !group && offerIsLive(v.Data), "offer")
+		if v.Data != nil && !offerIsLive(v.Data) {
+			b.callAlreadyOver(v.BasicCallMeta, video, group, v.Data.AttrGetter().OptionalString("terminate_reason"))
+			return
+		}
+		b.callOffered(v.BasicCallMeta, video, group, !video && !group, "offer")
 	case *events.CallOfferNotice:
 		b.callOffered(v.BasicCallMeta, v.Media == "video", v.Type == "group" || !v.GroupJID.IsEmpty(), false, "offer_notice")
 	case *events.CallPreAccept:
@@ -266,8 +294,39 @@ func (b *Bridge) logCall(kind string, meta types.BasicCallMeta, extra string) {
 
 func (b *Bridge) callOffered(meta types.BasicCallMeta, isVideo, isGroupCall, answerable bool, kind string) {
 	b.logCall(kind, meta, "")
+	c := b.newPendingCall(meta, isVideo, isGroupCall, answerable)
+	if c == nil || !b.calls.add(meta.CallID, c) {
+		return
+	}
+	b.BroadcastEvent("call_incoming", CallIncomingEvent{
+		ConversationJID:  c.chatJID,
+		ConversationName: c.chatName.name,
+		CallerJID:        c.senderJID,
+		CallerName:       c.callerName,
+		IsVideo:          c.isVideo,
+		CallID:           meta.CallID,
+		IsGroup:          c.isGroup,
+		Answerable:       c.answerable,
+	})
+	time.AfterFunc(ringTimeout, func() { b.callRangOut(meta.CallID) })
+}
+
+// callAlreadyOver records a call whose offer arrived with its end on it (one
+// from while Photon was offline, say): it goes in the chat without ringing.
+func (b *Bridge) callAlreadyOver(meta types.BasicCallMeta, isVideo, isGroupCall bool, reason string) {
+	c := b.newPendingCall(meta, isVideo, isGroupCall, false)
+	// A call already ringing here just ends.
+	if c != nil {
+		b.calls.add(meta.CallID, c)
+	}
+	b.callEnded(meta, "ended offer", reason)
+}
+
+// newPendingCall describes a call from its stanza; nil for one the user
+// placed from another device.
+func (b *Bridge) newPendingCall(meta types.BasicCallMeta, isVideo, isGroupCall, answerable bool) *pendingCall {
 	if b.isOwnUser(meta.CallCreator) || b.isOwnUser(meta.CallCreatorAlt) {
-		return // a call the user placed from another device
+		return nil
 	}
 	chat := b.callChat(meta)
 	caller := b.callerJID(meta)
@@ -284,19 +343,20 @@ func (b *Bridge) callOffered(meta types.BasicCallMeta, isVideo, isGroupCall, ans
 		seen:       time.Now(),
 	}
 	c.callerName = b.callerName(chat, caller, c.chatName)
-	if !b.calls.add(meta.CallID, c) {
+	return c
+}
+
+// callRangOut ends a call that rang for ringTimeout with no word of its end.
+func (b *Bridge) callRangOut(callID string) {
+	c := b.calls.endRinging(callID)
+	if c == nil {
 		return
 	}
-	b.BroadcastEvent("call_incoming", CallIncomingEvent{
-		ConversationJID:  c.chatJID,
-		ConversationName: c.chatName.name,
-		CallerJID:        c.senderJID,
-		CallerName:       c.callerName,
-		IsVideo:          c.isVideo,
-		CallID:           meta.CallID,
-		IsGroup:          c.isGroup,
-		Answerable:       c.answerable,
-	})
+	b.log.Infof("Call %s rang out with no terminate; recording it as missed", callID)
+	if b.voice != nil {
+		b.voice.forget(callID)
+	}
+	b.callMissed(callID, c)
 }
 
 // callAccepted: the call was answered — on another of the user's devices for a
@@ -341,7 +401,9 @@ func (b *Bridge) callDeclinedHere(callID string) {
 	if c == nil {
 		return
 	}
-	b.calls.end(callID)
+	if !b.calls.end(callID) {
+		return
+	}
 	b.recordCall(callID, c, callDeclined)
 	b.BroadcastEvent("call_ended", CallEndedEvent{ConversationJID: c.chatJID, CallID: callID})
 }
@@ -361,8 +423,15 @@ func (b *Bridge) callEnded(meta types.BasicCallMeta, kind, reason string) {
 	if c.isGroup && !fromOwn && !b.sameUser(meta.From, meta.CallCreator) && !b.sameUser(meta.From, meta.CallCreatorAlt) {
 		return
 	}
-	b.calls.end(meta.CallID)
+	if !b.calls.end(meta.CallID) {
+		return // it rang out meanwhile
+	}
 
+	// The accept from the user's phone can be lost; the terminate says so too.
+	if reason == "accepted_elsewhere" && !c.answered {
+		c.answered = true
+		b.recordCall(meta.CallID, c, callAnswered)
+	}
 	declined := kind == "reject" && fromOwn
 	if c.answered || declined {
 		if declined {
@@ -376,7 +445,12 @@ func (b *Bridge) callEnded(meta types.BasicCallMeta, kind, reason string) {
 		return
 	}
 
-	if b.recordCall(meta.CallID, c, callMissed) {
+	b.callMissed(meta.CallID, c)
+}
+
+// callMissed records a missed call in its chat, unread, and announces it.
+func (b *Bridge) callMissed(callID string, c *pendingCall) {
+	if b.recordCall(callID, c, callMissed) {
 		b.IncrementUnread(c.chatJID)
 	}
 	b.BroadcastEvent("call_missed", CallMissedEvent{
@@ -386,7 +460,7 @@ func (b *Bridge) callEnded(meta types.BasicCallMeta, kind, reason string) {
 		CallerName:       c.callerName,
 		IsVideo:          c.isVideo,
 		IsGroup:          c.isGroup,
-		CallID:           meta.CallID,
+		CallID:           callID,
 	})
 }
 

@@ -120,6 +120,9 @@ internal fun isPlaceholder(msg: Message): Boolean {
 
 internal fun isCall(msg: Message): Boolean = msg.contentType == "call"
 
+/** Both platforms store a call row's outcome as its text. */
+internal fun isMissedCall(msg: Message): Boolean = isCall(msg) && msg.textBody.orEmpty().startsWith("Missed")
+
 /** A centred informational line, such as a disappearing-messages change. */
 internal fun isSystem(msg: Message): Boolean = msg.contentType == ContentTypes.SYSTEM
 
@@ -365,7 +368,8 @@ fun SystemRow(msg: Message) {
 
 /**
  * A call log entry: one centred line, e.g. "Missed voice call · 14:02". No
- * reply or reaction; long-press offers delete only. A tap calls back
+ * reply or reaction; long-press offers delete only. A missed call is drawn in
+ * the content colour, so it stands out from the thread's grey details. A tap calls back
  * ([onClick]) where the chat can be called.
  */
 @Composable
@@ -373,7 +377,7 @@ fun CallRow(msg: Message, onClick: (() -> Unit)? = null, onLongPress: (() -> Uni
     LightText(
         text = "${formatContent(msg)} · ${formatMessageTime(msg.timestamp)}",
         variant = LightTextVariant.Detail,
-        lighten = true,
+        lighten = !isMissedCall(msg),
         align = TextAlign.Center,
         modifier = Modifier
             .fillMaxWidth()

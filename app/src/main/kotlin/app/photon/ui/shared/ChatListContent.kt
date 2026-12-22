@@ -44,11 +44,6 @@ import com.thelightphone.sdk.ui.lightClickable
  * What frames a chat list: the main list's bottom bar, or a secondary
  * page's top bar.
  */
-/** A call ringing or under way, as the main list's top line: [text], and [onClick] opens it. */
-data class CallLine(val text: String, val onClick: () -> Unit)
-
-internal const val CALL_LINE_TAG = "callLine"
-
 sealed interface ChatListFrame {
     /**
      * The main list, as LightOS Messages: no top bar (its height is left
@@ -56,15 +51,15 @@ sealed interface ChatListFrame {
      * scrolls, with Settings on the left as in LightOS Calendar and
      * Weather, the [filter] in the middle ("All Chats", "Signal"; tapping
      * it calls [onFilter]), and New message on the right (none when
-     * [onNewMessage] is null). While a call rings or is under way, its
-     * [call] line fills the empty top-bar height.
+     * [onNewMessage] is null). While the call banner is above it
+     * ([callBanner]), the list starts right under that.
      */
     data class Main(
         val filter: String,
         val onFilter: (() -> Unit)? = null,
         val onSettings: (() -> Unit)? = null,
         val onNewMessage: (() -> Unit)? = null,
-        val call: CallLine? = null,
+        val callBanner: Boolean = false,
     ) : ChatListFrame
 
     /**
@@ -170,22 +165,7 @@ internal fun ChatListLayout(
     ) {
         when (frame) {
             is ChatListFrame.Main -> {
-                val call = frame.call
-                if (call == null) {
-                    Spacer(Modifier.height(PhotonGrid.TOP_BAR_HEIGHT.gridUnitsAsDp()))
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(PhotonGrid.TOP_BAR_HEIGHT.gridUnitsAsDp())
-                            .testTag(CALL_LINE_TAG)
-                            .lightClickable(onClick = call.onClick)
-                            .padding(horizontal = PhotonGrid.MARGIN.gridUnitsAsDp()),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        LightText(call.text, variant = LightTextVariant.Detail, align = TextAlign.Center, maxLines = 1)
-                    }
-                }
+                if (!frame.callBanner) Spacer(Modifier.height(PhotonGrid.TOP_BAR_HEIGHT.gridUnitsAsDp()))
             }
             is ChatListFrame.Page -> LightTopBar(
                 leftButton = backButton(frame.onBack),
