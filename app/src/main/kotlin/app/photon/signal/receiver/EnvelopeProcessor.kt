@@ -4,7 +4,9 @@ import android.util.Log
 import app.photon.signal.EnvelopeRetryTracker
 import app.photon.signal.SignalMessageReceiver
 import app.photon.signal.SignalMessageSender
+import app.photon.signal.SignalNames
 import app.photon.signal.envelopeRetryKey
+import app.photon.signal.withMentionNames
 import org.signal.libsignal.metadata.ProtocolDuplicateMessageException
 import org.signal.libsignal.metadata.ProtocolException
 import org.signal.libsignal.protocol.SignalProtocolAddress
@@ -37,6 +39,7 @@ internal class EnvelopeProcessor(
     private val syncMessages: SyncMessageHandler,
     private val calls: CallHandler,
     private val messageSender: SignalMessageSender,
+    private val names: SignalNames,
 ) {
     /** A decrypted envelope, held across redeliveries if processing fails. */
     private class DecryptedEnvelope(val content: Content, val metadata: EnvelopeMetadata)
@@ -150,7 +153,8 @@ internal class EnvelopeProcessor(
         synchronized(heldRetries) { heldRetries.clear() }
     }
 
-    private fun processContent(content: Content, metadata: EnvelopeMetadata, envelopeResponse: EnvelopeResponse) {
+    private fun processContent(received: Content, metadata: EnvelopeMetadata, envelopeResponse: EnvelopeResponse) {
+        val content = withMentionNames(received, names::mention)
         content.senderKeyDistributionMessage?.let {
             processSenderKeyDistribution(it.toByteArray(), metadata)
         }

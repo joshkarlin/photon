@@ -2,7 +2,7 @@
 
 What changed in each release of Photon, newest first, with anything to do after updating. Release candidates aren't listed; each version's entry covers them. The APKs are on the [Releases](https://github.com/joshkarlin/photon/releases) page.
 
-## 0.7.0 (in release candidates)
+## 0.7.0 (22 December 2026)
 
 No re-pair is needed.
 
@@ -37,6 +37,7 @@ No re-pair is needed.
 - Unlink finishes even if you leave the page.
 - A reply's quote follows the message it quotes when that's edited, deleted or disappears.
 - A failed send, reaction, retry or delete says so on screen.
+- An @-mention in a Signal message shows the person's name instead of a placeholder symbol. Messages already received don't change.
 
 **Privacy and security**
 - Phone numbers, names and message text are kept out of the phone's log.

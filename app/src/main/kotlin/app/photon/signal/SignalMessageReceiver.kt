@@ -133,7 +133,7 @@ class SignalMessageReceiver(
     private val envelopeProcessor = EnvelopeProcessor(
         storeLock,
         SignalGroupSessionBuilder(sessionLock, GroupSessionBuilder(protocolStore)),
-        receipts, dataMessages, syncMessages, calls, sender,
+        receipts, dataMessages, syncMessages, calls, sender, names,
     )
 
     // A validated network ends a reconnect backoff early. One that takes

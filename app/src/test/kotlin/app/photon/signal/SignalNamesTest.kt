@@ -94,6 +94,14 @@ class SignalNamesTest {
 
     /** The old bug: a profile fetch overwrote the LP3 name, so the title flipped back and forth. */
     @Test
+    fun aMentionIsThePersonAndTheUserIsYou() {
+        db.updateContactPhone(mum, mumPhone)
+        assertEquals("Mum", names.mention(mum))
+        assertEquals("You", names.mention(self))
+        assertEquals("Signal contact", names.mention(bob))
+    }
+
+    @Test
     fun aProfileNameNeverOverridesTheLp3Contact() {
         db.updateContactPhone(mum, mumPhone)
         db.upsertConversation(jid = mum, name = null, isGroup = false)

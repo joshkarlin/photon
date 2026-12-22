@@ -36,11 +36,12 @@ sqlite3 /tmp/photon/app.db
 4. [DI4](#di4-hiding-the-keyboard-and-clearing-the-draft) Hiding the keyboard and clearing the draft.
 5. [C7](#c7-a-ringing-call-has-no-back) A ringing call has no Back.
 6. [C8](#c8-the-call-banner) to [C10](#c10-missed-calls-are-in-the-chat): the call banner, a ringing page coming back after an unlock, and missed calls in the chat (new in rc.5; C9 first).
-7. [U14](#u14-the-replys-x-is-full-size) The reply's X is full size.
-8. [RP1](#rp1-a-voice-note-stopped-at-once) to [RP8](#rp8-dictation-says-why-it-stopped): the pre-release fixes in rc.3, RP7 (starting offline) first.
-9. [CN1](#cn1-switching-between-wifi-and-mobile-data) Switching between WiFi and mobile data.
-10. [CN2](#cn2-a-dead-connection-is-noticed) A dead connection is noticed.
-11. [ST1](#st1-the-settings-tree) to [ST6](#st6-permissions-are-asked-when-first-needed): Settings and first run in rc.4. ST5 (first run) needs a fresh install, so run it last or on a spare phone.
+7. [SM1](#sm1-a-mention-shows-the-name) A Signal mention shows the name (new in 0.7.0).
+8. [U14](#u14-the-replys-x-is-full-size) The reply's X is full size.
+9. [RP1](#rp1-a-voice-note-stopped-at-once) to [RP8](#rp8-dictation-says-why-it-stopped): the pre-release fixes in rc.3, RP7 (starting offline) first.
+10. [CN1](#cn1-switching-between-wifi-and-mobile-data) Switching between WiFi and mobile data.
+11. [CN2](#cn2-a-dead-connection-is-noticed) A dead connection is noticed.
+12. [ST1](#st1-the-settings-tree) to [ST6](#st6-permissions-are-asked-when-first-needed): Settings and first run in rc.4. ST5 (first run) needs a fresh install, so run it last or on a spare phone.
 
 ## v0.7.0
 
@@ -151,6 +152,13 @@ sqlite3 /tmp/photon/app.db
 #### RP8. Dictation says why it stopped
 - **Do:** Compose: Inline, Keyboard: Light. Deny the microphone when dictation first asks (or revoke it in Android's app settings) and tap the microphone.
 - **Expect:** the bar under the keyboard reads "microphone not allowed" until tapped; nothing looks like it's listening.
+
+### Signal mentions
+
+#### SM1. A mention shows the name
+- **Was:** an @-mention in a Signal message showed a placeholder symbol instead of the name.
+- **Do:** in a Signal group, have someone send a message that @-mentions you and another member. Then @-mention someone yourself from your phone.
+- **Expect:** the thread shows "@You" and "@<name>", with the name Photon uses for that person, and the notification reads the same. Messages from before the update don't change.
 
 ### From v0.6.1-rc.1
 

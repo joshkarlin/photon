@@ -252,7 +252,7 @@ A group shows its subject, else `WhatsApp group` / `Signal group`. Raw JIDs, LID
   - `WhatsAppNames` (Kotlin) puts the LP3 contact on top for anyone whose number it knows.
   - The bridge emits `names_changed` after contact, push-name, business-name and group-subject changes.
 - **Signal**: `SignalNames` resolves when read, from the `contacts` row: the LP3 contact for its number, then `contacts.name` (written only by contact sync, from the primary's address book), then `profile_name`, then the number.
-  - Nothing resolved is stored.
+  - Nothing resolved is stored, except the names in @-mentions (see Signal quirks › Mentions).
   - DB v5 cleared the resolved names older builds had stored.
 
 ## WhatsApp quirks
@@ -336,6 +336,7 @@ A group shows its subject, else `WhatsApp group` / `Signal group`. Raw JIDs, LID
 - **Incoming rows** (`plannedRows`, `IncomingRows.kt`): a DataMessage becomes one row per thing it carries, in thread order. Every attachment gets a row; a document's `text_body` is its name. The caption goes on the first photo or video; with none, the body is a text row of its own after the others. Each shared contact is a `contact` row ("Name · number"), and a poll is a text row ("Poll: question" and "• option" lines; votes and terminations are ignored). A sticker shows only when there's nothing else.
   - Each row counts unread, but the message notifies once, and a read sync sends one entry per message. Reactions show on the first row. Deleting your own message for everyone deletes every row (`deleteMessagesByPrefix`).
   - A long message (body plus a `text/x-signal-plain` attachment) is one row with the truncated body. The full text isn't downloaded.
+- **Mentions** (`Mentions.kt`): Signal puts U+FFFC in the body for each @-mention and the person in `bodyRanges`. `EnvelopeProcessor` writes the names in ("@Mum", "@You") before anything handles the content (`withMentionNames`, `SignalNames.mention`), so messages, edits and sent transcripts store plain text. This is the one resolved name that is stored. Style ranges are ignored.
 - **View-once**: a view-once DataMessage is one `VIEW_ONCE` row naming its kind, with its pointer dropped, so it can't be downloaded or saved. A `viewOnceOpen` sync marks it read. View-once media stored before v7 can't be found, since its pointer doesn't record it.
 - **Edits** (`SignalEdits.kt`, `RemoteEdits.applyEdit`): an edit, from someone else (`processEditMessage`) or from the user's other devices (`sentEdit`), replaces the text of the row holding it (the text row, or the captioned photo or video) in place. The message keeps its position, read state and disappearing clock, and an unread one's notification is corrected quietly. A document-only message edited to say something gets a text row after its documents. As on Signal-Android, an edit can't change view-once media, a voice note, a shared contact or a deleted message, and must come from the same chat and author.
   - Each applied edit's own `{author}_{timestamp}` goes in `message_aliases`, pointing at the row it changed, so later edits, reactions, deletes, read syncs and quotes that name the edit still find the message.

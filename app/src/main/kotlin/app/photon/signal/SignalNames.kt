@@ -40,6 +40,10 @@ class SignalNames(
         )
     }
 
+    /** Who an @-mention names: "You", or the person. */
+    fun mention(serviceId: String): String =
+        if (serviceId == selfAci()) DisplayNames.YOU else person(serviceId)
+
     /** A conversation's title: the group's subject, "Note to Self", or the person. */
     fun title(conversation: Conversation, contact: Contact?): String = when {
         conversation.isGroup -> DisplayNames.group(Platform.SIGNAL, conversation.name, conversation.jid)
