@@ -54,6 +54,17 @@ class MentionsTest {
         assertEquals(null, body(null, mention(0, mum)))
     }
 
+    /** A name is longer than its placeholder, so styles after it move and ones around it grow. */
+    @Test
+    fun stylesKeepTheirTextWhenANameGoesIn() {
+        fun bold(start: Int, length: Int) = BodyRange(start = start, length = length, style = BodyRange.Style.BOLD)
+        val data = named(
+            Content(dataMessage = message("a \uFFFC bc", bold(0, 1), mention(2, mum), bold(4, 2), bold(0, 6), bold(2, 1))),
+        ).dataMessage!!
+        assertEquals("a @Mum bc", data.body)
+        assertEquals(listOf("a", "bc", "a @Mum bc", "@Mum"), textStyles(data).map { data.body!!.substring(it.start, it.end) })
+    }
+
     @Test
     fun editsAndMessagesFromTheUsersOtherDevicesAreNamedToo() {
         val data = message("\uFFFC", mention(0, mum))

@@ -349,7 +349,8 @@ internal class LibraryTransport(
             attachments,
             emptyList(),
             SignalServiceDataMessage.Quote.Type.NORMAL,
-            emptyList(),
+            // So a quoted spoiler stays covered for everyone else too.
+            bodyRanges(quoted.textStyles),
         )
     }
 }

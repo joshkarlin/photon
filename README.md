@@ -155,6 +155,7 @@ This section lists open bugs and by-design limitations, one line each. Fixes wai
 - **Signal contact-sync timers without a version are ignored**, because they can't be ordered against what messages said.
 - **Signal poll votes and poll endings aren't shown**: a poll shows as its question and options only.
 - **A Signal @-mention keeps the name it arrived with**: it doesn't follow a later rename, someone Photon has no name or number for reads "@Signal contact", and mentions received before 0.7.0 still show a placeholder symbol.
+- **Signal formatting can't be sent**: Photon shows bold, italic and spoilers from others, but typed markers such as `*bold*` go to Signal as plain characters. Signal messages received before 0.8.0 stay plain.
 - **Long Signal messages are cut short**: a message over 2,000 characters shows only its first part, and the rest isn't downloaded.
 - **Signal view-once media from before 0.5.0 can still be saved**: those rows don't record that they were view-once, so they stay ordinary photos and videos.
 - **A WhatsApp DM's timer can be unknown after upgrading to 0.5.0**: if none of its stored messages showed one, Photon learns it from the next message that does, and until then Photon's messages there don't disappear.

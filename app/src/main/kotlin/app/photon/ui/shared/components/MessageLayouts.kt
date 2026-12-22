@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,9 +32,11 @@ import app.photon.service.notificationPreview
 import app.photon.service.viewOnceLabel
 import app.photon.ui.theme.PhotonColors
 import app.photon.ui.theme.PhotonGrid
+import app.photon.ui.theme.lightTextStyle
 import com.thelightphone.sdk.ui.LightHapticFeedback
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
+import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.LocalHapticsEnabled
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
@@ -201,7 +204,7 @@ private fun formatReactions(msg: Message): String =
  */
 fun quoteLabel(quoted: Message, quotedSenderName: String?): String {
     val who = if (quoted.isFromMe) DisplayNames.YOU else quotedSenderName?.takeIf { it.isNotBlank() }
-    val preview = (notificationPreview(quoted.textBody, quoted.contentType) ?: "[ ${quoted.contentType} ]")
+    val preview = (notificationPreview(quoted.previewText, quoted.contentType) ?: "[ ${quoted.contentType} ]")
         .replace('\n', ' ')
         .take(60)
     return if (who == null) "↳ $preview" else "↳ $who: $preview"
@@ -264,11 +267,11 @@ fun SenderLabel(name: String, modifier: Modifier = Modifier) {
  * coordinates beneath, in Detail.
  */
 @Composable
-fun MessageBody(msg: Message, modifier: Modifier = Modifier, alignEnd: Boolean = false) {
+fun MessageBody(msg: Message, modifier: Modifier = Modifier, alignEnd: Boolean = false, spoilersShown: Boolean = false) {
     val align = if (alignEnd) TextAlign.End else TextAlign.Start
     val point = if (isLocation(msg)) parseGeo(msg.mediaUrl) else null
     if (point == null) {
-        MessageText(msg, align, modifier)
+        MessageText(msg, align, modifier, spoilersShown)
         return
     }
     Column(modifier = modifier, horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start) {
@@ -278,12 +281,23 @@ fun MessageBody(msg: Message, modifier: Modifier = Modifier, alignEnd: Boolean =
 }
 
 @Composable
-private fun MessageText(msg: Message, align: TextAlign, modifier: Modifier = Modifier) {
-    LightText(
-        text = formatContent(msg),
-        variant = LightTextVariant.Paragraph,
-        color = if (isPlaceholder(msg)) PhotonColors.Faint else null,
-        align = align,
+private fun MessageText(msg: Message, align: TextAlign, modifier: Modifier = Modifier, spoilersShown: Boolean = false) {
+    val color = if (isPlaceholder(msg)) PhotonColors.Faint else null
+    if (msg.textStyles.isEmpty()) {
+        LightText(
+            text = formatContent(msg),
+            variant = LightTextVariant.Paragraph,
+            color = color,
+            align = align,
+            modifier = modifier,
+        )
+        return
+    }
+    // LightText takes a plain string only.
+    Text(
+        text = styledContent(msg, spoilersShown),
+        color = color ?: LightThemeTokens.colors.content,
+        style = lightTextStyle(LightTextVariant.Paragraph).copy(textAlign = align),
         modifier = modifier,
     )
 }
@@ -389,7 +403,8 @@ fun CallRow(msg: Message, onClick: (() -> Unit)? = null, onLongPress: (() -> Uni
  * One message in the thread, laid out like the LP3 thread: no bubbles;
  * received messages on the left, sent on the right. The first message of a
  * burst carries its timestamp above it; tapping any other message reveals its
- * timestamp in the same place (and delivery status below). Tapping media
+ * timestamp in the same place (and delivery status below). A message with a
+ * spoiler uncovers it on the first tap. Tapping media
  * opens it ([onMediaTap]), and tapping a location opens it in a map app.
  *
  * Groups pass [senderName], which puts the sender before the timestamp on
@@ -407,6 +422,8 @@ fun MessageRow(
     onRetry: (() -> Unit)? = null,
 ) {
     var revealed by remember { mutableStateOf(false) }
+    // An edit can bring a new spoiler, so it covers them again.
+    var spoilersShown by remember(msg.id, msg.textBody, msg.textStyles) { mutableStateOf(false) }
     val context = LocalContext.current
     // A location without a usable point taps like text.
     val mapIntent = remember(msg) { if (isLocation(msg)) locationIntent(msg) else null }
@@ -419,6 +436,7 @@ fun MessageRow(
             .lightCombinedClickable(
                 onClick = {
                     when {
+                        hasSpoiler(msg) && !spoilersShown -> spoilersShown = true
                         isMedia(msg) -> onMediaTap()
                         mapIntent != null -> openLocation(context, mapIntent)
                         else -> revealed = !revealed
@@ -445,6 +463,7 @@ fun MessageRow(
         MessageBody(
             msg = msg,
             alignEnd = fromMe,
+            spoilersShown = spoilersShown,
             modifier = Modifier.widthIn(max = PhotonGrid.MESSAGE_MAX_WIDTH.gridUnitsAsDp()),
         )
         MessageMeta(msg, revealed = revealed, onRetry = onRetry)

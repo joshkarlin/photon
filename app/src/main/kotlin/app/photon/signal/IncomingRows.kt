@@ -1,6 +1,8 @@
 package app.photon.signal
 
 import app.photon.data.model.ContentTypes
+import app.photon.data.model.TextStyleRange
+import app.photon.data.model.hideSpoilers
 import app.photon.signal.receiver.contentTypeForMime
 import org.whispersystems.signalservice.internal.push.AttachmentPointer
 import org.whispersystems.signalservice.internal.push.DataMessage
@@ -15,6 +17,8 @@ internal data class PlannedRow(
     val contentType: String,
     val text: String?,
     val attachment: AttachmentPointer? = null,
+    /** How parts of [text] are drawn, when it's the message's body. */
+    val styles: List<TextStyleRange> = emptyList(),
 )
 
 /**
@@ -48,10 +52,10 @@ internal fun plannedRows(data: DataMessage): List<PlannedRow> {
     val attachments = if (body != null) data.attachments.filterNot { it.contentType == LONG_TEXT_MIME } else data.attachments
     val rows = attachments.map { attachmentRow(it) }.toMutableList()
     val captionRow = rows.indexOfFirst { it.contentType == "image" || it.contentType == "video" }
-    if (body != null && captionRow >= 0) rows[captionRow] = rows[captionRow].copy(text = body)
+    if (body != null && captionRow >= 0) rows[captionRow] = rows[captionRow].copy(text = body, styles = textStyles(data))
     for (contact in data.contact) rows += PlannedRow("contact", contactText(contact))
     data.pollCreate?.let { rows += PlannedRow("text", pollText(it)) }
-    if (body != null && captionRow < 0) rows += PlannedRow("text", body)
+    if (body != null && captionRow < 0) rows += PlannedRow("text", body, styles = textStyles(data))
     if (rows.isEmpty() && data.sticker != null) rows += PlannedRow("sticker", null)
     return rows
 }
@@ -61,14 +65,15 @@ internal const val LONG_TEXT_MIME = "text/x-signal-plain"
 
 /**
  * What a message's notification shows, as (text, content type) for
- * MessageNotifications: view-once media by its kind, else the body, else
- * the first row's text (a contact, a poll) or kind ("[ image ]").
+ * MessageNotifications: view-once media by its kind, else the body
+ * with its spoilers covered, else the first row's text (a contact, a poll) or kind ("[ image ]").
  */
-internal fun notificationContent(rows: List<PlannedRow>, body: String?): Pair<String?, String> {
+internal fun notificationContent(rows: List<PlannedRow>, data: DataMessage): Pair<String?, String> {
+    val body = data.body
     val first = rows.first()
     return when {
         first.contentType == ContentTypes.VIEW_ONCE -> first.text to first.contentType
-        !body.isNullOrBlank() -> body to "text"
+        !body.isNullOrBlank() -> hideSpoilers(body, textStyles(data)) to "text"
         first.contentType == "text" || first.contentType == "contact" -> first.text to first.contentType
         else -> null to first.contentType
     }

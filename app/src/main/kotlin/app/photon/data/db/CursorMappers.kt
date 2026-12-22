@@ -6,6 +6,7 @@ import app.photon.data.model.Message
 import app.photon.data.model.MessageStatus
 import app.photon.data.model.Participant
 import app.photon.data.model.Reaction
+import app.photon.data.model.decodeTextStyles
 
 /**
  * Cursor → model mappers shared by PhotonDatabase (WhatsApp, Go-bridge schema)
@@ -81,6 +82,8 @@ fun Cursor.toMessage(status: StatusMapping): Message {
         editVersion = getInt(getColumnIndexOrThrow("edit_version")),
         isFromMe = isFromMe,
         status = status(getString(getColumnIndexOrThrow("status")), isFromMe),
+        // Signal only: WhatsApp's styles are markers in the text itself.
+        textStyles = decodeTextStyles(getStringOrNull("text_styles")),
     )
 }
 

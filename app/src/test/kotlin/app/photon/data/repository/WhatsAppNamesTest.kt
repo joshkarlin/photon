@@ -130,6 +130,15 @@ class WhatsAppNamesTest {
     }
 
     @Test
+    fun aNotificationShowsNoMarkers() {
+        val evt = event(
+            "new_message", "conversation_jid" to group, "is_group" to true, "conversation_name" to "Climbing",
+            "sender_jid" to alice, "sender_name" to "Ali", "content_type" to "text", "text_body" to "*8pm* sharp",
+        )
+        assertEquals(MessageNotificationText("Climbing", "Alice: 8pm sharp"), names.messageNotification(evt, null))
+    }
+
+    @Test
     fun aDmNotificationIsTitledWithThePerson() {
         val evt = event(
             "new_message", "conversation_jid" to mum, "is_group" to false, "conversation_name" to "Jane",

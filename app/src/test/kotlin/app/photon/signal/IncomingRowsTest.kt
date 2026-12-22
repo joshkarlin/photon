@@ -1,9 +1,13 @@
 package app.photon.signal
 
 import app.photon.data.model.ContentTypes
+import app.photon.data.model.HIDDEN_SPOILER
+import app.photon.data.model.TextStyleKind
+import app.photon.data.model.TextStyleRange
 import okio.ByteString.Companion.toByteString
 import org.junit.Test
 import org.whispersystems.signalservice.internal.push.AttachmentPointer
+import org.whispersystems.signalservice.internal.push.BodyRange
 import org.whispersystems.signalservice.internal.push.DataMessage
 import org.whispersystems.signalservice.internal.push.DataMessage.Contact
 import org.whispersystems.signalservice.internal.push.DataMessage.PollCreate
@@ -31,6 +35,23 @@ class IncomingRowsTest {
 
         assertEquals(listOf("document" to "plan.pdf", "image" to "beach", "video" to null), shape(rows))
         assertEquals(listOf("application/pdf", "image/jpeg", "video/mp4"), rows.map { it.attachment?.contentType })
+    }
+
+    /** Styles go with the body, and a spoiler is covered in the notification. */
+    @Test
+    fun stylesFollowTheBody() {
+        val spoiler = BodyRange(start = 3, length = 99, style = BodyRange.Style.SPOILER)
+        val bold = BodyRange(length = 2, style = BodyRange.Style.BOLD)
+        val outside = BodyRange(start = 40, length = 2, style = BodyRange.Style.BOLD)
+        val styles = listOf(TextStyleRange(TextStyleKind.SPOILER, 3, 7), TextStyleRange(TextStyleKind.BOLD, 0, 2))
+
+        val text = DataMessage(body = "He dies", bodyRanges = listOf(spoiler, bold, outside))
+        assertEquals(styles, plannedRows(text).single().styles)
+        assertEquals("He $HIDDEN_SPOILER" to "text", notificationContent(plannedRows(text), text))
+
+        val photos = text.copy(attachments = listOf(pointer("image/jpeg"), pointer("image/jpeg")))
+        assertEquals(listOf(styles, emptyList()), plannedRows(photos).map { it.styles })
+        assertEquals(listOf(emptyList(), styles), plannedRows(text.copy(attachments = listOf(pointer("application/pdf", "a.pdf")))).map { it.styles })
     }
 
     /** A document or voice note can't show a caption: the body is a text row after it. */
@@ -122,11 +143,11 @@ class IncomingRowsTest {
     @Test
     fun theNotificationShowsTheBodyElseTheFirstThing() {
         val photos = plannedRows(DataMessage(body = "beach", attachments = listOf(pointer("image/jpeg"), pointer("image/jpeg"))))
-        assertEquals("beach" to "text", notificationContent(photos, "beach"))
-        assertEquals(null to "document", notificationContent(plannedRows(DataMessage(attachments = listOf(pointer("application/pdf", "a.pdf")))), null))
-        assertEquals("photo" to ContentTypes.VIEW_ONCE, notificationContent(plannedRows(DataMessage(isViewOnce = true)), null))
+        assertEquals("beach" to "text", notificationContent(photos, DataMessage(body = "beach")))
+        assertEquals(null to "document", notificationContent(plannedRows(DataMessage(attachments = listOf(pointer("application/pdf", "a.pdf")))), DataMessage()))
+        assertEquals("photo" to ContentTypes.VIEW_ONCE, notificationContent(plannedRows(DataMessage(isViewOnce = true)), DataMessage()))
         val poll = plannedRows(DataMessage(pollCreate = PollCreate(question = "Q")))
-        assertEquals("Poll: Q" to "text", notificationContent(poll, null))
+        assertEquals("Poll: Q" to "text", notificationContent(poll, DataMessage()))
     }
 
     @Test

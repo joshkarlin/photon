@@ -2,6 +2,9 @@ package app.photon.signal.db
 
 import androidx.test.core.app.ApplicationProvider
 import app.photon.data.model.MessageStatus
+import app.photon.data.model.TextStyleKind
+import app.photon.data.model.TextStyleRange
+import app.photon.signal.PlannedRow
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -48,6 +51,22 @@ class SignalRemoteEditsTest {
         assertEquals(listOf(SignalMessageDatabase.RemoteDeleteChange(alice, 0, newerUnread = false)), changes)
         assertEquals(0, unread())
         assertEquals(MessageStatus.DELETED, db.getMessage("${alice}_1700000000000_r1700000000000")?.status)
+    }
+
+    /** Styles are stored with a message, replaced by an edit, and go with a deleted one. */
+    @Test
+    fun stylesFollowTheMessage() {
+        val spoiler = listOf(TextStyleRange(TextStyleKind.SPOILER, 0, 2))
+        val key = "${alice}_1700000000000"
+        db.insertIncomingRows("${key}_a", listOf(PlannedRow("text", "hello", styles = spoiler)), alice, alice, 1_700_000_000)
+        assertEquals(spoiler, db.getMessage("${key}_a")?.textStyles)
+
+        db.applyEdit(key, "${alice}_1700000000009", alice, "plain", emptyList())
+        assertEquals(emptyList(), db.getMessage("${key}_a")?.textStyles)
+
+        db.applyEdit(key, "${alice}_1700000000010", alice, "again", spoiler)
+        db.markDeletedByPrefix(key)
+        assertEquals(emptyList(), db.getMessage("${key}_a")?.textStyles)
     }
 
     /** The older of two unread messages: the newer one is what the notification shows. */

@@ -130,7 +130,7 @@ class SignalMessageDatabaseUpgradeTest {
 
         val db = SignalMessageDatabase(context)
         try {
-            assertEquals(9, db.readableDatabase.version)
+            assertEquals(10, db.readableDatabase.version)
             val dm = db.getConversation("aci-dm")
             assertEquals(false, dm?.isMuted)
             assertEquals(2, dm?.unreadCount)
@@ -186,7 +186,7 @@ class SignalMessageDatabaseUpgradeTest {
 
         val db = SignalMessageDatabase(context)
         try {
-            assertEquals(9, db.readableDatabase.version)
+            assertEquals(10, db.readableDatabase.version)
             assertEquals("Minutes.pdf", db.getMessage("aci-dm_1_a")?.textBody)
             assertEquals("see attached", db.getMessage("aci-dm_2_b")?.textBody)
             assertNull(db.getMessage("aci-dm_3_c")?.textBody)
@@ -297,7 +297,7 @@ class SignalMessageDatabaseUpgradeTest {
 
         val db = SignalMessageDatabase(context)
         try {
-            assertEquals(9, db.readableDatabase.version)
+            assertEquals(10, db.readableDatabase.version)
             assertNull(db.chatTimer("aci-dm"))
             assertFalse(db.groupStateCurrent("grp"))
             assertNull(db.chatTimer("grp"))
@@ -346,13 +346,31 @@ class SignalMessageDatabaseUpgradeTest {
 
         val db = SignalMessageDatabase(context)
         try {
-            assertEquals(9, db.readableDatabase.version)
+            assertEquals(10, db.readableDatabase.version)
             assertFalse(db.groupStateCurrent("grp"))
             assertTrue(db.groupStateCurrent("aci-dm"))
             assertEquals(listOf("grp"), db.getGroupsNeedingMetadataRefresh().map { it.first })
             assertEquals(listOf("aci-left"), db.getGroupMembers("grp").map { it.aci })
         } finally {
             db.close()
+        }
+    }
+
+    /** v9 → v10: messages can hold styles; the ones stored before have none. */
+    @Test
+    fun upgradeToV10AddsStyles() {
+        SignalMessageDatabase(context).use { v9 ->
+            v9.upsertConversation(jid = "aci-dm", name = null, isGroup = false)
+            v9.insertIncomingMessage("aci-dm_1000_a", "aci-dm", "aci-dm", 1, "text", "hello")
+            v9.writableDatabase.execSQL("ALTER TABLE messages RENAME COLUMN text_styles TO before_v10")
+            v9.writableDatabase.version = 9
+        }
+
+        SignalMessageDatabase(context).use { db ->
+            assertEquals("hello", db.getMessage("aci-dm_1000_a")?.textBody)
+            val bold = listOf(app.photon.data.model.TextStyleRange(app.photon.data.model.TextStyleKind.BOLD, 0, 2))
+            db.applyEdit("aci-dm_1000", "aci-dm_2000", "aci-dm", "hi you", bold)
+            assertEquals(bold, db.getMessage("aci-dm_1000_a")?.textStyles)
         }
     }
 }

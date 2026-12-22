@@ -9,6 +9,7 @@ import app.photon.data.model.Message
 import app.photon.data.model.MessageStatus
 import app.photon.data.model.Participant
 import app.photon.data.model.Reaction
+import app.photon.data.repository.withWhatsAppMarkup
 import java.io.File
 
 /**
@@ -135,13 +136,13 @@ class PhotonDatabase(context: Context) {
             "SELECT $messageColumns FROM messages WHERE conversation_jid = ? AND $live " +
                 "ORDER BY timestamp DESC, _rowid_ DESC LIMIT ?",
             arrayOf(conversationJid, *args, limit.toString()),
-        ).use { it.toMessages(::whatsAppStatus) }
+        ).use { it.toMessages(::whatsAppStatus).map { msg -> msg.withWhatsAppMarkup() } }
     } ?: emptyList()
 
     fun getMessage(id: String): Message? = query { d ->
         val (live, args) = notExpired(d)
         d.rawQuery("SELECT $messageColumns FROM messages WHERE id = ? AND $live", arrayOf(id, *args)).use {
-            if (it.moveToFirst()) it.toMessage(::whatsAppStatus) else null
+            if (it.moveToFirst()) it.toMessage(::whatsAppStatus).withWhatsAppMarkup() else null
         }
     }
 

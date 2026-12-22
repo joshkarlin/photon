@@ -85,7 +85,7 @@ internal class MessageNotifications(
         if (!notifier.isShowingMessage(conversationJid)) return
         val edited = messageDb.getMessage(editedRowId) ?: return
         val isGroup = messageDb.getConversation(conversationJid)?.isGroup == true
-        showMessage(conversationJid, isGroup, edited.senderJid, edited.textBody, edited.contentType, update = true)
+        showMessage(conversationJid, isGroup, edited.senderJid, edited.previewText, edited.contentType, update = true)
     }
 
     /**
@@ -109,7 +109,7 @@ internal class MessageNotifications(
                 val newest = next.newest
                 // A correction, not a new message: no second alert.
                 if (newest != null) {
-                    showMessage(jid, isGroup, newest.senderJid, newest.textBody, newest.contentType, update = true)
+                    showMessage(jid, isGroup, newest.senderJid, newest.previewText, newest.contentType, update = true)
                 } else {
                     notifier.showMessage(names.title(jid, isGroup), null, jid, update = true)
                 }

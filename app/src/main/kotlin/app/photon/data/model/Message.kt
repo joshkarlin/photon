@@ -18,4 +18,9 @@ data class Message(
     val status: MessageStatus,
     val reactions: List<Reaction> = emptyList(),
     val replyToPreview: Message? = null,
-)
+    /** How parts of [textBody] are drawn (bold, a spoiler and so on). */
+    val textStyles: List<TextStyleRange> = emptyList(),
+) {
+    /** [textBody] for a notification or a quote: a spoiler stays covered there. */
+    val previewText: String? get() = textBody?.let { hideSpoilers(it, textStyles) }
+}

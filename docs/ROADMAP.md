@@ -6,8 +6,7 @@ Out of scope on purpose: setting a chat's disappearing-messages timer (Photon fo
 
 ## Next
 
-- **0.7.0 on the phone.** Confirm the checks in [`VERIFY.md`](VERIFY.md), then release it and list Photon on BrightMarket.
-- **Text formatting (S–M), straight after 0.7.0.** Show WhatsApp's markers (`*bold*`, `_italic_`, `~strike~`, `` `mono` ``, quotes, lists) and Signal's style ranges as formatting, with Signal spoilers covered until tapped, and strip markers from previews, notifications and quotes. No formatting toolbar, and no styled sends on Signal at first. Check which Akkurat weights the LP3 has before choosing how bold and italic look: faked ones don't belong on that screen.
+- **0.7.0 on the phone.** Confirm the checks in [`VERIFY.md`](VERIFY.md), then list Photon on BrightMarket.
 - **Connection, the rest (S–M).**
   - Say in a chat when its platform is reconnecting.
   - Store a WhatsApp send made while the bridge restarts, so it can be retried.

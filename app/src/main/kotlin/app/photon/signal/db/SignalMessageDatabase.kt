@@ -21,7 +21,7 @@ import org.whispersystems.signalservice.internal.push.AttachmentPointer
  * SignalStorageMutes, SignalTimers and SignalEdits.
  */
 class SignalMessageDatabase(context: Context) : SQLiteOpenHelper(
-    context, DATABASE_NAME, null, 9,
+    context, DATABASE_NAME, null, 10,
 ) {
     companion object {
         const val DATABASE_NAME = "signal_messages.db"
@@ -78,6 +78,7 @@ class SignalMessageDatabase(context: Context) : SQLiteOpenHelper(
                 timestamp       INTEGER NOT NULL,
                 content_type    TEXT NOT NULL,
                 text_body       TEXT,
+                text_styles     TEXT,
                 media_url       TEXT,
                 media_mime      TEXT,
                 media_size      INTEGER,
@@ -186,6 +187,15 @@ class SignalMessageDatabase(context: Context) : SQLiteOpenHelper(
         }
         if (oldVersion < 9) {
             upgradeToV9(db)
+        }
+        if (oldVersion < 10) {
+            // How parts of a message's text are drawn (encodeTextStyles).
+            // Styles weren't kept until now, so stored messages stay plain.
+            try {
+                db.execSQL("ALTER TABLE messages ADD COLUMN text_styles TEXT")
+            } catch (_: Exception) {
+                // Column may already exist on partially-upgraded databases
+            }
         }
     }
 

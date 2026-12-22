@@ -54,7 +54,8 @@ class WhatsAppNames(private val lp3: (String) -> String?) {
      */
     fun messageNotification(evt: BridgeEvent, stored: Conversation?): MessageNotificationText {
         val conversationJid = evt.string("conversation_jid").orEmpty()
-        val preview = notificationPreview(evt.string("text_body"), evt.string("content_type"))
+        val contentType = evt.string("content_type")
+        val preview = notificationPreview(whatsAppPlainText(evt.string("text_body"), contentType), contentType)
         val senderName = evt.string("sender_name")?.takeIf { it.isNotBlank() }
         // Older bridges send no is_group, and their sender_name is the chat's
         // name (a group's subject), with nothing about the sender.

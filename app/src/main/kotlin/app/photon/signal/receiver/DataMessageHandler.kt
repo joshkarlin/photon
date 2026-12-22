@@ -228,7 +228,7 @@ internal class DataMessageHandler(
             return
         }
 
-        val (previewText, previewType) = notificationContent(rows, data.body)
+        val (previewText, previewType) = notificationContent(rows, data)
         messageNotifications.showMessage(conversationJid, isGroup, senderAci, previewText, previewType)
     }
 

@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import app.photon.data.model.ContentTypes
 import app.photon.data.model.Message
+import app.photon.data.model.TextStyleKind
+import app.photon.data.model.TextStyleRange
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -40,6 +42,8 @@ class WhatsAppContentTest {
                 Row("loc", ContentTypes.LOCATION, "British Museum", "geo:51.5194,-0.127", null),
                 Row("pin", ContentTypes.LOCATION, null, "geo:1.5,2.25", null),
                 Row("doc", "document", "Budget 2027.xlsx", null, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+                Row("md", "text", "*Dinner* at 8", null, null),
+                Row("file", "document", "*my* _file_.pdf", null, "application/pdf"),
                 Row("vo", ContentTypes.VIEW_ONCE, "photo", null, null),
                 Row("un", ContentTypes.UNAVAILABLE, null, null, null),
             )) {
@@ -69,6 +73,15 @@ class WhatsAppContentTest {
     private data class Row(val id: String, val type: String, val text: String?, val mediaUrl: String?, val mime: String?)
 
     private fun message(id: String): Message = PhotonDatabase(context).getMessage(id)!!
+
+    /** Markers are read from what someone wrote, never from a file's name. */
+    @Test
+    fun markersBecomeStyles() {
+        assertEquals("Dinner at 8", message("md").textBody)
+        assertEquals(listOf(TextStyleRange(TextStyleKind.BOLD, 0, 6)), message("md").textStyles)
+        assertEquals("Dinner at 8", PhotonDatabase(context).getMessages(chat).first { it.id == "md" }.textBody)
+        assertEquals("*my* _file_.pdf", message("file").textBody)
+    }
 
     @Test
     fun placesCarryTheirLabelAndMapLink() {

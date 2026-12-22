@@ -1,6 +1,8 @@
 package app.photon.signal.db
 
 import app.photon.data.model.ContentTypes
+import app.photon.data.model.TextStyleRange
+import app.photon.data.model.encodeTextStyles
 import app.photon.signal.MessageKeys
 import app.photon.signal.db.SignalMessageDatabase.Companion.CONTENT_CALL
 import app.photon.signal.db.SignalMessageDatabase.Companion.STATUS_DELETED
@@ -34,7 +36,7 @@ data class AppliedEdit(val conversationJid: String, val rowId: String, val unrea
  * Apply an edit, sent as [editPrefix], to the message keyed [targetPrefix]
  * (already resolved through [resolveMessagePrefix]) in [conversationJid]:
  * the row holding its text (a text row, or the photo or video carrying the
- * caption) takes [body] and counts one more edit. A document-only message
+ * caption) takes [body], drawn with [styles], and counts one more edit. A document-only message
  * edited to say something gets a text row after its documents.
  *
  * As Signal-Android, an edit can't change a view-once message, a voice
@@ -48,6 +50,7 @@ fun SignalMessageDatabase.applyEdit(
     editPrefix: String,
     conversationJid: String,
     body: String?,
+    styles: List<TextStyleRange> = emptyList(),
 ): AppliedEdit? {
     data class Row(val id: String, val jid: String, val type: String, val status: String, val fromMe: Boolean)
     val db = writableDatabase
@@ -70,8 +73,8 @@ fun SignalMessageDatabase.applyEdit(
             textRow != null -> {
                 if (textRow.type == "text" && body.isNullOrBlank()) return null
                 db.execSQL(
-                    "UPDATE messages SET text_body = ?, edit_version = edit_version + 1 WHERE id = ?",
-                    arrayOf<Any?>(body?.takeIf { it.isNotBlank() }, textRow.id),
+                    "UPDATE messages SET text_body = ?, text_styles = ?, edit_version = edit_version + 1 WHERE id = ?",
+                    arrayOf<Any?>(body?.takeIf { it.isNotBlank() }, encodeTextStyles(styles), textRow.id),
                 )
                 textRow
             }
@@ -82,11 +85,11 @@ fun SignalMessageDatabase.applyEdit(
                 // on its own leaves a gap in the numbers).
                 val id = MessageKeys.partId(MessageKeys.firstPartId(first.id), rows.maxOf { MessageKeys.partNumber(it.id) })
                 db.execSQL(
-                    "INSERT INTO messages (id, conversation_jid, sender_jid, timestamp, content_type, text_body, " +
+                    "INSERT INTO messages (id, conversation_jid, sender_jid, timestamp, content_type, text_body, text_styles, " +
                         "edit_version, is_from_me, status, expires_in, expires_at) " +
-                        "SELECT ?, conversation_jid, sender_jid, timestamp, 'text', ?, 1, is_from_me, status, expires_in, expires_at " +
+                        "SELECT ?, conversation_jid, sender_jid, timestamp, 'text', ?, ?, 1, is_from_me, status, expires_in, expires_at " +
                         "FROM messages WHERE id = ?",
-                    arrayOf<Any?>(id, body, first.id),
+                    arrayOf<Any?>(id, body, encodeTextStyles(styles), first.id),
                 )
                 if (!first.fromMe && first.status == STATUS_UNREAD) adjustUnread(db, conversationJid, +1)
                 Row(id, first.jid, "text", first.status, first.fromMe)

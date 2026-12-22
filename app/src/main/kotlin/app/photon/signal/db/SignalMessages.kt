@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import app.photon.data.db.toMessage
 import app.photon.data.db.toMessages
 import app.photon.data.model.Message
+import app.photon.data.model.encodeTextStyles
 import app.photon.signal.MessageKeys
 import app.photon.signal.PlannedRow
 import app.photon.signal.db.SignalMessageDatabase.Companion.STATUS_READ
@@ -71,6 +72,7 @@ private fun PlannedRow.values(
     put("timestamp", timestamp)
     put("content_type", contentType)
     put("text_body", text)
+    put("text_styles", encodeTextStyles(styles))
     attachment?.let { pointer ->
         put("media_mime", pointer.contentType)
         pointer.size?.let { put("media_size", it.toLong()) }

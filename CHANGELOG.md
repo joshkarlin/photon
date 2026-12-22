@@ -2,6 +2,15 @@
 
 What changed in each release of Photon, newest first, with anything to do after updating. Release candidates aren't listed; each version's entry covers them. The APKs are on the [Releases](https://github.com/joshkarlin/photon/releases) page.
 
+## 0.8.0 (in development)
+
+No re-pair is needed. Once Signal's messages are in this version's format, an older Photon can't open them.
+
+**Text formatting**
+- WhatsApp's bold, italic, strikethrough, code, quotes and bulleted lists are drawn as formatting instead of showing their markers, in older messages too. Type the markers yourself (`*bold*`) and they work as they do in WhatsApp.
+- Signal's bold, italic, strikethrough and monospace are drawn too, in messages received from now on.
+- Signal spoilers are covered until you tap the message, and stay covered in notifications and quotes.
+
 ## 0.7.0 (22 December 2026)
 
 No re-pair is needed.

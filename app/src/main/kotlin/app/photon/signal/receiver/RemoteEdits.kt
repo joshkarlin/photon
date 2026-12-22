@@ -10,6 +10,7 @@ import app.photon.signal.db.removeReaction
 import app.photon.signal.db.resolveMessagePrefix
 import app.photon.signal.db.upsertReaction
 import app.photon.signal.incomingReactionFor
+import app.photon.signal.textStyles
 import org.whispersystems.signalservice.internal.push.DataMessage
 
 private const val TAG = SignalMessageReceiver.TAG
@@ -54,7 +55,7 @@ internal class RemoteEdits(
     fun applyEdit(authorAci: String, targetTimestamp: Long, edit: DataMessage, conversationJid: String, notify: Boolean): Boolean {
         val editTimestamp = edit.timestamp ?: return false
         val target = messageDb.resolveMessagePrefix("${authorAci}_$targetTimestamp")
-        val applied = messageDb.applyEdit(target, "${authorAci}_$editTimestamp", conversationJid, edit.body)
+        val applied = messageDb.applyEdit(target, "${authorAci}_$editTimestamp", conversationJid, edit.body, textStyles(edit))
         if (applied == null) {
             Log.i(TAG, "Edit of ${authorAci.take(8)}…_$targetTimestamp not applied (not stored, or not editable)")
             return false
