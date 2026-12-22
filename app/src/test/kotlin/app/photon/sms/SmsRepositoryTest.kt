@@ -30,7 +30,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /** Reading SMS by thread, surviving provider errors, and what a send shows until Android stores it. */
@@ -100,9 +99,11 @@ class SmsRepositoryTest {
 
         assertEquals(listOf("Yes please", "Dinner?"), bodies(messages))
         assertEquals(listOf(MessageStatus.SENT, MessageStatus.UNREAD), messages.map { it.status })
-        val threadQuery = provider.selections.last()
-        assertNotNull(threadQuery)
-        assertTrue(threadQuery.startsWith("thread_id IN"), "messages read by $threadQuery")
+        // The list reads everything (no selection) and may refresh at any
+        // time, even after the chat's own read.
+        val chatQueries = provider.selections.filterNotNull()
+        assertTrue(chatQueries.isNotEmpty(), "the chat read every message")
+        assertTrue(chatQueries.all { it.startsWith("thread_id IN") }, "messages read by $chatQueries")
     }
 
     @Test

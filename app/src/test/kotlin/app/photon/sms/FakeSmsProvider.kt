@@ -16,7 +16,7 @@ import org.robolectric.Robolectric
 class FakeSmsProvider : ContentProvider() {
     private lateinit var db: SQLiteDatabase
 
-    val selections = mutableListOf<String?>()
+    val selections = java.util.concurrent.CopyOnWriteArrayList<String?>()
 
     /** Throw from every query, as when READ_SMS is revoked mid-session. */
     @Volatile var denied = false
