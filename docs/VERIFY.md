@@ -28,7 +28,7 @@ sqlite3 /tmp/photon/app.db
 
 "Other phone" means your primary phone or a contact's phone, whichever the step needs.
 
-## v0.8.0 (in development)
+## v0.8.0 (release candidates)
 
 #### TF1. WhatsApp formatting
 - **Do:** from another phone, send Photon `*bold* _italic_ ~gone~ ` and a word in backticks, then a message with a "> " line and "- " lines. Send `*hello*` from Photon. Look at an older formatted message.

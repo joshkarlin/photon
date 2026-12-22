@@ -1,7 +1,9 @@
 package app.photon.signal.receiver
 
 import app.photon.data.model.ContentTypes
+import app.photon.data.model.HIDDEN_SPOILER
 import app.photon.data.model.MessageStatus
+import app.photon.data.model.TextStyleKind
 import app.photon.signal.MessageKeys
 import app.photon.signal.SignalGroupV2Manager
 import app.photon.signal.db.deleteMessage
@@ -12,6 +14,7 @@ import app.photon.signal.db.getReactions
 import app.photon.signal.db.getUnsyncedIncomingReads
 import app.photon.signal.db.markConversationSeen
 import app.photon.signal.planReadSync
+import app.photon.signal.quoteOf
 import okio.ByteString.Companion.toByteString
 import org.junit.After
 import org.junit.Before
@@ -20,6 +23,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.whispersystems.signalservice.internal.push.AttachmentPointer
+import org.whispersystems.signalservice.internal.push.BodyRange
 import org.whispersystems.signalservice.internal.push.DataMessage
 import org.whispersystems.signalservice.internal.push.EditMessage
 import org.whispersystems.signalservice.internal.push.GroupContextV2
@@ -126,6 +130,53 @@ class IncomingContentTest {
 
         val ids = thread().map { it.id }
         assertEquals(listOf(ids.first()), fx.db.getReactions(ids).keys.toList())
+    }
+
+    // ── Spoilers ──
+
+    private fun hiding(body: String, hidden: String) = DataMessage(
+        timestamp = ++now, body = body,
+        bodyRanges = listOf(BodyRange(start = body.indexOf(hidden), length = hidden.length, style = BodyRange.Style.SPOILER)),
+    )
+
+    private fun spoilers(jid: String = alice) = thread(jid).map { m ->
+        m.textStyles.filter { it.kind == TextStyleKind.SPOILER }.map { m.textBody!!.substring(it.start, it.end) }
+    }
+
+    /** An edit brings its own styles, and the corrected notification keeps the spoiler covered. */
+    @Test
+    fun anEditedSpoilerStaysCovered() {
+        val ts = receive(hiding("He dies", "dies"))
+        assertEquals(listOf("message:$alice:Signal contact:He $HIDDEN_SPOILER"), fx.notifier.events)
+        fx.notifier.showing += alice
+
+        h.data.processEditMessage(EditMessage(targetSentTimestamp = ts, dataMessage = hiding("Then he lives", "lives")), h.from(alice))
+
+        assertEquals(listOf(listOf("lives")), spoilers())
+        assertEquals("update:$alice:Signal contact:Then he $HIDDEN_SPOILER", fx.notifier.events.last())
+    }
+
+    /** When a newer message goes, the notification falls back to the spoiler's message, still covered. */
+    @Test
+    fun theNotificationLeftBehindKeepsItsSpoilerCovered() {
+        receive(hiding("He dies", "dies"))
+        val newer = receive(DataMessage(timestamp = ++now, body = "oops"))
+        fx.notifier.showing += alice
+
+        receive(DataMessage(timestamp = ++now, delete = DataMessage.Delete(targetSentTimestamp = newer)))
+
+        assertEquals("update:$alice:Signal contact:He $HIDDEN_SPOILER", fx.notifier.events.last())
+    }
+
+    /** A quote Photon sends keeps the spoiler covered for everyone else. */
+    @Test
+    fun aSentQuoteCarriesTheSpoiler() {
+        val ts = receive(hiding("He dies", "dies"))
+
+        val quote = fx.db.quoteOf("${alice}_$ts")!!
+
+        assertEquals("He dies", quote.text)
+        assertEquals(listOf(BodyRange(start = 3, length = 4, style = BodyRange.Style.SPOILER)), quote.bodyRanges)
     }
 
     // ── Documents, contacts, polls ──

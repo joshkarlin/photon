@@ -1,5 +1,6 @@
 package app.photon.data.repository
 
+import app.photon.data.model.MAX_TEXT_STYLES
 import app.photon.data.model.TextStyleKind.BOLD
 import app.photon.data.model.TextStyleKind.ITALIC
 import app.photon.data.model.TextStyleKind.MONOSPACE
@@ -47,6 +48,9 @@ class WhatsAppMarkupTest {
             "https://x.com/_a_/b_c_d", "www.x.com/*a*", "~5 min", "*two\nlines*", "", ">no space",
         ).forEach(::untouched)
         assertEquals(listOf(BOLD to "https://x.com/a_b"), styled("*https://x.com/a_b*"))
+        assertEquals("(https://x.com) www.x.com.", text("(*https://x.com*) *www.x.com*."))
+        assertEquals(listOf(BOLD to "https://x.com", BOLD to "b"), styled("*https://x.com*, then *b*"))
+        untouched("(https://x.com/_a_)")
     }
 
     @Test
@@ -61,6 +65,15 @@ class WhatsAppMarkupTest {
         assertEquals(setOf(QUOTE to "she said no", BOLD to "no"), styled("> she said *no*\nwhy").toSet())
         assertEquals("• milk\n• eggs\n1. first\nx - y", text("- milk\n* *eggs*\n1. first\nx - y"))
         assertEquals(listOf(BOLD to "eggs"), styled("- milk\n* *eggs*"))
+    }
+
+    /** Drawing thousands of styled pieces froze the chat: the markers still go, but only so many are drawn. */
+    @Test
+    fun onlySoManyStylesAreDrawn() {
+        val marked = parseWhatsAppMarkup("*a* ".repeat(16_000))
+        assertEquals("a ".repeat(16_000), marked.text)
+        assertEquals(MAX_TEXT_STYLES, marked.styles.size)
+        assertEquals(0, marked.styles.first().start)
     }
 
     /** Text a sender could use to stall the thread is read in linear-ish time. */

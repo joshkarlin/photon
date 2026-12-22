@@ -15,6 +15,16 @@ class TextStylesTest {
         assertEquals(listOf(TextStyleRange(BOLD, 0, 4)), decodeTextStyles("BOLD:0:4,WAVY:1:2,BOLD:5,BOLD:3:3,BOLD:x:1"))
     }
 
+    /** Dropping a spoiler would show what it hid, so the whole text is covered. */
+    @Test
+    fun tooManyStylesNeverUncoverASpoiler() {
+        fun many(kind: TextStyleKind) = List(MAX_TEXT_STYLES + 1) { TextStyleRange(kind, it * 2, it * 2 + 1) }
+        assertEquals(many(BOLD).dropLast(1), limitTextStyles(many(BOLD), 600))
+        assertEquals(listOf(TextStyleRange(SPOILER, 0, 600)), limitTextStyles(many(SPOILER), 600))
+        val last = many(BOLD) + TextStyleRange(SPOILER, 550, 560)
+        assertEquals(many(BOLD).dropLast(1) + TextStyleRange(SPOILER, 0, 600), limitTextStyles(last, 600))
+    }
+
     @Test
     fun spoilersAreHidden() {
         fun hidden(text: String, vararg at: IntRange) = hideSpoilers(text, at.map { TextStyleRange(SPOILER, it.first, it.last + 1) })

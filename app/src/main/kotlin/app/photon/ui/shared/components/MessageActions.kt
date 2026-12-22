@@ -102,7 +102,7 @@ internal fun MessageActions(
     // A page over the thread: touches stop here, not on the messages beneath.
     Box(modifier = Modifier.fillMaxSize().pointerInput(Unit) {}) {
         when (page) {
-            ActionPage.MENU -> MenuScreen(title = formatContent(withoutSpoilers(message)).replace('\n', ' '), onBack = onDismiss) {
+            ActionPage.MENU -> MenuScreen(title = formatContent(message.copy(textBody = message.previewText)).replace('\n', ' '), onBack = onDismiss) {
                 actions.forEach { action ->
                     MenuRow(action.label) {
                         when (action) {

@@ -2,6 +2,7 @@ package app.photon.signal
 
 import app.photon.data.model.TextStyleKind
 import app.photon.data.model.TextStyleRange
+import app.photon.data.model.limitTextStyles
 import org.whispersystems.signalservice.internal.push.BodyRange
 import org.whispersystems.signalservice.internal.push.Content
 import org.whispersystems.signalservice.internal.push.DataMessage
@@ -33,76 +34,80 @@ internal fun withMentionNames(content: Content, nameOf: (String) -> String): Con
     )
 }
 
+/**
+ * The most mentions one message has written out. A name is far longer than
+ * its placeholder, so a message made only of mentions could grow past what
+ * SQLite can read back, which made its whole chat unreadable.
+ */
+internal const val MAX_MENTIONS = 250
+
+/** The text from [from] up to [to] replaced by one [length] long. */
+private class Replacement(val from: Int, val to: Int, val length: Int)
+
 private fun withMentionNames(data: DataMessage, nameOf: (String) -> String): DataMessage {
     val body = data.body ?: return data
+    val mentions = data.bodyRanges.mapNotNull { range ->
+        serviceIdString(range.mentionAci, range.mentionAciBinary)?.let { range to it }
+    }.sortedBy { (range, _) -> range.start ?: 0 }.take(MAX_MENTIONS)
     val named = StringBuilder(body)
-    var styles = data.bodyRanges.filter { it.style != null }
+    val replaced = mutableListOf<Replacement>()
     // From the end, so the ranges still to come keep their place. Ranges are
     // in UTF-16 units, as Kotlin's strings are. One that doesn't fit the body
     // or overlaps another is left alone.
     var limit = body.length
-    for (range in data.bodyRanges.sortedByDescending { it.start ?: 0 }) {
-        val person = serviceIdString(range.mentionAci, range.mentionAciBinary) ?: continue
+    for ((range, person) in mentions.asReversed()) {
         val start = range.start ?: 0
         val length = range.length ?: 0
         if (start < 0 || length <= 0 || start > limit || length > limit - start) continue
         val name = "@${nameOf(person)}"
         named.replace(start, start + length, name)
-        styles = styles.map { it.afterReplacing(start, start + length, name.length) }
+        replaced += Replacement(start, start + length, name.length)
         limit = start
     }
-    if (limit == body.length) return data
+    if (replaced.isEmpty()) return data
+    val styles = data.bodyRanges.filter { it.style != null }.map { it.after(replaced) }
     return data.copy(body = named.toString(), bodyRanges = styles)
 }
 
-/** A style's range once the text from [from] up to [to] has become [newLength] long; one touching it covers all of it. */
-private fun BodyRange.afterReplacing(from: Int, to: Int, newLength: Int): BodyRange {
-    val styleStart = start ?: 0
-    // Long, as a sender can claim any length.
-    val styleEnd = styleStart.toLong() + (length ?: 0)
-    val grown = newLength - (to - from)
-    val newStart = when {
-        styleStart >= to -> styleStart + grown
-        styleStart > from -> from
-        else -> styleStart
+/** A style's range once each of [replaced], last first, is in; one touching a name covers all of it. */
+private fun BodyRange.after(replaced: List<Replacement>): BodyRange {
+    // Long, as a sender can claim any start and length.
+    var from = (start ?: 0).toLong()
+    var to = from + (length ?: 0)
+    for (r in replaced) {
+        val grown = r.length - (r.to - r.from)
+        if (from >= r.to) from += grown else if (from > r.from) from = r.from.toLong()
+        if (to >= r.to) to += grown else if (to > r.from) to = r.from.toLong() + r.length
     }
-    val newEnd = when {
-        styleEnd >= to -> styleEnd + grown
-        styleEnd > from -> from.toLong() + newLength
-        else -> styleEnd
-    }
-    return copy(start = newStart, length = (newEnd - newStart).coerceIn(0, Int.MAX_VALUE.toLong()).toInt())
+    fun Long.toRange() = coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()
+    return copy(start = from.toRange(), length = (to - from).toRange())
 }
+
+/** Signal's name for each kind of style; a quoted line isn't one of its own. */
+private val SIGNAL_STYLES = mapOf(
+    TextStyleKind.BOLD to BodyRange.Style.BOLD,
+    TextStyleKind.ITALIC to BodyRange.Style.ITALIC,
+    TextStyleKind.STRIKETHROUGH to BodyRange.Style.STRIKETHROUGH,
+    TextStyleKind.MONOSPACE to BodyRange.Style.MONOSPACE,
+    TextStyleKind.SPOILER to BodyRange.Style.SPOILER,
+)
+private val STYLE_KINDS = SIGNAL_STYLES.entries.associate { (kind, style) -> style to kind }
 
 /** The styles in a message's body ranges that fit its [DataMessage.body]. */
 internal fun textStyles(data: DataMessage): List<TextStyleRange> {
-    val size = data.body?.length ?: return emptyList()
-    return data.bodyRanges.mapNotNull { range ->
-        val kind = when (range.style) {
-            BodyRange.Style.BOLD -> TextStyleKind.BOLD
-            BodyRange.Style.ITALIC -> TextStyleKind.ITALIC
-            BodyRange.Style.STRIKETHROUGH -> TextStyleKind.STRIKETHROUGH
-            BodyRange.Style.MONOSPACE -> TextStyleKind.MONOSPACE
-            BodyRange.Style.SPOILER -> TextStyleKind.SPOILER
-            else -> return@mapNotNull null
-        }
+    val size = data.body?.takeIf { it.isNotBlank() }?.length ?: return emptyList()
+    val styles = data.bodyRanges.mapNotNull { range ->
+        val kind = STYLE_KINDS[range.style] ?: return@mapNotNull null
         val start = range.start ?: 0
         val length = range.length ?: 0
         // A style running past the end stops there, as a spoiler must still cover what it can.
         if (start !in 0..<size || length <= 0) null
         else TextStyleRange(kind, start, (start.toLong() + length).coerceAtMost(size.toLong()).toInt())
     }
+    return limitTextStyles(styles, size)
 }
 
 /** [styles] as Signal carries them, for a quote of a styled message. */
 internal fun bodyRanges(styles: List<TextStyleRange>): List<BodyRange> = styles.mapNotNull { range ->
-    val style = when (range.kind) {
-        TextStyleKind.BOLD -> BodyRange.Style.BOLD
-        TextStyleKind.ITALIC -> BodyRange.Style.ITALIC
-        TextStyleKind.STRIKETHROUGH -> BodyRange.Style.STRIKETHROUGH
-        TextStyleKind.MONOSPACE -> BodyRange.Style.MONOSPACE
-        TextStyleKind.SPOILER -> BodyRange.Style.SPOILER
-        TextStyleKind.QUOTE -> return@mapNotNull null
-    }
-    BodyRange(start = range.start, length = range.end - range.start, style = style)
+    SIGNAL_STYLES[range.kind]?.let { BodyRange(start = range.start, length = range.end - range.start, style = it) }
 }

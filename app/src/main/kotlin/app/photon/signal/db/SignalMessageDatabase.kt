@@ -191,11 +191,7 @@ class SignalMessageDatabase(context: Context) : SQLiteOpenHelper(
         if (oldVersion < 10) {
             // How parts of a message's text are drawn (encodeTextStyles).
             // Styles weren't kept until now, so stored messages stay plain.
-            try {
-                db.execSQL("ALTER TABLE messages ADD COLUMN text_styles TEXT")
-            } catch (_: Exception) {
-                // Column may already exist on partially-upgraded databases
-            }
+            db.execSQL("ALTER TABLE messages ADD COLUMN text_styles TEXT")
         }
     }
 

@@ -14,33 +14,19 @@ import androidx.compose.ui.unit.em
 import app.photon.data.model.Message
 import app.photon.data.model.TextStyleKind
 import app.photon.data.model.TextStyleRange
-import app.photon.data.model.hideSpoilers
 import app.photon.ui.theme.PhotonColors
 import com.thelightphone.sdk.ui.LightThemeTokens
 
-/** The message types whose text can be styled: a text, or a photo or video's caption. */
-private val STYLED_TYPES = setOf("text", "image", "video")
+internal fun hasSpoiler(msg: Message): Boolean = msg.textStyles.any { it.kind == TextStyleKind.SPOILER }
 
-/** [msg] with its spoilers replaced, for a quote or a menu's title. */
-internal fun withoutSpoilers(msg: Message): Message =
-    if (hasSpoiler(msg)) msg.copy(textBody = hideSpoilers(msg.textBody.orEmpty(), msg.textStyles), textStyles = emptyList()) else msg
-
-internal fun hasSpoiler(msg: Message): Boolean =
-    msg.contentType in STYLED_TYPES && msg.textStyles.any { it.kind == TextStyleKind.SPOILER }
-
-/** [formatContent] with the message's styles; its spoilers are covered unless [spoilersShown]. */
+/** [formatContent] of a message with styles, drawn with them; its spoilers are covered unless [spoilersShown]. */
 @Composable
 internal fun styledContent(msg: Message, spoilersShown: Boolean): AnnotatedString {
     val quoteColor = LightThemeTokens.colors.contentSecondary
     return remember(msg, spoilersShown, quoteColor) {
         val content = formatContent(msg)
-        val body = msg.textBody
-        if (body.isNullOrBlank() || msg.contentType !in STYLED_TYPES) {
-            AnnotatedString(content)
-        } else {
-            // A caption follows its "[ image ] " label.
-            styledText(content, content.length - body.length, msg.textStyles, spoilersShown, quoteColor)
-        }
+        // A caption follows its "[ image ] " label.
+        styledText(content, content.length - msg.textBody.orEmpty().length, msg.textStyles, spoilersShown, quoteColor)
     }
 }
 

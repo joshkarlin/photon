@@ -128,7 +128,7 @@ internal class LibraryTransport(
     }
 
     private fun dataMessage(content: OutgoingContent, timestamp: Long, group: SignalServiceGroupV2?): SignalServiceDataMessage =
-        outgoingDataMessage(content, timestamp, group) { buildQuote(it) }
+        outgoingDataMessage(content, timestamp, group) { messageDb.quoteOf(it) }
 
     /**
      * One-to-one DataMessage send. Attaches the recipient's E.164 to the
@@ -316,41 +316,41 @@ internal class LibraryTransport(
             .build()
         return stream.use { sender.uploadAttachment(it) }
     }
+}
 
-    /**
-     * Build a Signal quote from a local message prefix ("{authorAci}_{timestampMs}").
-     * The quote transmits author + original sent timestamp; the text is a preview.
-     * For media replies, attach a content-type-only QuotedAttachment (no thumbnail)
-     * so the recipient renders it as a media quote rather than plain text.
-     */
-    private fun buildQuote(prefix: String): SignalServiceDataMessage.Quote? {
-        val quoted = messageDb.findMessageByPrefix(prefix) ?: return null
-        val lastUnderscore = prefix.lastIndexOf('_')
-        if (lastUnderscore <= 0) return null
-        val authorAciStr = prefix.substring(0, lastUnderscore)
-        val timestampMs = prefix.substring(lastUnderscore + 1).toLongOrNull() ?: return null
-        val author = ServiceId.parseOrNull(authorAciStr) ?: return null
+/**
+ * Build a Signal quote from a local message prefix ("{authorAci}_{timestampMs}").
+ * The quote transmits author + original sent timestamp; the text is a preview.
+ * For media replies, attach a content-type-only QuotedAttachment (no thumbnail)
+ * so the recipient renders it as a media quote rather than plain text.
+ */
+internal fun SignalMessageDatabase.quoteOf(prefix: String): SignalServiceDataMessage.Quote? {
+    val quoted = findMessageByPrefix(prefix) ?: return null
+    val lastUnderscore = prefix.lastIndexOf('_')
+    if (lastUnderscore <= 0) return null
+    val authorAciStr = prefix.substring(0, lastUnderscore)
+    val timestampMs = prefix.substring(lastUnderscore + 1).toLongOrNull() ?: return null
+    val author = ServiceId.parseOrNull(authorAciStr) ?: return null
 
-        val attachments = when (quoted.contentType) {
-            "image", "video", "audio", "document", "sticker" -> listOf(
-                SignalServiceDataMessage.Quote.QuotedAttachment(
-                    quoted.mediaMime ?: defaultMimeFor(quoted.contentType),
-                    null,   // fileName (optional)
-                    null,   // thumbnail — we don't re-upload the original as a thumbnail
-                )
+    val attachments = when (quoted.contentType) {
+        "image", "video", "audio", "document", "sticker" -> listOf(
+            SignalServiceDataMessage.Quote.QuotedAttachment(
+                quoted.mediaMime ?: defaultMimeFor(quoted.contentType),
+                null,   // fileName (optional)
+                null,   // thumbnail — we don't re-upload the original as a thumbnail
             )
-            else -> emptyList()
-        }
-
-        return SignalServiceDataMessage.Quote(
-            timestampMs,
-            author,
-            quoted.textBody ?: "",
-            attachments,
-            emptyList(),
-            SignalServiceDataMessage.Quote.Type.NORMAL,
-            // So a quoted spoiler stays covered for everyone else too.
-            bodyRanges(quoted.textStyles),
         )
+        else -> emptyList()
     }
+
+    return SignalServiceDataMessage.Quote(
+        timestampMs,
+        author,
+        quoted.textBody ?: "",
+        attachments,
+        emptyList(),
+        SignalServiceDataMessage.Quote.Type.NORMAL,
+        // So a quoted spoiler stays covered for everyone else too.
+        bodyRanges(quoted.textStyles),
+    )
 }

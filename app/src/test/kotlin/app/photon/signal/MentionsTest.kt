@@ -1,5 +1,7 @@
 package app.photon.signal
 
+import app.photon.data.model.TextStyleKind
+import app.photon.data.model.TextStyleRange
 import okio.ByteString.Companion.toByteString
 import org.junit.Test
 import org.signal.core.models.ServiceId
@@ -8,7 +10,9 @@ import org.whispersystems.signalservice.internal.push.Content
 import org.whispersystems.signalservice.internal.push.DataMessage
 import org.whispersystems.signalservice.internal.push.EditMessage
 import org.whispersystems.signalservice.internal.push.SyncMessage
+import kotlin.system.measureTimeMillis
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** Signal's @-mentions read as names, never as the placeholder character. */
 class MentionsTest {
@@ -63,6 +67,19 @@ class MentionsTest {
         ).dataMessage!!
         assertEquals("a @Mum bc", data.body)
         assertEquals(listOf("a", "bc", "a @Mum bc", "@Mum"), textStyles(data).map { data.body!!.substring(it.start, it.end) })
+    }
+
+    /** Mentions alone can't grow a message past what the database can read back, or take long. */
+    @Test
+    fun onlySoManyMentionsAreNamed() {
+        val styles = List(14_000) { BodyRange(start = it, length = 1, style = BodyRange.Style.SPOILER) }
+        val hostile = message("\uFFFC".repeat(20_000), *List(20_000) { mention(it, mum) }.toTypedArray(), *styles.toTypedArray())
+        var named: DataMessage? = null
+        val ms = measureTimeMillis { named = named(Content(dataMessage = hostile)).dataMessage }
+        val body = named!!.body!!
+        assertEquals("@Mum".repeat(MAX_MENTIONS) + "\uFFFC".repeat(20_000 - MAX_MENTIONS), body)
+        assertEquals(listOf(TextStyleRange(TextStyleKind.SPOILER, 0, body.length)), textStyles(named!!))
+        assertTrue(ms < 2_000, "took $ms ms")
     }
 
     @Test

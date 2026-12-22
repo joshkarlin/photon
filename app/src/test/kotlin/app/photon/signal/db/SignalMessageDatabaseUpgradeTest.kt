@@ -214,7 +214,7 @@ class SignalMessageDatabaseUpgradeTest {
             // The new tables and columns work.
             db.markConversationSeen("aci-dm")
             assertNull(db.nextExpiry())
-            assertNotNull(db.applyEdit("aci-dm_2", "aci-dm_9", "aci-dm", "see attached, v2"))
+            assertNotNull(db.applyEdit("aci-dm_2", "aci-dm_9", "aci-dm", "see attached, v2", emptyList()))
             assertEquals("aci-dm_2", db.resolveMessagePrefix("aci-dm_9"))
             db.updateTimerFromContactSync("aci-dm", 60, 2)
         } finally {
@@ -341,6 +341,7 @@ class SignalMessageDatabaseUpgradeTest {
             v8.updateGroupTimer("grp", 0, 4)
             v8.upsertParticipant("grp", "aci-left")
             assertTrue(v8.groupStateCurrent("grp"))
+            v8.writableDatabase.execSQL("ALTER TABLE messages RENAME COLUMN text_styles TO before_v10")
             v8.writableDatabase.version = 8
         }
 

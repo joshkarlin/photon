@@ -6,6 +6,25 @@ enum class TextStyleKind { BOLD, ITALIC, STRIKETHROUGH, MONOSPACE, SPOILER, QUOT
 /** [kind] over the text from [start] up to [end], in UTF-16 units, as Kotlin's strings are indexed. */
 data class TextStyleRange(val kind: TextStyleKind, val start: Int, val end: Int)
 
+/**
+ * The most styles one message keeps. Laying out text takes longer with every
+ * piece, on the main thread: a message of thousands of styled letters froze
+ * its chat each time it opened.
+ */
+const val MAX_TEXT_STYLES = 250
+
+/**
+ * The first [MAX_TEXT_STYLES] of [styles], those of a text [length] long. If
+ * that would drop a spoiler, one covers the whole text instead, so what the
+ * sender hid is never shown.
+ */
+fun limitTextStyles(styles: List<TextStyleRange>, length: Int): List<TextStyleRange> {
+    if (styles.size <= MAX_TEXT_STYLES) return styles
+    val kept = styles.take(MAX_TEXT_STYLES)
+    if (styles.drop(MAX_TEXT_STYLES).none { it.kind == TextStyleKind.SPOILER }) return kept
+    return kept.filter { it.kind != TextStyleKind.SPOILER } + TextStyleRange(TextStyleKind.SPOILER, 0, length)
+}
+
 /** What a covered spoiler reads as wherever a tap can't uncover it. */
 const val HIDDEN_SPOILER = "■■■■"
 

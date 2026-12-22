@@ -231,7 +231,7 @@ class SignalServiceIdMergeTest {
             id, listOf(app.photon.signal.PlannedRow("image", "a"), app.photon.signal.PlannedRow("image", null)),
             pni, pni, t / 1000,
         )
-        db.applyEdit("${pni}_$t", "${pni}_${t + 9}", pni, "a, edited")
+        db.applyEdit("${pni}_$t", "${pni}_${t + 9}", pni, "a, edited", emptyList())
         db.updateContactFromSync(aci, phone, null)
 
         assertTrue(db.mergeServiceId(pni, aci))

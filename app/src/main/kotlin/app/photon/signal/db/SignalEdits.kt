@@ -50,7 +50,7 @@ fun SignalMessageDatabase.applyEdit(
     editPrefix: String,
     conversationJid: String,
     body: String?,
-    styles: List<TextStyleRange> = emptyList(),
+    styles: List<TextStyleRange>,
 ): AppliedEdit? {
     data class Row(val id: String, val jid: String, val type: String, val status: String, val fromMe: Boolean)
     val db = writableDatabase

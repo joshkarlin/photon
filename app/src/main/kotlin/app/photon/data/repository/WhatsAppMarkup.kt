@@ -3,6 +3,7 @@ package app.photon.data.repository
 import app.photon.data.model.Message
 import app.photon.data.model.TextStyleKind
 import app.photon.data.model.TextStyleRange
+import app.photon.data.model.limitTextStyles
 
 /** Text without its markers, and the styles they stood for. */
 data class MarkedText(val text: String, val styles: List<TextStyleRange>)
@@ -46,6 +47,7 @@ internal fun parseWhatsAppMarkup(raw: String): MarkedText {
 
 private val BLOCK_START = Regex("^(> |- )", RegexOption.MULTILINE)
 private val LINK = Regex("""(?:https?://|www\.)\S+""", RegexOption.IGNORE_CASE)
+private val AFTER_LINK = "*_~`.,;:!?)".toCharArray()
 private const val FENCE = "```"
 
 private val INLINE_KINDS = mapOf(
@@ -62,8 +64,9 @@ private class MarkupParser(private val raw: String) {
     /** Characters inside a link, whose markers are part of the address. */
     private val inLink = BooleanArray(raw.length).also { flags ->
         for (link in LINK.findAll(raw)) {
-            // Markers ending it close something around the link: "*https://a.b*".
-            val length = link.value.trimEnd('*', '_', '~', '`').length
+            // Markers ending it, and punctuation after them, belong to the
+            // text around the link: "(*https://a.b*)".
+            val length = link.value.trimEnd(*AFTER_LINK).length
             flags.fill(true, link.range.first, link.range.first + length)
         }
     }
@@ -84,7 +87,7 @@ private class MarkupParser(private val raw: String) {
             at = close + FENCE.length
         }
         lines(at, raw.length)
-        return MarkedText(out.toString(), styles.sortedBy { it.start })
+        return MarkedText(out.toString(), limitTextStyles(styles.sortedBy { it.start }, out.length))
     }
 
     private inline fun styled(kind: TextStyleKind, write: () -> Unit) {

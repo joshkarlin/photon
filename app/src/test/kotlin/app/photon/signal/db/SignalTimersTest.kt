@@ -292,7 +292,7 @@ class SignalTimersTest {
         receive("${alice}_1_a", 30)
         receive("${alice}_2_b", 0)
         db.upsertReaction("${alice}_1", me, "👍", now)
-        db.applyEdit("${alice}_1", "${alice}_9", alice, "edited")
+        db.applyEdit("${alice}_1", "${alice}_9", alice, "edited", emptyList())
         db.markConversationSeen(alice, nowMs = now)
 
         assertEquals(ExpiredMessages.NONE, db.deleteExpiredMessages(now + 29_999))

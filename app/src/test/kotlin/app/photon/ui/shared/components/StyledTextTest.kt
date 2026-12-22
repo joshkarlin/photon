@@ -1,5 +1,8 @@
 package app.photon.ui.shared.components
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -60,9 +63,34 @@ class StyledTextTest {
     }
 
     @Test
-    fun quotesAndMenuTitlesKeepSpoilersCovered() {
+    fun quotesKeepSpoilersCovered() {
         assertEquals("↳ Alice: He $HIDDEN_SPOILER", quoteLabel(ending, "Alice"))
-        assertEquals("He $HIDDEN_SPOILER", formatContent(withoutSpoilers(ending)))
+    }
+
+    @Test
+    fun theLongPressPageKeepsSpoilersCovered() {
+        rule.setContent {
+            PhotonTheme {
+                MessageActions(
+                    ending, listOf(MessageAction.REPLY), onReply = {}, onReact = {}, onRetry = {}, onDelete = {}, onDismiss = {},
+                )
+            }
+        }
+        rule.onNodeWithText("He $HIDDEN_SPOILER").assertExists()
+        rule.onAllNodesWithText("dies", substring = true).assertCountEquals(0)
+    }
+
+    /** The first tap showed one ending; an edit's new one waits for its own tap. */
+    @Test
+    fun anEditCoversTheSpoilerAgain() {
+        var shown by mutableStateOf(ending)
+        rule.setContent { PhotonTheme { MessageRow(shown, startsBurst = true, onMediaTap = {}) } }
+        rule.onNodeWithText("He", substring = true).performClick()
+        rule.onNodeWithText("He 🎉 dies").assertExists()
+
+        shown = ending.copy(textBody = "He 🎉 runs")
+        rule.waitForIdle()
+        rule.onAllNodesWithText("runs", substring = true).assertCountEquals(0)
     }
 
     /** A caption's styles start after its "[ image ] " label. */
