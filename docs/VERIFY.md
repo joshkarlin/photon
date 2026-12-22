@@ -28,17 +28,6 @@ sqlite3 /tmp/photon/app.db
 
 "Other phone" means your primary phone or a contact's phone, whichever the step needs.
 
-## v0.8.0 (release candidates)
-
-#### TF1. WhatsApp formatting
-- **Do:** from another phone, send Photon `*bold* _italic_ ~gone~ ` and a word in backticks, then a message with a "> " line and "- " lines. Send `*hello*` from Photon. Look at an older formatted message.
-- **Expect:** no markers. Bold and italic are drawn, code is monospace, the quoted line is grey and list lines start with "•". "5*3*2" and links with underscores are unchanged. The other phone shows "hello" in bold. Notifications and reply quotes show no markers.
-
-#### TF2. Signal formatting and spoilers
-- **Do:** from another phone, send a Signal message with bold, italic and a spoiler (select text, then the format menu). Then edit it, and reply to it from Photon.
-- **Expect:** the styles show, and the spoiler is a grey block until the message is tapped. The notification, the reply quote and the long-press menu's title show "■■■■". The edit's styles replace the old ones. On the other phone, Photon's quote keeps the spoiler covered.
-- The first start after the update upgrades Signal's database (v10), so an older Photon can't be installed over it.
-
 ## Start here (v0.7.0)
 
 1. [DI1](#di1-dictation-downloads-on-request) Dictation downloads on request.

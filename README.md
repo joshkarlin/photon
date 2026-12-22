@@ -5,7 +5,7 @@ WhatsApp, Signal and SMS in one app for the Light Phone III, built with the Ligh
 Photon links to the WhatsApp and Signal accounts you already have, as a linked device beside your main phone, and reads the LP3's own text messages. Everything runs on the phone. Photon has no servers, no account of its own, no analytics and no ads.
 
 - **All your chats in one list**, newest first, or one platform at a time.
-- **Messages**: text, replies, reactions, photos, videos, files and voice notes on WhatsApp and Signal, in groups and one-to-one. Text on SMS.
+- **Messages**: text with its formatting, replies, reactions, photos, videos, files and voice notes on WhatsApp and Signal, in groups and one-to-one. Text on SMS.
 - **WhatsApp voice calls**: answer and place one-to-one calls, with a ringing page over the lock screen.
 - **New message**: find anyone by name or number across your LP3 contacts and every platform.
 - **Dictation**: type by speaking, in English, entirely on the phone (an optional 108 MB download).
