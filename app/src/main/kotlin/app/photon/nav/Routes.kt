@@ -66,14 +66,8 @@ fun NavController.openNewMessage() = navigate(Routes.NEW_MESSAGE) { launchSingle
 internal fun NavController.openChatFromNewMessage(platform: Platform, jid: String) =
     navigate(Routes.chat(platform, jid)) { popUpTo(Routes.NEW_MESSAGE) { inclusive = true } }
 
-/**
- * Open the archived chats in the platform picker's place, so Back returns
- * to the chat list the picker was opened from.
- */
-fun NavController.openArchived() = navigate(Routes.ARCHIVED) {
-    popUpTo(Routes.PLATFORMS) { inclusive = true }
-    launchSingleTop = true
-}
+/** Open the archived chats over Settings, so Back returns there. */
+fun NavController.openArchived() = navigate(Routes.ARCHIVED) { launchSingleTop = true }
 
 /**
  * Where picking [filter] in the platform picker goes: its chats, unless it

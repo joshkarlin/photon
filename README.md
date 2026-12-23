@@ -30,13 +30,15 @@ Updates install over the old version and keep your chats and links. Going back t
 
 ## Set up
 
-1. **Choose how much history to keep**: Keep Everything or Keep One Week. You can change it later in Settings › History.
-2. **Link WhatsApp**: on your main phone, WhatsApp › Linked devices › Link a device, then scan Photon's QR code (or use a pairing code). It uses one of your four linked-device slots, and your recent history arrives as it links.
-3. **Link Signal**: on your main phone, Signal › Settings › Linked devices › Link new device, then scan Photon's QR code. Signal sends no history: only messages from then on appear.
-4. **SMS** needs no setup. Photon asks to read your text messages the first time you choose SMS.
-5. **Let calls ring**: LightOS shows no other app's notifications, so open Settings › Notifications › Call Screen and allow what it names. Without it a WhatsApp call can't ring on screen.
+The first page lists WhatsApp, Signal and SMS. Tap the ones you want; you can add the others later.
 
-Either platform is optional. Photon asks for each permission when it's first needed.
+1. **Link WhatsApp**: on your main phone, WhatsApp › Linked devices › Link a device, then scan Photon's QR code (or use a pairing code). It uses one of your four linked-device slots, and your recent history arrives as it links.
+2. **Link Signal**: on your main phone, Signal › Settings › Linked devices › Link new device, then scan Photon's QR code. Signal sends no history: only messages from then on appear.
+3. **Choose how long to keep messages**: a week, a month or everything. Photon asks as you link the first account, and Settings › History changes it.
+4. **Turn on SMS** if you want this phone's text messages in Photon too.
+5. **Let calls ring**: LightOS shows no other app's notifications, so a WhatsApp call needs two of Android's permissions to ring on screen. Call Screen opens the page for each, on the setup page or in Settings › Notifications.
+
+To link one later, tap ALL CHATS and choose it.
 
 ## Privacy
 
@@ -51,7 +53,7 @@ Photon connects to WhatsApp and Signal, as their own apps do, to Google's DNS (8
   <img src="docs/screenshots/4-settings.png" width="24%" alt="Settings">
 </p>
 
-The chat list has no top bar. Its bottom bar holds Settings, the platform filter (ALL CHATS, SMS, WHATSAPP, SIGNAL, and your archived chats) and New message. Tap a chat's title for the person or group: Call, Call by Phone, Add or Edit Contact, and a group's members.
+The chat list has no top bar. Its bottom bar holds Settings, the platform filter (ALL CHATS, SMS, WHATSAPP, SIGNAL) and New message. Tap a chat's title for the person or group: Call, Call by Phone, Add or Edit Contact, and a group's members.
 
 ### Threads
 
@@ -69,7 +71,7 @@ Threads follow the LightOS look: no bubbles, received messages on the left, your
 
 ### Settings
 
-Six rows, each showing how it's set:
+Seven rows. Archived Chats opens the chats you've archived on your main phone; the others each show how they're set:
 
 #### WhatsApp and Signal
 Each platform's row shows its connection: Connected, Connecting, Not linked, Update needed or Disconnected. Its page has the state under the name (Signal's with your number), then:
@@ -111,7 +113,7 @@ Each platform's row shows its connection: Connected, Connecting, Not linked, Upd
 | Per Chat | No limit / 500 / 200 / 100 / 50 / 25 messages |
 | Photos and Files | Deleted after viewing |
 
-How much WhatsApp and Signal history Photon keeps on this phone. Your other phone keeps everything. A new install asks once, before anything else: Keep Everything or Keep One Week. An install from before 0.7.0 keeps the limits it had.
+How much WhatsApp and Signal history Photon keeps on this phone. Your other phone keeps everything. A new install asks once, as you link the first account: a week, a month or everything. An install from before 0.7.0 keeps the limits it had.
 
 Each limit opens a page of its values. One that keeps less deletes messages from this phone, so it asks first. Per Chat is off while Keep is Everything.
 

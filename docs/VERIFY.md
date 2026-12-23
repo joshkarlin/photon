@@ -30,11 +30,20 @@ sqlite3 /tmp/photon/app.db
 
 ## Start here (v0.8.1)
 
-LK1 to LK6 in order, on a copy of Photon that has never been set up. Then UP1.
+SU1, then LK1 to LK7, on a copy of Photon that has never been set up. Then UP1.
 
 ## v0.8.1
 
 ### Linking and first setup
+
+#### SU1. The setup page
+- **Was:** a new install opened on a page about history, then left you to find the rest.
+- **Do:** open a copy of Photon that has never been set up. Link WhatsApp and Signal and turn on SMS from its page, then Call Screen, then DONE.
+- **Expect:** one page, "Set Up Photon", with WhatsApp, Signal and SMS. The first link asks how long to keep messages (1 Week, 1 Month, Everything) before the QR code, and the second doesn't. Each comes back to the page and reads "Linked". Call Screen shows once WhatsApp is linked and goes once both of Android's permissions are on. DONE opens the chat list, which asks for contacts and notifications. An updated install never sees the page.
+
+#### SU2. Archived chats are in Settings
+- **Do:** open the platform menu, then Settings › Archived Chats.
+- **Expect:** the menu has only All Chats, SMS, WhatsApp and Signal. Archived Chats opens the archived chats, and Back returns to Settings.
 
 #### LK1. Back from a linking page
 - **Was:** on a new install, Back did nothing on both linking pages.
@@ -59,6 +68,11 @@ LK1 to LK6 in order, on a copy of Photon that has never been set up. Then UP1.
 - **Do:** in airplane mode, open each linking page. Then turn airplane mode off and tap TRY AGAIN.
 - **Expect:** "Couldn't reach WhatsApp." or "Couldn't reach Signal." with TRY AGAIN, and a code once back online.
 
+#### LK7. After an unlink
+- **Was:** Unlink opened a new QR code, and Back from it showed an empty list saying "pairing".
+- **Do:** Settings › WhatsApp › Unlink. The same for Signal.
+- **Expect:** "unlinking…", then the Set Up Photon page with that platform "Not linked" and the rest as they were. Unlinked from the other phone instead, WhatsApp's list says "not linked" with LINK DEVICE, which opens the QR code.
+
 #### LK6. SMS alone asks for contacts
 - **Do:** with nothing linked, choose SMS and allow it. Another time, refuse it.
 - **Expect:** allowed, Photon then asks once for notifications and contacts, and texts show LP3 contact names. Refused, the SMS list points to Settings › About › Permissions.
@@ -81,7 +95,7 @@ LK1 to LK6 in order, on a copy of Photon that has never been set up. Then UP1.
 7. [RP1](#rp1-a-voice-note-stopped-at-once) to [RP8](#rp8-dictation-says-why-it-stopped): the pre-release fixes in rc.3, RP7 (starting offline) first.
 8. [CN1](#cn1-switching-between-wifi-and-mobile-data) Switching between WiFi and mobile data.
 9. [CN2](#cn2-a-dead-connection-is-noticed) A dead connection is noticed.
-10. [ST1](#st1-the-settings-tree) to [ST6](#st6-permissions-are-asked-when-first-needed): Settings and first run in rc.4. ST5 (first run) needs a fresh install, so run it last or on a spare phone.
+10. [ST1](#st1-the-settings-tree) to [ST6](#st6-permissions-are-asked-when-first-needed): Settings in rc.4.
 
 ## v0.7.0
 
@@ -141,14 +155,9 @@ LK1 to LK6 in order, on a copy of Photon that has never been set up. Then UP1.
 - **Do:** Settings › About. If Permissions shows, tap it, grant what's missing in Android's page and come back. Open Privacy and Licences and scroll each with the dial.
 - **Expect:** "Photon 0.7.0" under the title. Permissions shows only while one is missing, naming them ("Contacts, microphone"), and opens Android's page for Photon; back in Photon the row has updated, and it goes once everything is granted. Granting Contacts there puts names on chats within a few seconds, and granting SMS lists the SMS chats, without restarting. Privacy and Licences are plain text pages with Back. Nothing opens a browser.
 
-#### ST5. First run *(needs a fresh install)*
-- **Do:** install on a phone that has never had Photon, or clear Photon's data (Android Settings › Apps › Photon › Storage › Clear storage). Clearing data loses the WhatsApp and Signal links, so both need pairing again. Open Photon. Press the back key. Tap Keep One Week. Clear data again and tap Keep Everything.
-- **Expect:** before the chat list, a page titled History with no Back: "Photon can keep all your messages, or only recent ones.", Keep Everything, Keep One Week, and "Change it in Settings › History." at the bottom. The back key does nothing. Tapping a row goes to the chat list, and Settings › History shows "1 week" (Per Chat "No limit") or "Everything". No permission dialog appears on this page. After pairing WhatsApp, the history that arrives matches the choice.
-- An updated install never sees this page, not even for a moment, and keeps its old limits.
-
 #### ST6. Permissions are asked when first needed
 - **Was:** every launch asked for microphone, SMS, contacts and notifications together while any was missing.
-- **Do:** on a fresh install (as ST5), go through first run to the chat list, then link WhatsApp or Signal. Back on the chat list, answer the dialogs. Open the platform picker and choose SMS. Open a chat's title › Add Contact and save. Record a voice note. Deny one of them, restart Photon, and look at Settings › About.
+- **Do:** on a fresh install, tap SKIP on the setup page, then link WhatsApp or Signal. Back on the chat list, answer the dialogs. Open the platform picker and choose SMS. Open a chat's title › Add Contact and save. Record a voice note. Deny one of them, restart Photon, and look at Settings › About.
 - **Expect:** nothing is asked at launch. Notifications and contacts are asked together once a platform is linked and the chat list shows. SMS is asked when SMS is first chosen (or an SMS chat is opened from New message), and the SMS chats appear as soon as it's allowed. Saving a contact asks for contacts editing if it isn't allowed, and saves once it is; refusing shows "Save failed — check permissions." The microphone is asked on the first voice note, call or dictation. Nothing is asked twice by itself: a refused permission shows in Settings › About › Permissions instead.
 
 ### Pre-release fixes (rc.3)
@@ -460,12 +469,12 @@ Throwaway chats only, with yourself or a willing contact.
 ##### AR1. Archived chats follow the phone
 - **Do:**
   1. On the phone, archive a WhatsApp DM and a Signal DM, then unarchive one of them.
-  2. Tap the filter in the bottom bar, then Archived. Open a chat and go back, then press Back on the Archived page.
+  2. Open Settings › Archived Chats. Open a chat and go back, then press Back on the Archived page.
   3. With WhatsApp's "Keep chats archived" off, have someone message the archived WhatsApp chat. Turn the setting on and repeat.
   4. On Signal, have someone message an archived chat. Then mute another archived chat, with "Keep muted chats archived" on, and have them message it.
 - **Expect:**
   1. Within seconds archived chats leave All Chats and their platform's list, and an unarchived one comes back. WhatsApp logs `Chat <chat> archived=true`; Signal logs a `Storage manifest v…` line counting it archived.
-  2. Archived is the last row of the picker. Its page lists archived chats from every platform, with platform icons, under Back and an "Archived" title (or "no archived chats"). Back returns to the chat list.
+  2. The page lists archived chats from every platform, with platform icons, under Back and an "Archived" title (or "no archived chats"). Back returns to Settings.
   3. With the setting off, the message brings the chat back (`Chat <chat> unarchived by a new message`). With it on, the chat stays archived, but still counts unread and notifies.
   4. The unmuted Signal chat comes back. The muted one stays archived and silent.
 - **Caveats:** Photon can't archive or unarchive a chat itself. WhatsApp's "Keep chats archived" counts as on until WhatsApp syncs it (see README Limitations).

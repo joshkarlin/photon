@@ -25,7 +25,7 @@ class PhotonApp : Application() {
         createNotificationChannels()
         val prefs = PhotonPreferences(this)
         // Before the service starts a platform, which reads the history limits.
-        runBlocking { prefs.adoptHistoryFromBeforeChoice(existing = hasPlatformData()) }
+        runBlocking { prefs.adoptEarlierInstall(existing = hasPlatformData()) }
         NotificationHelper.followLevels(prefs.messageLevel, prefs.callLevel, scope)
     }
 

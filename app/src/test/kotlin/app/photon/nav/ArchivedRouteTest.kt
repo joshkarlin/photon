@@ -4,7 +4,9 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import app.photon.data.model.Platform
@@ -19,7 +21,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 
-/** Archived opens from the platform picker in its place, so Back returns to the chat list. */
+/** Archived opens from Settings, and Back returns there. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w360dp-h413dp-xxhdpi")
@@ -33,7 +35,7 @@ class ArchivedRouteTest {
     private fun stack() = nav.currentBackStack.value.mapNotNull { it.destination.route }
 
     @Test
-    fun archivedReplacesThePickerAndBackReturnsToTheList() {
+    fun archivedOpensOverSettingsAndBackReturnsThere() {
         rule.setContent {
             PhotonTheme {
                 nav = rememberNavController()
@@ -42,19 +44,18 @@ class ArchivedRouteTest {
         }
         rule.waitForIdle()
         rule.runOnIdle { nav.navigate(Routes.chats(Platform.SIGNAL)) { popUpTo(Routes.CHATS) { inclusive = true } } }
-        rule.runOnIdle { nav.navigate(Routes.PLATFORMS) }
-        rule.waitForIdle()
+        rule.runOnIdle { nav.navigate(Routes.SETTINGS) }
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Archived Chats").fetchSemanticsNodes().isNotEmpty() }
 
-        rule.onNodeWithText("Archived").performClick()
+        rule.onNodeWithText("Archived Chats").performScrollTo().performClick()
         rule.waitForIdle()
-        assertEquals(listOf(Routes.CHATS, Routes.ARCHIVED), stack())
+        assertEquals(listOf(Routes.CHATS, Routes.SETTINGS, Routes.ARCHIVED), stack())
         // No sessions here: the page is up, its list still loading.
         rule.onNodeWithText("Archived").assertExists()
 
         rule.onNodeWithContentDescription("Back").performClick()
         rule.waitForIdle()
-        assertEquals(listOf(Routes.CHATS), stack())
-        assertEquals(Platform.SIGNAL.name, nav.currentBackStackEntry?.arguments?.getString("platform"), "the list it came from")
+        assertEquals(listOf(Routes.CHATS, Routes.SETTINGS), stack())
     }
 
     /** A chat opened from Archived returns to Archived. */
@@ -68,13 +69,13 @@ class ArchivedRouteTest {
         }
         rule.waitForIdle()
         rule.runOnIdle {
-            nav.navigate(Routes.PLATFORMS)
+            nav.navigate(Routes.SETTINGS)
             nav.openArchived()
             nav.navigate(Routes.chat(Platform.WHATSAPP, "a@s.whatsapp.net"))
         }
         rule.waitForIdle()
-        assertEquals(listOf(Routes.CHATS, Routes.ARCHIVED, Routes.CHAT), stack())
+        assertEquals(listOf(Routes.CHATS, Routes.SETTINGS, Routes.ARCHIVED, Routes.CHAT), stack())
         rule.runOnIdle { nav.popBackStack() }
-        assertEquals(listOf(Routes.CHATS, Routes.ARCHIVED), stack())
+        assertEquals(listOf(Routes.CHATS, Routes.SETTINGS, Routes.ARCHIVED), stack())
     }
 }

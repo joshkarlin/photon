@@ -35,21 +35,27 @@ internal enum class Page { HOME, WHATSAPP, SIGNAL, NOTIFICATIONS, TYPING, DICTAT
 
 /**
  * Settings: a platform's link (WhatsApp, Signal), Notifications, Typing,
- * History and About, each a page of its own.
+ * History and About, each a page of its own, and the archived chats.
  *
- * @param onResetWhatsApp opens WhatsApp's pairing, after an unlink or to link
- * @param onResetSignal opens Signal's pairing, after an unlink or to link
+ * @param onArchived opens the archived chats, which are looked at too rarely for the platform picker
+ * @param onLinkWhatsApp opens WhatsApp's pairing
+ * @param onLinkSignal opens Signal's pairing
  */
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onResetWhatsApp: () -> Unit = {}, onResetSignal: () -> Unit = {}) {
+fun SettingsScreen(
+    onBack: () -> Unit,
+    onArchived: () -> Unit = {},
+    onLinkWhatsApp: () -> Unit = {},
+    onLinkSignal: () -> Unit = {},
+) {
     // Saved, so returning from one of Android's own pages (Call Screen's, Permissions') lands back here.
     var page by rememberSaveable { mutableStateOf(Page.HOME) }
     val home = { page = Page.HOME }
 
     when (page) {
-        Page.HOME -> HomePage(onBack, onNav = { page = it })
-        Page.WHATSAPP -> WhatsAppPage(onBack = home, onReset = onResetWhatsApp)
-        Page.SIGNAL -> SignalPage(onBack = home, onReset = onResetSignal)
+        Page.HOME -> HomePage(onBack, onArchived, onNav = { page = it })
+        Page.WHATSAPP -> WhatsAppPage(onBack = home, onLink = onLinkWhatsApp)
+        Page.SIGNAL -> SignalPage(onBack = home, onLink = onLinkSignal)
         Page.NOTIFICATIONS -> NotificationsPage(onBack = home)
         Page.TYPING -> TypingPage(onBack = home, onDictation = { page = Page.DICTATION })
         Page.DICTATION -> DictationSettingsPage(onBack = { page = Page.TYPING })
@@ -63,7 +69,7 @@ fun SettingsScreen(onBack: () -> Unit, onResetWhatsApp: () -> Unit = {}, onReset
 // ─── Home ───────────────────────────────────────────────────────
 
 @Composable
-private fun HomePage(onBack: () -> Unit, onNav: (Page) -> Unit) {
+private fun HomePage(onBack: () -> Unit, onArchived: () -> Unit, onNav: (Page) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { PhotonPreferences(context) }
     val version = remember { appVersion(context) }
@@ -92,6 +98,7 @@ private fun HomePage(onBack: () -> Unit, onNav: (Page) -> Unit) {
         history = keepValue(history.days),
         version = version,
         onBack = onBack,
+        onArchived = onArchived,
         onNav = onNav,
     )
 }
@@ -106,6 +113,7 @@ internal fun SettingsHomeContent(
     history: String,
     version: String?,
     onBack: () -> Unit,
+    onArchived: () -> Unit = {},
     onNav: (Page) -> Unit,
 ) {
     MenuScreen("Settings", onBack) {
@@ -115,6 +123,7 @@ internal fun SettingsHomeContent(
         MenuRow("Typing", typing) { onNav(Page.TYPING) }
         MenuRow("History", history) { onNav(Page.HISTORY) }
         MenuRow("About", aboutValue(version)) { onNav(Page.ABOUT) }
+        MenuRow("Archived Chats", onClick = onArchived)
     }
 }
 

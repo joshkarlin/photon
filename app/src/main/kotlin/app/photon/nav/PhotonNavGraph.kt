@@ -23,6 +23,7 @@ import app.photon.ui.permissions.FirstPermissionsEffect
 import app.photon.ui.permissions.rememberSmsPermission
 import app.photon.ui.call.CallActivity
 import app.photon.ui.settings.SettingsScreen
+import app.photon.ui.setup.KeepMessagesFirst
 import app.photon.ui.signal.SignalPairingScreen
 import app.photon.ui.whatsapp.PairingScreen
 
@@ -77,6 +78,11 @@ fun PhotonNavGraph(
                 onSwitch = { navController.navigate(Routes.PLATFORMS) },
                 onSettings = { navController.navigate(Routes.SETTINGS) },
                 onNewMessage = { navController.openNewMessage() },
+                onLink = { platform ->
+                    navController.navigate(
+                        if (platform == Platform.WHATSAPP) Routes.WHATSAPP_PAIRING else Routes.SIGNAL_PAIRING,
+                    )
+                },
             )
         }
         composable(Routes.PLATFORMS) {
@@ -93,7 +99,6 @@ fun PhotonNavGraph(
                     }
                     if (filter == Platform.SMS) withSmsPermission(open) else open()
                 },
-                onArchived = { navController.openArchived() },
                 onBack = { navController.popBackStack() },
             )
         }
@@ -104,16 +109,20 @@ fun PhotonNavGraph(
             )
         }
         composable(Routes.WHATSAPP_PAIRING) {
-            PairingScreen(
-                onPaired = { navController.openPicked(Routes.chats(Platform.WHATSAPP)) },
-                onBack = { navController.popBackStack() },
-            )
+            KeepMessagesFirst(onBack = { navController.popBackStack() }) {
+                PairingScreen(
+                    onPaired = { navController.openPicked(Routes.chats(Platform.WHATSAPP)) },
+                    onBack = { navController.popBackStack() },
+                )
+            }
         }
         composable(Routes.SIGNAL_PAIRING) {
-            SignalPairingScreen(
-                onPaired = { navController.openPicked(Routes.chats(Platform.SIGNAL)) },
-                onBack = { navController.popBackStack() },
-            )
+            KeepMessagesFirst(onBack = { navController.popBackStack() }) {
+                SignalPairingScreen(
+                    onPaired = { navController.openPicked(Routes.chats(Platform.SIGNAL)) },
+                    onBack = { navController.popBackStack() },
+                )
+            }
         }
         composable(
             route = Routes.CHAT,
@@ -191,12 +200,13 @@ fun PhotonNavGraph(
         composable(Routes.SETTINGS) {
             SettingsScreen(
                 onBack = { navController.popBackStack() },
-                onResetWhatsApp = {
+                onArchived = { navController.openArchived() },
+                onLinkWhatsApp = {
                     navController.navigate(Routes.WHATSAPP_PAIRING) {
                         popUpTo(rootRoute) { inclusive = false }
                     }
                 },
-                onResetSignal = {
+                onLinkSignal = {
                     navController.navigate(Routes.SIGNAL_PAIRING) {
                         popUpTo(rootRoute) { inclusive = false }
                     }

@@ -6,10 +6,16 @@ What changed in each release of Photon, newest first, with anything to do after 
 
 No re-pair is needed.
 
+**Setup**
+- A new install opens on one setup page: tap WhatsApp, Signal or SMS to add it, or skip.
+- How long to keep messages is asked as you link the first account, and 1 Month joins 1 Week and Everything.
+- Archived chats moved from the platform menu to Settings.
+
 **Linking**
 - Back works on the WhatsApp and Signal linking pages.
 - A QR code that runs out is replaced by a new one, for over ten minutes on WhatsApp and seven on Signal. After that the page says so and offers TRY AGAIN. Signal's used to stop working after 90 seconds with nothing said.
 - A WhatsApp pairing code works again if the page has been open a while, and one that runs out is taken away.
+- After an unlink you're back on the setup page. A chat list with nothing linked says "not linked" with LINK DEVICE; it used to say "pairing".
 - When linking fails, the page says why, in place of the dead QR code.
 - The screen stays on while you link.
 - An empty chat list on a new install says how to begin.

@@ -95,6 +95,21 @@ class ChatListScreenTest {
         assertEquals(2, newMessages)
     }
 
+    /** After an unlink the list used to say "pairing", with nothing pairing. */
+    @Test
+    fun anUnlinkedPlatformsListOffersToLinkIt() {
+        whatsapp.conversations.value = emptyList()
+        var links = 0
+        rule.setContent {
+            PhotonTheme {
+                ChatListScreen(Platform.WHATSAPP, backends::get, { _, _ -> }, {}, {}, onLink = { links++ })
+            }
+        }
+        rule.onNodeWithText("not linked").assertExists()
+        rule.onNodeWithText("LINK DEVICE").performClick()
+        assertEquals(1, links)
+    }
+
     /** A new install's first real page was only "no messages". */
     @Test
     fun anEmptyListSaysHowToBegin() {

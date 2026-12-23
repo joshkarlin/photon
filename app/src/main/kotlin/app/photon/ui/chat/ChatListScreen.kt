@@ -2,9 +2,13 @@ package app.photon.ui.chat
 
 import android.Manifest
 import android.content.pm.PackageManager
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -17,6 +21,10 @@ import app.photon.ui.call.hasCallBanner
 import app.photon.ui.shared.ChatListContent
 import app.photon.ui.shared.ChatListFrame
 import app.photon.ui.whatsapp.WhatsAppSyncStatus
+import com.thelightphone.sdk.ui.LightText
+import com.thelightphone.sdk.ui.LightTextVariant
+import com.thelightphone.sdk.ui.gridUnitsAsDp
+import com.thelightphone.sdk.ui.lightClickable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -33,16 +41,22 @@ fun ChatListScreen(
     onSwitch: () -> Unit,
     onSettings: () -> Unit,
     onNewMessage: (() -> Unit)? = null,
+    onLink: (Platform) -> Unit = {},
 ) {
     val whatsappState = Sessions.whatsapp?.bridge?.whatsappState?.collectAsState()?.value
     val canReadSms = LocalContext.current.checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
+    // Known not to be linked, rather than not known yet.
+    val whatsappUnlinked = whatsappState == "logged_out"
+    val signalUnlinked = Sessions.signal?.credentials?.isRegistered() == false
     ChatListScreen(
         filter, Sessions::backend, onChat, onSwitch, onSettings, onNewMessage,
-        emptyMessage = emptyListMessage(
-            filter,
-            nothingLinked = whatsappState == "logged_out" && Sessions.signal?.credentials?.isRegistered() == false,
-            canReadSms = canReadSms,
-        ),
+        emptyMessage = emptyListMessage(filter, nothingLinked = whatsappUnlinked && signalUnlinked, canReadSms = canReadSms),
+        onLink = when {
+            filter == Platform.WHATSAPP && whatsappUnlinked || filter == Platform.SIGNAL && signalUnlinked -> {
+                { onLink(filter) }
+            }
+            else -> null
+        },
     )
 }
 
@@ -64,6 +78,7 @@ internal fun ChatListScreen(
     onSettings: () -> Unit,
     onNewMessage: (() -> Unit)? = null,
     emptyMessage: String = emptyListMessage(filter, nothingLinked = false, canReadSms = true),
+    onLink: (() -> Unit)? = null,
 ) {
     val all = rememberChats(filter?.let(::listOf) ?: Platform.entries, backend)
     val listed = remember(all) { all?.filter { !it.conversation.isArchived } }
@@ -82,17 +97,36 @@ internal fun ChatListScreen(
         emptyMessage = emptyMessage,
         // WhatsApp's sync status explains a list with no chats yet, not one
         // whose chats are all archived.
-        emptyContent = if (filter == Platform.WHATSAPP && all.isNullOrEmpty()) {
-            { WhatsAppSyncStatus() }
-        } else null,
+        emptyContent = when {
+            onLink != null -> {
+                { NotLinked(onLink) }
+            }
+            filter == Platform.WHATSAPP && all.isNullOrEmpty() -> {
+                { WhatsAppSyncStatus() }
+            }
+            else -> null
+        },
         showIcons = filter == null,
     )
+}
+
+/** The empty list of a platform with no account here, as after an unlink. */
+@Composable
+private fun NotLinked(onLink: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        LightText("not linked", variant = LightTextVariant.Copy)
+        LightText(
+            "LINK DEVICE",
+            variant = LightTextVariant.Button,
+            modifier = Modifier.padding(top = 1f.gridUnitsAsDp()).lightClickable(onClick = onLink).padding(1f.gridUnitsAsDp()),
+        )
+    }
 }
 
 /**
  * Chats archived on the user's phone, from every platform, by recency and
  * with platform icons: the chat list's rows under Back and an "Archived"
- * title. Opened from the platform picker.
+ * title. Opened from Settings.
  */
 @Composable
 fun ArchivedChatsScreen(
@@ -120,7 +154,7 @@ internal fun ArchivedChatsScreen(
     )
 }
 
-/** The archived chats' title, and the platform picker's row that opens them. */
+/** The archived chats' title. */
 const val ARCHIVED = "Archived"
 
 /**

@@ -308,7 +308,7 @@ private fun ArchivedChatsPreview() = PhotonPreview { ArchivedChatsSample() }
 
 @Preview(name = "Platform picker", widthDp = LP3_WIDTH_DP, heightDp = LP3_HEIGHT_DP, showBackground = true, backgroundColor = 0xFF000000)
 @Composable
-private fun PlatformsPreview() = PhotonPreview { PlatformsScreen(onPick = {}, onArchived = {}, onBack = {}) }
+private fun PlatformsPreview() = PhotonPreview { PlatformsScreen(onPick = {}, onBack = {}) }
 
 @Preview(name = "DM", widthDp = LP3_WIDTH_DP, heightDp = LP3_HEIGHT_DP, showBackground = true, backgroundColor = 0xFF000000)
 @Composable

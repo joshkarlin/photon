@@ -9,6 +9,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import app.photon.data.PhotonPreferences
 import app.photon.data.names.DisplayNames
 import app.photon.service.Sessions
 import app.photon.ui.shared.components.ConfirmPage
@@ -45,13 +47,21 @@ internal const val UNLINK_SIGNAL_WARNING =
     "Photon will leave your Signal account's linked devices and delete its Signal messages from this phone. " +
         "Your other phone keeps them."
 
-/** @param onReset opens pairing, after an unlink or to link an unpaired phone */
+/** After an unlink Photon is back where a new install starts: the setup page, with what's still linked. */
+internal suspend fun unlinkThenSetUp(prefs: PhotonPreferences, unlink: suspend () -> Unit) {
+    unlink()
+    prefs.setSetupDone(false)
+}
+
+/** @param onLink opens pairing */
 @Composable
-internal fun WhatsAppPage(onBack: () -> Unit, onReset: () -> Unit = {}) {
+internal fun WhatsAppPage(onBack: () -> Unit, onLink: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val session = Sessions.whatsapp
     val bridge = session?.bridge
     val waState by (bridge?.whatsappState ?: notRunning).collectAsState()
+    val context = LocalContext.current
+    val prefs = remember { PhotonPreferences(context) }
     var unlinking by remember { mutableStateOf(false) }
     var reconnect by remember { mutableStateOf<Reconnect>(Reconnect.Idle) }
 
@@ -62,7 +72,7 @@ internal fun WhatsAppPage(onBack: () -> Unit, onReset: () -> Unit = {}) {
         reconnect = reconnect,
         unlinking = unlinking,
         onBack = onBack,
-        onLink = onReset,
+        onLink = onLink,
         onReconnect = {
             if (reconnect == Reconnect.Running) return@PlatformSettingsContent
             reconnect = Reconnect.Running
@@ -83,22 +93,18 @@ internal fun WhatsAppPage(onBack: () -> Unit, onReset: () -> Unit = {}) {
         },
         onUnlink = {
             unlinking = true
-            val unlink = settingsWork.launch { session?.reset() }
-            scope.launch {
-                unlink.join()
-                unlinking = false
-                onReset()
-            }
+            settingsWork.launch { unlinkThenSetUp(prefs) { session?.reset() } }
         },
     )
 }
 
-/** @param onReset opens pairing, after an unlink or to link an unlinked phone */
+/** @param onLink opens pairing */
 @Composable
-internal fun SignalPage(onBack: () -> Unit, onReset: () -> Unit = {}) {
-    val scope = rememberCoroutineScope()
+internal fun SignalPage(onBack: () -> Unit, onLink: () -> Unit = {}) {
     val session = Sessions.signal
     val sigState by (session?.receiver?.state ?: notRunning).collectAsState()
+    val context = LocalContext.current
+    val prefs = remember { PhotonPreferences(context) }
     var unlinking by remember { mutableStateOf(false) }
     var reconnect by remember { mutableStateOf<Reconnect>(Reconnect.Idle) }
     val registered = session?.credentials?.isRegistered() == true
@@ -112,7 +118,7 @@ internal fun SignalPage(onBack: () -> Unit, onReset: () -> Unit = {}) {
         reconnect = reconnect,
         unlinking = unlinking,
         onBack = onBack,
-        onLink = onReset,
+        onLink = onLink,
         onReconnect = {
             // It only restarts the receiver, which then reports its own state above.
             reconnect = if (session == null) Reconnect.Failed(NOT_RUNNING) else Reconnect.Idle
@@ -120,12 +126,7 @@ internal fun SignalPage(onBack: () -> Unit, onReset: () -> Unit = {}) {
         },
         onUnlink = {
             unlinking = true
-            val unlink = settingsWork.launch { session?.reset() }
-            scope.launch {
-                unlink.join()
-                unlinking = false
-                onReset()
-            }
+            settingsWork.launch { unlinkThenSetUp(prefs) { session?.reset() } }
         },
     )
 }

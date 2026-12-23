@@ -72,9 +72,26 @@ fun FirstPermissionsEffect() {
     }
 }
 
+internal fun Context.hasSmsPermissions() = SMS_PERMISSIONS.all(::has)
+
+/** Setup's ask for SMS, in place of the one for choosing SMS. */
+@Composable
+internal fun rememberSmsPermissionsRequest(onAnswered: () -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        onPermissionsChanged(context)
+        onAnswered()
+    }
+    return {
+        scope.launch { PhotonPreferences(context).setSmsPermissionAsked() }
+        launcher.launch(SMS_PERMISSIONS)
+    }
+}
+
 /**
  * Runs an action that leads into SMS (the SMS list, an SMS chat from New
- * message), asking for the SMS permissions first the first time. The action
+ * message), asking for the SMS permissions first the first time, unless setup did. The action
  * runs whatever the answer: without them the list is empty and a send fails.
  */
 @Composable
@@ -90,7 +107,7 @@ fun rememberSmsPermission(): (then: () -> Unit) -> Unit {
         pending = null
     }
     return { then ->
-        if (shouldAskSms(asked, granted = SMS_PERMISSIONS.all(context::has))) {
+        if (shouldAskSms(asked, granted = context.hasSmsPermissions())) {
             pending = then
             scope.launch { prefs.setSmsPermissionAsked() }
             launcher.launch(SMS_PERMISSIONS)

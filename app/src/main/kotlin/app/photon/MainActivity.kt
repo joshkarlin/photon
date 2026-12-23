@@ -34,8 +34,8 @@ import app.photon.data.ScrollDial
 import app.photon.nav.ChatDeepLink
 import app.photon.nav.PhotonNavGraph
 import app.photon.service.PhotonService
-import app.photon.ui.settings.FirstRunScreen
-import app.photon.ui.settings.Launch
+import app.photon.ui.setup.Launch
+import app.photon.ui.setup.SetupScreen
 import app.photon.ui.shared.ScrollDialEvent
 import app.photon.ui.shared.ScrollDialState
 import app.photon.ui.theme.PhotonTheme
@@ -74,11 +74,14 @@ class MainActivity : ComponentActivity() {
                     .fillMaxSize()
                     .background(LightThemeTokens.colors.background)
                     .systemBarsPadding()
-                when (Launch.of(prefs.historyChosen.collectAsState(initial = null).value)) {
+                when (Launch.of(prefs.setupDone.collectAsState(initial = null).value)) {
                     Launch.WAIT -> Box(page)
-                    // A new install chooses its history before anything else: before
-                    // a platform can be linked, and ahead of a notification's chat.
-                    Launch.FIRST_RUN -> Box(page) { FirstRunScreen() }
+                    // A new install is set up before anything else, a
+                    // notification's chat included.
+                    Launch.SETUP -> Column(page) {
+                        CallBanner()
+                        Box(Modifier.weight(1f)) { SetupScreen() }
+                    }
                     Launch.APP -> Column(page) {
                         CallBanner()
                         PhotonNavGraph(

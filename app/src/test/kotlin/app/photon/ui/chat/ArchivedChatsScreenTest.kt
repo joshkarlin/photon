@@ -6,6 +6,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.photon.chat.FakeChatBackend
@@ -23,7 +25,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 
-/** Archived: every platform's archived chats, on a page of their own, opened from the picker. */
+/** Archived: every platform's archived chats, on a page of their own, opened from Settings. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w360dp-h413dp-xxhdpi")
@@ -87,15 +89,11 @@ class ArchivedChatsScreenTest {
         rule.onNodeWithContentDescription("Back").assertExists()
     }
 
+    /** The picker is for switching between live platforms. */
     @Test
-    fun thePickerOpensArchivedBelowThePlatforms() {
-        var archived = 0
-        val picked = mutableListOf<Platform?>()
-        rule.setContent {
-            PhotonTheme { PlatformsScreen(onPick = { picked += it }, onArchived = { archived++ }, onBack = {}) }
-        }
-        rule.onNodeWithText("Archived").performClick()
-        assertEquals(1, archived)
-        assertEquals(emptyList(), picked, "Archived isn't a filter")
+    fun thePickerHasOnlyPlatforms() {
+        rule.setContent { PhotonTheme { PlatformsScreen(onPick = {}, onBack = {}) } }
+        rule.onNodeWithText("Signal").assertExists()
+        rule.onAllNodesWithText("Archived", substring = true).assertCountEquals(0)
     }
 }

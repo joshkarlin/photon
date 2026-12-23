@@ -21,12 +21,11 @@ import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 
-/** The empty WhatsApp list: connecting, pairing, or history sync's progress. */
+/** The empty WhatsApp list: connecting, or history sync's progress. */
 @Composable
 internal fun WhatsAppSyncStatus() {
     val bridge = Sessions.whatsapp?.bridge
     val waState = bridge?.whatsappState?.collectAsState()?.value ?: "disconnected"
-    val bridgeRunning = bridge?.isConnected?.collectAsState()?.value == true
     var syncProgress by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(bridge) {
@@ -40,7 +39,7 @@ internal fun WhatsAppSyncStatus() {
         }
     }
 
-    WhatsAppSyncStatus(waState, bridgeRunning, syncProgress)
+    WhatsAppSyncStatus(waState, syncProgress)
 }
 
 /**
@@ -48,7 +47,7 @@ internal fun WhatsAppSyncStatus() {
  * is none: a connected, empty list says what to expect, not that it's done.
  */
 @Composable
-internal fun WhatsAppSyncStatus(waState: String, bridgeRunning: Boolean, syncProgress: String?) {
+internal fun WhatsAppSyncStatus(waState: String, syncProgress: String?) {
     val connected = waState == "connected"
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
@@ -60,8 +59,6 @@ internal fun WhatsAppSyncStatus(waState: String, bridgeRunning: Boolean, syncPro
                     waState == WhatsAppUpdate.OUTDATED_STATE -> "update needed"
                     connected && syncProgress != null -> "syncing"
                     connected -> "no messages yet"
-                    waState == "connecting" -> "connecting"
-                    bridgeRunning -> "pairing"
                     else -> "connecting"
                 },
                 variant = LightTextVariant.Copy,

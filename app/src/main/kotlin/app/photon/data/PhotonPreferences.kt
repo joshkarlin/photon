@@ -169,6 +169,7 @@ data class HistoryPolicy(val days: Int, val perChat: Int) {
         /** A new install's policy until one is chosen. */
         val EVERYTHING = HistoryPolicy(days = 0, perChat = 0)
         val ONE_WEEK = HistoryPolicy(days = 7, perChat = 0)
+        val ONE_MONTH = HistoryPolicy(days = 30, perChat = 0)
 
         /** What every install kept before the choice existed. */
         val BEFORE_CHOICE = HistoryPolicy(days = 7, perChat = 50)
@@ -183,6 +184,7 @@ class PhotonPreferences(private val context: Context) {
     private val maxMessagesKey = intPreferencesKey("max_messages")
     private val maxDaysKey = intPreferencesKey("max_days")
     private val historyCheckedKey = booleanPreferencesKey("history_checked")
+    private val setupDoneKey = booleanPreferencesKey("setup_done")
     private val firstPermissionsAskedKey = booleanPreferencesKey("first_permissions_asked")
     private val smsPermissionAskedKey = booleanPreferencesKey("sms_permission_asked")
     // Messages keeps the key from when it was the one NOTIFICATIONS setting.
@@ -206,7 +208,14 @@ class PhotonPreferences(private val context: Context) {
         )
     }
 
-    /** False on a new install until the first-run page (or Settings) has set a policy. */
+    /** Whether setup (`SetupScreen`) is over; null until [adoptEarlierInstall] has looked at the install. */
+    val setupDone: Flow<Boolean?> = context.dataStore.data.map { it[setupDoneKey] }
+
+    suspend fun setSetupDone(done: Boolean = true) {
+        context.dataStore.edit { it[setupDoneKey] = done }
+    }
+
+    /** False on a new install until its first linking page (or Settings) has set a policy. */
     val historyChosen: Flow<Boolean> = context.dataStore.data.map { it[maxDaysKey] != null }
 
     /** Whether notifications and contacts have been asked for; they're asked for once. */
@@ -257,9 +266,15 @@ class PhotonPreferences(private val context: Context) {
      * Once per install, at startup: an install from before the history choice
      * ([existing]) keeps the limits it had, including the old defaults it
      * never stored. A new install stores nothing, so it's asked.
+     *
+     * An install from before setup existed doesn't go through it if it was
+     * in use: it had chosen its history then, or was from before that choice.
      */
-    suspend fun adoptHistoryFromBeforeChoice(existing: Boolean) {
+    suspend fun adoptEarlierInstall(existing: Boolean) {
         context.dataStore.edit {
+            if (it[setupDoneKey] == null) {
+                it[setupDoneKey] = it[maxDaysKey] != null || (existing && it[historyCheckedKey] != true)
+            }
             if (it[historyCheckedKey] == true) return@edit
             it[historyCheckedKey] = true
             if (!existing) return@edit

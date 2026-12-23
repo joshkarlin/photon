@@ -333,6 +333,12 @@ class WhatsAppVoiceTest {
         override fun cancelEnd() { pendingEnd?.invoke(); pendingEnd = null }
     }
 
+    /** The tones follow a phase change, a moment later. */
+    private suspend fun awaitTones(tones: FakeTones, vararg expected: String) {
+        withTimeoutOrNull(3_000) { while (tones.events != expected.toList()) delay(10) }
+        assertEquals(expected.toList(), tones.events)
+    }
+
     @Test
     fun anOutgoingCallRingsBackUntilAnsweredAndEndsWithATone() = runBlocking {
         val tones = FakeTones()
@@ -342,7 +348,7 @@ class WhatsAppVoiceTest {
         val req = nextRequest()
         bridgePrints("""{"id":"${req.str("id")}","type":"voice_call_response","payload":{"call_id":"OUT2"}}""")
         assertTrue(placing.await())
-        assertEquals(listOf("ringback"), tones.events)
+        awaitTones(tones, "ringback")
 
         // The far end ringing is our call ringing, not a call to answer.
         state("OUT2", "ringing")
@@ -351,10 +357,11 @@ class WhatsAppVoiceTest {
 
         state("OUT2", "active")
         awaitPhase(CallPhase.ACTIVE)
-        assertEquals(listOf("ringback", "stop ringback"), tones.events)
+        awaitTones(tones, "ringback", "stop ringback")
 
         state("OUT2", "ended", "hangup")
         awaitPhase(CallPhase.ENDED)
+        withTimeoutOrNull(3_000) { while (tones.pendingEnd == null) delay(10) }
         assertEquals("end", tones.events.last())
         // The audio route stays until the tone has played.
         assertFalse(audio.stopped)
