@@ -4,7 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.util.Log
+import app.photon.signal.Log
 import app.photon.chat.ChatBackend
 import app.photon.chat.SignalBackend
 import app.photon.data.PhotonPreferences
@@ -53,7 +53,7 @@ class SignalSession(private val context: Context, private val scope: CoroutineSc
     private val messageDb = SignalMessageDatabase(context)
 
     val credentials = SignalCredentials(protocolDb)
-    val accountManager = SignalAccountManager(protocolStore, credentials, protocolDb)
+    val accountManager = SignalAccountManager(protocolStore, credentials, protocolDb, onLinked = { receiver.start() })
     val sender: SignalMessageSender = SignalMessageSender(
         credentials, protocolStore, messageDb,
         groupManager = { receiver.groupManager },
@@ -99,11 +99,6 @@ class SignalSession(private val context: Context, private val scope: CoroutineSc
     /** Drop the connection and open a new one (Settings › Signal › Reconnect). */
     fun refresh() {
         receiver.stop()
-        receiver.start()
-    }
-
-    /** The device was just linked: start receiving. */
-    fun onLinked() {
         receiver.start()
     }
 

@@ -1,6 +1,5 @@
 package app.photon.signal
 
-import android.util.Log
 import app.photon.data.model.Conversation
 import app.photon.data.model.Message
 import app.photon.data.names.LocalContacts

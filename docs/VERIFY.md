@@ -6,7 +6,7 @@ Each check has an id (A1, W3, …) so a result can be reported in one line, for 
 
 ## Tools
 
-**Logs.** The Go bridge's output appears under the `GoBridge` tag. A release build logs at INFO, with chat ids cut to their last four characters; a debug build logs every protocol message:
+**Logs.** The Go bridge's output appears under the `GoBridge` tag. A release build logs at INFO, with chat ids and numbers cut to their last four characters; a debug build logs every protocol message:
 
 ```sh
 adb logcat -v time -s SignalMessageReceiver SignalMessageSender SignalRepository SignalGroupV2Manager GoBridge BridgeClient PhotonService SmsRepository LocalContacts ChatScreen MediaInput Dictation Settings
@@ -28,6 +28,48 @@ sqlite3 /tmp/photon/app.db
 
 "Other phone" means your primary phone or a contact's phone, whichever the step needs.
 
+## Start here (v0.8.1)
+
+LK1 to LK6 in order, on a copy of Photon that has never been set up. Then UP1.
+
+## v0.8.1
+
+### Linking and first setup
+
+#### LK1. Back from a linking page
+- **Was:** on a new install, Back did nothing on both linking pages.
+- **Do:** from the chat list, tap ALL CHATS and choose WhatsApp, then Back. The same for Signal.
+- **Expect:** Back returns to the chat list each time. Before anything is linked, that list says to tap ALL CHATS to begin.
+
+#### LK2. Signal's QR code is renewed
+- **Was:** the code stopped working after 90 seconds with nothing said.
+- **Do:** open Link Signal, wait two minutes, then scan. Another time, leave it eight minutes.
+- **Expect:** the code changes by itself and the scan works: "linking…", then Signal's list. After about seven and a half minutes the page says "The QR code expired." with TRY AGAIN, which brings a new one. The screen stays on until then.
+
+#### LK3. WhatsApp's QR code is renewed
+- **Do:** open Link WhatsApp, wait three minutes, then scan.
+- **Expect:** a new code comes by itself and the scan works. While history arrives, an empty list says "syncing" with a count, else "no messages yet".
+
+#### LK4. Linking by pairing code
+- **Was:** the code could already be dead when shown.
+- **Do:** open Link WhatsApp, wait a minute, tap USE PAIRING CODE, enter the number and tap Get Code. Enter the code on the other phone.
+- **Expect:** it links. Left alone, the code goes and the page says "The code expired. Tap Get Code for a new one."
+
+#### LK5. A failed link says why
+- **Do:** in airplane mode, open each linking page. Then turn airplane mode off and tap TRY AGAIN.
+- **Expect:** "Couldn't reach WhatsApp." or "Couldn't reach Signal." with TRY AGAIN, and a code once back online.
+
+#### LK6. SMS alone asks for contacts
+- **Do:** with nothing linked, choose SMS and allow it. Another time, refuse it.
+- **Expect:** allowed, Photon then asks once for notifications and contacts, and texts show LP3 contact names. Refused, the SMS list points to Settings › About › Permissions.
+
+### Service
+
+#### UP1. Photon starts after an update
+- **Was:** after an update nothing arrived until Photon was opened.
+- **Do:** install this version over the last one and don't open Photon. Have someone send a WhatsApp or Signal message.
+- **Expect:** within a minute `adb shell pidof app.photon` gives a pid, and the message is there when Photon is opened.
+
 ## Start here (v0.7.0)
 
 1. [DI1](#di1-dictation-downloads-on-request) Dictation downloads on request.
@@ -35,13 +77,11 @@ sqlite3 /tmp/photon/app.db
 3. [DI3](#di3-dictating-in-the-full-screen-editor) Dictating in the full-screen editor.
 4. [DI4](#di4-hiding-the-keyboard-and-clearing-the-draft) Hiding the keyboard and clearing the draft.
 5. [C7](#c7-a-ringing-call-has-no-back) A ringing call has no Back.
-6. [C8](#c8-the-call-banner) to [C10](#c10-missed-calls-are-in-the-chat): the call banner, a ringing page coming back after an unlock, and missed calls in the chat (new in rc.5; C9 first).
-7. [SM1](#sm1-a-mention-shows-the-name) A Signal mention shows the name (new in 0.7.0).
-8. [U14](#u14-the-replys-x-is-full-size) The reply's X is full size.
-9. [RP1](#rp1-a-voice-note-stopped-at-once) to [RP8](#rp8-dictation-says-why-it-stopped): the pre-release fixes in rc.3, RP7 (starting offline) first.
-10. [CN1](#cn1-switching-between-wifi-and-mobile-data) Switching between WiFi and mobile data.
-11. [CN2](#cn2-a-dead-connection-is-noticed) A dead connection is noticed.
-12. [ST1](#st1-the-settings-tree) to [ST6](#st6-permissions-are-asked-when-first-needed): Settings and first run in rc.4. ST5 (first run) needs a fresh install, so run it last or on a spare phone.
+6. [U14](#u14-the-replys-x-is-full-size) The reply's X is full size.
+7. [RP1](#rp1-a-voice-note-stopped-at-once) to [RP8](#rp8-dictation-says-why-it-stopped): the pre-release fixes in rc.3, RP7 (starting offline) first.
+8. [CN1](#cn1-switching-between-wifi-and-mobile-data) Switching between WiFi and mobile data.
+9. [CN2](#cn2-a-dead-connection-is-noticed) A dead connection is noticed.
+10. [ST1](#st1-the-settings-tree) to [ST6](#st6-permissions-are-asked-when-first-needed): Settings and first run in rc.4. ST5 (first run) needs a fresh install, so run it last or on a spare phone.
 
 ## v0.7.0
 
@@ -153,13 +193,6 @@ sqlite3 /tmp/photon/app.db
 - **Do:** Compose: Inline, Keyboard: Light. Deny the microphone when dictation first asks (or revoke it in Android's app settings) and tap the microphone.
 - **Expect:** the bar under the keyboard reads "microphone not allowed" until tapped; nothing looks like it's listening.
 
-### Signal mentions
-
-#### SM1. A mention shows the name
-- **Was:** an @-mention in a Signal message showed a placeholder symbol instead of the name.
-- **Do:** in a Signal group, have someone send a message that @-mentions you and another member. Then @-mention someone yourself from your phone.
-- **Expect:** the thread shows "@You" and "@<name>", with the name Photon uses for that person, and the notification reads the same. Messages from before the update don't change.
-
 ### From v0.6.1-rc.1
 
 #### WhatsApp calls
@@ -168,23 +201,6 @@ sqlite3 /tmp/photon/app.db
 - **Was:** Back on the ringing page hid it while the call rang on, with nothing on screen to answer it.
 - **Do:** have someone call your WhatsApp number. Look at the ringing page's top bar, and press the phone's back key if it has one.
 - **Expect:** no Back: only the caller's name on top, and DECLINE and ANSWER below. The back key does nothing.
-
-##### C8. The call banner
-- **Was:** a ringing call's small line at the top of the chat list didn't show, and no other page had one.
-- **Do:** on a call (one you placed and one you answered), press Back, then open a chat and Settings. In a chat with someone else, tap the phone icon.
-- **Expect:** a banner at the top of every page: the name over "on a call · m:ss", ticking ("calling…" before they answer). Tapping it returns to the call page. The phone icon opens the call under way rather than a second call. The banner goes when the call ends. A ringing call's banner is black on white and says "incoming call"; it mostly shows for a moment, as the ringing page opens over it.
-
-##### C9. A ringing call comes back
-- **Was:** unlocking the phone while a call rang lost the ringing page, and opening Photon showed the normal chat list.
-- **Do:** have someone call your WhatsApp number, three times. (a) Phone locked: unlock it while it rings. (b) Press the menu button to leave the ringing page, then open Photon. (c) As (b), then tap DECLINE.
-- **Expect:** (a) the ringing page is back within about 2 seconds of unlocking. (b) Photon opens on the ringing page. (c) The page closes, the phone stops vibrating and the page doesn't return. ANSWER works after (a) and (b), with audio both ways.
-- (a) needs "display over other apps" (Settings › Notifications › Call Screen). `adb logcat -s PhotonService GoBridge` shows `Bringing back the ringing call's page`. If ANSWER says "this call can only be answered on your phone", look for `decrypt callKey failed` or `call rejected by server` from `GoBridge`.
-
-##### C10. Missed calls are in the chat
-- **Was:** missed WhatsApp calls weren't seen in the chat with the caller.
-- **Do:** have someone call and give up, once with the phone awake and once locked. Open their chat.
-- **Expect:** a centred "Missed voice call · <time>" in white for each, and the chat counted them unread. One line per call, within 75 seconds of the call starting to ring. A call answered on your other phone reads "Voice call" instead.
-- `adb logcat -s GoBridge` shows `Call offer …` and `Call terminate …`, or `Call … rang out with no terminate`.
 
 #### Layout
 

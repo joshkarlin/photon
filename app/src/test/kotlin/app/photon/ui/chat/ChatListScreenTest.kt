@@ -30,6 +30,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** The one chat list: All Chats, or one platform's. */
 @RunWith(RobolectricTestRunner::class)
@@ -92,6 +93,15 @@ class ChatListScreenTest {
         rule.waitForIdle()
         rule.onNodeWithContentDescription("New message").performClick()
         assertEquals(2, newMessages)
+    }
+
+    /** A new install's first real page was only "no messages". */
+    @Test
+    fun anEmptyListSaysHowToBegin() {
+        assertTrue("ALL CHATS" in emptyListMessage(null, nothingLinked = true, canReadSms = false))
+        assertEquals("no messages", emptyListMessage(null, nothingLinked = true, canReadSms = true))
+        assertEquals("no messages", emptyListMessage(null, nothingLinked = false, canReadSms = false))
+        assertTrue("Permissions" in emptyListMessage(Platform.SMS, nothingLinked = true, canReadSms = false))
     }
 
     /** Settings stays in reach before anything has loaded, and on an empty list. */

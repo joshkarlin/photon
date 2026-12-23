@@ -1,6 +1,5 @@
 package app.photon.ui.signal
 
-import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,11 +8,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import app.photon.service.Sessions
+import app.photon.signal.LinkEvent
+import app.photon.ui.shared.QR_EXPIRED
+import app.photon.ui.shared.QR_RENEWALS
 import app.photon.ui.shared.QrPanel
 import app.photon.ui.shared.components.backButton
 import app.photon.ui.shared.generateQrBitmap
@@ -27,42 +30,40 @@ import com.thelightphone.sdk.ui.gridUnitsAsDp
 
 @Composable
 fun SignalPairingScreen(onPaired: () -> Unit, onBack: () -> Unit) {
-    val session = Sessions.signal ?: return
-    val manager = session.accountManager
-    var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var status by remember { mutableStateOf("connecting…") }
-    var paired by remember { mutableStateOf(false) }
+    val manager = Sessions.signal?.accountManager
+    SignalPairingScreen(manager?.let { it::startProvisioning }, { manager?.cancelProvisioning() }, onPaired, onBack)
+}
 
-    // Navigate on main thread when pairing completes
-    LaunchedEffect(paired) {
-        if (paired) {
-            session.onLinked()
-            onPaired()
+/** [start] begins showing a new QR code; null until the service is up. */
+@Composable
+internal fun SignalPairingScreen(
+    start: ((onEvent: (LinkEvent) -> Unit) -> Unit)?,
+    cancel: () -> Unit,
+    onPaired: () -> Unit,
+    onBack: () -> Unit,
+) {
+    // Events come from Signal's threads; what follows from one runs here.
+    var event by remember { mutableStateOf<LinkEvent?>(null) }
+    var codes by remember { mutableIntStateOf(0) }
+    var renewals by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(start != null, codes) {
+        event = null
+        start?.invoke { event = it }
+    }
+    LaunchedEffect(event) {
+        when (event) {
+            LinkEvent.Linked -> onPaired()
+            LinkEvent.Expired -> if (renewals < QR_RENEWALS) {
+                renewals++
+                codes++
+            }
+            else -> {}
         }
     }
+    DisposableEffect(Unit) { onDispose(cancel) }
 
-    LaunchedEffect(Unit) {
-        manager.startProvisioning(
-            onQrUrl = { url ->
-                qrBitmap = generateQrBitmap(url)
-                status = "Scan with your primary phone"
-            },
-            onComplete = { success, errorMsg ->
-                if (success) {
-                    paired = true
-                } else {
-                    error = errorMsg ?: "Pairing failed"
-                    status = "Failed"
-                }
-            },
-        )
-    }
-
-    DisposableEffect(Unit) {
-        onDispose { manager.cancelProvisioning() }
-    }
-
+    val url = (event as? LinkEvent.Code)?.url
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -72,7 +73,7 @@ fun SignalPairingScreen(onPaired: () -> Unit, onBack: () -> Unit) {
 
         // Instructions
         LightText(
-            text = "Signal > Linked Devices > Link New Device",
+            text = "On your phone: Signal › Settings › Linked devices › Link new device",
             variant = LightTextVariant.Detail,
             lighten = true,
             modifier = Modifier.padding(
@@ -83,9 +84,17 @@ fun SignalPairingScreen(onPaired: () -> Unit, onBack: () -> Unit) {
 
         // QR code
         QrPanel(
-            bitmap = qrBitmap,
-            error = error,
-            waitingText = status,
+            bitmap = remember(url) { url?.let(::generateQrBitmap) },
+            error = when (val e = event) {
+                is LinkEvent.Failed -> e.reason
+                LinkEvent.Expired -> QR_EXPIRED.takeIf { renewals >= QR_RENEWALS }
+                else -> null
+            },
+            waitingText = if (event == LinkEvent.Scanned || event == LinkEvent.Linked) "linking…" else "connecting…",
+            onRetry = {
+                renewals = 0
+                codes++
+            },
             modifier = Modifier.weight(1f).padding(horizontal = PhotonGrid.MARGIN.gridUnitsAsDp()),
         )
     }

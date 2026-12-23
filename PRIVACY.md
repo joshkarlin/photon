@@ -37,7 +37,7 @@ Nothing is backed up: Photon is excluded from Android's cloud backup and phone-t
 
 ## Logs
 
-Photon writes diagnostic lines to Android's system log, which stays on the phone and is readable only over USB debugging. They leave out message text, names and phone numbers; chat ids are cut to their last four characters.
+Photon writes diagnostic lines to Android's system log, which stays on the phone and is readable only over USB debugging. They leave out message text and names, and cut phone numbers and account, chat and group ids to their last four characters. Read a log before you share it: an error can carry text Photon didn't write.
 
 ## Permissions
 

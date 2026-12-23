@@ -1,6 +1,5 @@
 package app.photon.signal
 
-import android.util.Log
 import app.photon.signal.store.PhotonProtocolStore
 import org.signal.core.models.ServiceId
 import org.whispersystems.signalservice.api.SignalServiceAccountDataStore

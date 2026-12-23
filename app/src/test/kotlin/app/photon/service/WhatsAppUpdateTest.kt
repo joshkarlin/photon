@@ -2,18 +2,20 @@ package app.photon.service
 
 import org.junit.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
+import kotlin.test.assertFalse
 
 class WhatsAppUpdateTest {
     @Test
     fun pairErrorsReadAsSentences() {
         assertEquals(WhatsAppUpdate.EXPLANATION, WhatsAppUpdate.pairErrorText("client_outdated"))
-        assertEquals("The QR code expired. Go back and try again.", WhatsAppUpdate.pairErrorText("qr_timeout"))
-        assertEquals("websocket not connected", WhatsAppUpdate.pairErrorText("websocket not connected"))
+        listOf("phone_outdated", "phone_number", "rate_limited", "failed").forEach {
+            assertFalse(it in WhatsAppUpdate.pairErrorText(it).split(" "), it)
+        }
     }
 
+    /** An error nobody worded isn't shown raw. */
     @Test
-    fun alreadyConnectedIsIgnored() {
-        assertNull(WhatsAppUpdate.pairErrorText("Already connected"))
+    fun anythingElseIsPlain() {
+        assertEquals("Linking didn't work. Try again.", WhatsAppUpdate.pairErrorText("dial tcp 1.2.3.4:443: i/o timeout"))
     }
 }

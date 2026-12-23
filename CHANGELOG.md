@@ -2,6 +2,24 @@
 
 What changed in each release of Photon, newest first, with anything to do after updating. Release candidates aren't listed; each version's entry covers them. The APKs are on the [Releases](https://github.com/joshkarlin/photon/releases) page.
 
+## 0.8.1 (unreleased)
+
+No re-pair is needed.
+
+**Linking**
+- Back works on the WhatsApp and Signal linking pages.
+- A QR code that runs out is replaced by a new one, for over ten minutes on WhatsApp and seven on Signal. After that the page says so and offers TRY AGAIN. Signal's used to stop working after 90 seconds with nothing said.
+- A WhatsApp pairing code works again if the page has been open a while, and one that runs out is taken away.
+- When linking fails, the page says why, in place of the dead QR code.
+- The screen stays on while you link.
+- An empty chat list on a new install says how to begin.
+
+**Fixes**
+- Photon starts again by itself after an update. Messages and calls used to wait until you opened it.
+- With SMS alone, Photon asks for your contacts, so texts show names.
+- A Signal message built to crash Photon is dropped instead.
+- Signal's lines in the phone's log no longer carry whole account ids, group names or numbers.
+
 ## 0.8.0 (22 December 2026)
 
 No re-pair is needed. This version upgrades Signal's message database, so you can't go back to 0.7.0 afterwards without clearing Photon's data.

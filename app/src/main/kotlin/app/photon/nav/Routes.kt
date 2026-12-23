@@ -42,6 +42,20 @@ object Routes {
     fun platformOf(arg: String?): Platform? = Platform.entries.firstOrNull { it.name == arg }
 }
 
+/**
+ * Open what was picked in the platform picker ([pickedRoute]). A chat list
+ * replaces every page, so there's only ever one. A linking page opens over
+ * the list, in the picker's place, so Back returns to the list.
+ */
+internal fun NavController.openPicked(route: String) = navigate(route) {
+    if (route == Routes.WHATSAPP_PAIRING || route == Routes.SIGNAL_PAIRING) {
+        popUpTo(Routes.PLATFORMS) { inclusive = true }
+    } else {
+        popUpTo(Routes.CHATS) { inclusive = true }
+    }
+    launchSingleTop = true
+}
+
 /** Open New message over the current screen, e.g. from the chat list's bottom bar. */
 fun NavController.openNewMessage() = navigate(Routes.NEW_MESSAGE) { launchSingleTop = true }
 

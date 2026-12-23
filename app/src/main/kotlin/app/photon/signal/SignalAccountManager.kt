@@ -1,6 +1,6 @@
 package app.photon.signal
 
-import android.util.Log
+import android.os.SystemClock
 import app.photon.signal.storage.storageKeyFrom
 import app.photon.signal.store.SignalProtocolDatabase
 import app.photon.signal.store.PhotonProtocolStore
@@ -28,6 +28,8 @@ class SignalAccountManager(
     private val protocolStore: PhotonProtocolStore,
     private val credentials: SignalCredentials,
     private val protocolDb: SignalProtocolDatabase,
+    /** The device was just linked. */
+    private val onLinked: () -> Unit = {},
 ) {
     companion object {
         private const val TAG = "SignalAccountManager"
@@ -38,11 +40,13 @@ class SignalAccountManager(
     private val config = SignalConfig.createConfiguration()
 
     private var provisioningCloseable: Closeable? = null
+    private var attempt: LinkAttempt? = null
 
-    suspend fun startProvisioning(
-        onQrUrl: (String) -> Unit,
-        onComplete: (Boolean, String?) -> Unit,
-    ) {
+    /** Shows a QR code to link by, in place of any before it, and tells [onEvent] what becomes of it. */
+    fun startProvisioning(onEvent: (LinkEvent) -> Unit) {
+        cancelProvisioning()
+        val attempt = LinkAttempt(ProvisioningSocket.LIFESPAN.inWholeMilliseconds, SystemClock::elapsedRealtime, onEvent)
+        this.attempt = attempt
         try {
             val identityKeyPair = IdentityKeyPair.generate()
 
@@ -52,29 +56,31 @@ class SignalAccountManager(
                 config,
                 object : ProvisioningSocket.ProvisioningSocketExceptionHandler {
                     override fun handleException(socketId: Int, throwable: Throwable) {
-                        Log.e(TAG, "Provisioning socket $socketId error", throwable)
-                        onComplete(false, throwable.message)
+                        Log.w(TAG, "Provisioning socket $socketId closed: ${throwable.javaClass.simpleName}: ${throwable.message}")
+                        attempt.socketClosed(throwable)
                     }
                 },
             ) { socket ->
-                try {
-                    val url = socket.getProvisioningUrl()
-                    Log.i(TAG, "Provisioning URL received")
-                    onQrUrl(url)
-
-                    val result = socket.getProvisioningMessageDecryptResult()
-                    Log.i(TAG, "Provisioning message received, type: ${result?.javaClass?.name}")
-
-                    finishProvisioning(result, identityKeyPair)
-                    onComplete(true, null)
+                val result = try {
+                    attempt.code(socket.getProvisioningUrl())
+                    socket.getProvisioningMessageDecryptResult()
                 } catch (e: Exception) {
-                    Log.e(TAG, "Provisioning failed", e)
-                    onComplete(false, e.message)
+                    attempt.socketClosed(e)
+                    throw e
+                }
+                attempt.scanned()
+                try {
+                    finishProvisioning(result, identityKeyPair)
+                    // Whether or not the page is still there to hear of it.
+                    onLinked()
+                    attempt.linked()
+                } catch (e: Exception) {
+                    attempt.registrationFailed(e)
                 }
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to start provisioning", e)
-            onComplete(false, e.message)
+            attempt.registrationFailed(e)
         }
     }
 
@@ -293,6 +299,8 @@ class SignalAccountManager(
     }
 
     fun cancelProvisioning() {
+        attempt?.abandon()
+        attempt = null
         provisioningCloseable?.close()
         provisioningCloseable = null
     }

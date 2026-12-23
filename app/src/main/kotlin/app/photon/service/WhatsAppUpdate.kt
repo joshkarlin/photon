@@ -21,14 +21,14 @@ object WhatsAppUpdate {
     const val NOTIFICATION_TITLE = "WhatsApp disconnected"
     const val EXPLANATION = "WhatsApp no longer accepts this version of Photon. Update Photon, then try again."
 
-    /**
-     * What the pairing page shows for a pair_error, or null for one to
-     * ignore ("already connected" only means pairing is under way).
-     */
-    fun pairErrorText(error: String): String? = when {
-        error == PAIR_ERROR_OUTDATED -> EXPLANATION
-        error == PAIR_ERROR_QR_TIMEOUT -> "The QR code expired. Go back and try again."
-        error.contains("already connected", ignoreCase = true) -> null
-        else -> error
+    /** What the pairing page shows for a pair_error (the reasons in the bridge's pairing.go). */
+    fun pairErrorText(error: String): String = when (error) {
+        PAIR_ERROR_OUTDATED -> EXPLANATION
+        "connection", "qr_timeout" -> "Couldn't reach WhatsApp. Check your connection, then try again."
+        "passkey" -> "Your WhatsApp account asks for a passkey to link a device, which Photon can't do."
+        "phone_outdated" -> "Update WhatsApp on your phone, then try again."
+        "phone_number" -> "Enter your whole number, starting with + and the country code."
+        "rate_limited" -> "WhatsApp is limiting how often you can try. Wait a while, then try again."
+        else -> "Linking didn't work. Try again."
     }
 }

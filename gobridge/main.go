@@ -19,7 +19,6 @@ import (
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/store"
 	"go.mau.fi/whatsmeow/store/sqlstore"
-	waLog "go.mau.fi/whatsmeow/util/log"
 )
 
 // fkDriver wraps the modernc sqlite driver and enables foreign keys, WAL
@@ -87,9 +86,9 @@ type bridgeConfig struct {
 }
 
 // parseConfig reads the command line. Retention flags carry the user's
-// settings across bridge restarts; zero or absent keeps the defaults (50
-// messages per chat, 7 days, 5-minute media), and Kotlin still sends
-// set_retention for live changes.
+// settings across bridge restarts: zero messages or days is no limit, and
+// absent keeps the defaults (50 messages per chat, 7 days, 5-minute media).
+// Kotlin still sends set_retention for live changes.
 func parseConfig(args []string) (bridgeConfig, error) {
 	var cfg bridgeConfig
 	fs := flag.NewFlagSet("gobridge", flag.ContinueOnError)
@@ -117,7 +116,7 @@ func main() {
 	protocolOut := os.Stdout
 	os.Stdout = os.Stderr
 
-	logger := waLog.Stdout("Bridge", cfg.logLevel, false)
+	logger := newLogger("Bridge", cfg.logLevel)
 	logger.Infof("Starting Photon bridge, data-dir=%s", cfg.dataDir)
 
 	// Android doesn't have /etc/resolv.conf, so Go's pure-Go DNS resolver
@@ -145,7 +144,7 @@ func main() {
 	// that runs PRAGMA foreign_keys=ON on each connection.
 	sessionPath := filepath.Join(cfg.dataDir, "whatsmeow.db")
 	registerFKDriver()
-	container, err := sqlstore.New(ctx, "sqlite_fk", sessionPath, waLog.Stdout("Session", cfg.logLevel, false))
+	container, err := sqlstore.New(ctx, "sqlite_fk", sessionPath, newLogger("Session", cfg.logLevel))
 	if err != nil {
 		logger.Errorf("Failed to init session store: %v", err)
 		os.Exit(1)
@@ -170,7 +169,7 @@ func main() {
 	store.DeviceProps.Os = &photonName
 
 	// Create whatsmeow client
-	client := whatsmeow.NewClient(device, waLog.Stdout("Client", cfg.logLevel, false))
+	client := whatsmeow.NewClient(device, newLogger("Client", cfg.logLevel))
 	// InitialAutoReconnect stays off: a Connect that fails returns its error,
 	// and the watchdog retries with its backoff (ensureConnection). With it on,
 	// every failed Connect started another whatsmeow reconnect loop.

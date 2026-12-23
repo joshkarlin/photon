@@ -3,7 +3,7 @@ package app.photon.signal.db
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
-import android.util.Log
+import app.photon.signal.Log
 import app.photon.data.model.MessageStatus
 import app.photon.signal.documentName
 import kotlinx.coroutines.flow.MutableSharedFlow

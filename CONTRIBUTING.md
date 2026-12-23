@@ -8,7 +8,7 @@ Open an [issue](https://github.com/joshkarlin/photon/issues) with:
 
 - the Photon version (Settings › About) and which platform (WhatsApp, Signal or SMS);
 - what you did, what you expected and what happened;
-- logs if you can: `adb logcat -d | grep -E "GoBridge|BridgeClient|PhotonService|Signal|ChatScreen"`. Photon keeps message text, names and numbers out of its log lines, but read what you paste.
+- logs if you can: `adb logcat -d | grep -E "GoBridge|BridgeClient|PhotonService|Signal|ChatScreen"`. Photon keeps message text and names out of its log lines and cuts numbers and ids to four characters, but read what you paste: issues are public.
 
 Check the README's [Known issues](README.md#known-issues) first. Security problems: please use GitHub's private vulnerability reporting on the repository instead of a public issue.
 

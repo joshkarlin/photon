@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -72,6 +71,7 @@ type Bridge struct {
 	groupNameMu sync.Mutex
 	groupNames  map[string]cachedGroupName
 
+	pairing    pairing
 	calls      callTracker
 	reconciler coalescer
 
@@ -299,60 +299,6 @@ func (b *Bridge) markMessageSent(jid, id string, ts int64, timer uint32) {
 		ConversationJID: jid, MessageID: id,
 	})
 }
-
-// RequestPairingCode generates an 8-character pairing code for the given phone number.
-func (b *Bridge) RequestPairingCode(ctx context.Context, phone string) (string, error) {
-	if b.client.Store.ID == nil {
-		// A code needs an open socket; the QR flow may have opened it already.
-		if err := b.conn().Connect(); err != nil && !errors.Is(err, whatsmeow.ErrAlreadyConnected) {
-			return "", err
-		}
-	}
-	code, err := b.client.PairPhone(ctx, phone, true, whatsmeow.PairClientChrome, "Chrome (Linux)")
-	if err != nil {
-		return "", err
-	}
-	return code, nil
-}
-
-// StartQRPairing starts QR code pairing and broadcasts QR codes as events.
-func (b *Bridge) StartQRPairing(ctx context.Context) {
-	qrChan, err := b.client.GetQRChannel(ctx)
-	if err != nil {
-		// Already connected: an earlier request's codes are still coming.
-		b.log.Debugf("Not starting QR pairing: %v", err)
-		return
-	}
-
-	if err := b.client.Connect(); err != nil {
-		b.BroadcastEvent("pair_error", PairErrorEvent{Error: err.Error()})
-		return
-	}
-
-	go func() {
-		for evt := range qrChan {
-			switch evt.Event {
-			case whatsmeow.QRChannelEventCode:
-				b.BroadcastEvent("qr_code", QrCodeEvent{Codes: []string{evt.Code}})
-			case whatsmeow.QRChannelClientOutdated.Event:
-				// WhatsApp refused this version before showing a code. Try
-				// again as the current web version, else ask for an update.
-				if b.refreshWAVersion() {
-					b.waitDisconnected(5 * time.Second)
-					b.StartQRPairing(ctx)
-				} else {
-					b.BroadcastEvent("pair_error", PairErrorEvent{Error: pairErrorClientOutdated})
-				}
-				return
-			case whatsmeow.QRChannelTimeout.Event:
-				b.BroadcastEvent("pair_error", PairErrorEvent{Error: pairErrorQRTimeout})
-			}
-		}
-	}()
-}
-
-// pairErrorQRTimeout is the pair_error for QR codes that ran out unscanned.
-const pairErrorQRTimeout = "qr_timeout"
 
 // SendTextMessage sends a text message to the given JID.
 //

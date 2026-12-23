@@ -1,7 +1,6 @@
 package app.photon.signal
 
 import android.util.Base64
-import android.util.Log
 import app.photon.signal.db.SignalMessageDatabase
 import app.photon.signal.db.updateContactProfileName
 import java.util.Locale

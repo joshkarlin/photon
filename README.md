@@ -40,7 +40,7 @@ Either platform is optional. Photon asks for each permission when it's first nee
 
 ## Privacy
 
-Photon connects only to WhatsApp and Signal, as their own apps do, and to GitHub once if you turn on Dictation, to download the speech model. Messages and keys stay in Photon's private storage on the phone and are left out of Android's backups. The full statement is in [PRIVACY.md](PRIVACY.md), and what Photon is built from is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Photon connects to WhatsApp and Signal, as their own apps do, to Google's DNS (8.8.8.8) to look up WhatsApp's servers, and to GitHub once if you turn on Dictation, to download the speech model. Nothing else. Messages and keys stay in Photon's private storage on the phone and are left out of Android's backups. The full statement is in [PRIVACY.md](PRIVACY.md), and what Photon is built from is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Using Photon
 
@@ -60,6 +60,7 @@ Threads follow the LightOS look: no bubbles, received messages on the left, your
 - **DMs** use the LP3 thread style. A timestamp sits above the first message of each run (a change of sender, or a gap of more than 15 minutes). Tap any other message to see its time and delivery status.
 - **Groups** use the LP2 style: a "Name  12:36" line above each run of incoming messages. Your own messages are right-aligned without a name.
 - **Calls and timer changes** show as one centred line, e.g. "Missed voice call · 14:02" or "Disappearing messages · 1 week". While a chat's messages disappear, its title has "disappearing · 1 week" under it.
+- **Formatting**: bold, italic, strikethrough, code and quotes are drawn as such. On WhatsApp, type `*bold*` or `_italic_` yourself. Tap a message with a covered spoiler to read it.
 - **View-once media** reads "[ view-once photo · open on your phone ]", and a WhatsApp message your phone hasn't passed on yet reads "[ waiting for this message · open on your phone ]" until it arrives. Both count as unread. Photon never downloads view-once media.
 - **Locations** (WhatsApp) show the place's name or address with its coordinates beneath. Tap one to open it in a map app (Organic Maps on the LP3).
 - **Long-press** a WhatsApp or Signal message for its actions, whichever apply: Reply, React (not on your own messages), Retry, Delete (in Photon only) or Delete for Everyone (after a confirm page). View-once and waiting messages offer only Delete.
@@ -175,7 +176,8 @@ This section lists open bugs and by-design limitations, one line each. Fixes wai
 - **No Signal history**: only messages received after linking appear. Importing history needs backup/restore support.
 - **No Signal read receipts to senders**: Photon syncs read state to your own devices but never sends read receipts to message authors, because it can't see the account's read-receipt privacy setting.
 - **Partial Signal verification state**: Photon only learns verified status from verification syncs received after linking. Accepting a changed safety number in Photon doesn't mark it verified on your other devices.
-- **WhatsApp history doesn't gain new message types**: business templates, missed-call stubs and edits/revokes in rows stored before this version only appear after a re-pair, because history sync only runs at pairing.
+- **WhatsApp history doesn't gain new message types**: business templates, missed-call stubs and edits/revokes in rows stored by older versions only appear after a re-pair, because history sync only runs at pairing.
+- **WhatsApp history that fails to arrive while linking isn't asked for again**: older chats can be missing until you unlink and link again.
 - **WhatsApp reach check needs WhatsApp connected**: New message can only ask WhatsApp whether a number is on it while connected, and otherwise reads "WhatsApp disconnected", except for people you already have a WhatsApp chat with.
 - **WhatsApp call-log dedupe is unverified**: it assumes a call-log message's id equals the call's id, which hasn't been confirmed.
 - **A WhatsApp contact deleted on the phone keeps its name**, because whatsmeow ignores contact removals from app state.

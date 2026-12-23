@@ -1,6 +1,6 @@
 package app.photon.signal.receiver
 
-import android.util.Log
+import app.photon.signal.Log
 import app.photon.signal.IncomingReaction
 import app.photon.signal.SignalMessageReceiver
 import app.photon.signal.db.SignalMessageDatabase

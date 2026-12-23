@@ -9,14 +9,21 @@ class PermissionsTest {
         asked: Boolean? = false,
         whatsappState: String? = "connected",
         signalLinked: Boolean = false,
+        smsAllowed: Boolean = false,
         missing: Boolean = true,
-    ) = shouldAskFirstPermissions(asked, whatsappState, signalLinked, missing)
+    ) = shouldAskFirstPermissions(asked, whatsappState, signalLinked, smsAllowed, missing)
 
     @Test
     fun notificationsAndContactsAreAskedOnceAPlatformIsLinked() {
         assertEquals(true, first())
         assertEquals(true, first(whatsappState = "logged_out", signalLinked = true))
         assertEquals(true, first(whatsappState = null, signalLinked = true))
+    }
+
+    /** Someone using only SMS wants names too. */
+    @Test
+    fun theyAreAskedOnceSmsIsAllowed() {
+        assertEquals(true, first(whatsappState = "logged_out", smsAllowed = true))
     }
 
     @Test

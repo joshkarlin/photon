@@ -1,6 +1,5 @@
 package app.photon.signal
 
-import android.util.Log
 import app.photon.signal.db.SignalMessageDatabase
 import app.photon.signal.db.chatTimer
 import app.photon.signal.db.deleteMessage

@@ -123,9 +123,8 @@ private fun appDetailsIntent(context: Context): Intent =
 
 internal val PRIVACY_TEXT = listOf(
     "Photon has no servers and no account of its own. There are no analytics, ads or crash reports.",
-    "It connects only to WhatsApp and Signal, as their own apps do, and to GitHub once if you turn on " +
-        "Dictation, to download the speech model.",
-    "WhatsApp's name lookups use Google's DNS (8.8.8.8).",
+    "It connects to WhatsApp and Signal, as their own apps do, to Google's DNS (8.8.8.8) to look up WhatsApp's " +
+        "servers, and to GitHub once if you turn on Dictation, to download the speech model. Nothing else.",
     "Messages and keys stay in Photon's private storage on this phone, outside Android's backups. History is " +
         "pruned by Settings › History. Unlinking a platform deletes its data; uninstalling removes everything.",
     "Dictation runs on the phone. Nothing you say leaves it.",

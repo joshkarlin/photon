@@ -1,6 +1,6 @@
 package app.photon.signal.receiver
 
-import android.util.Log
+import app.photon.signal.Log
 import app.photon.signal.EnvelopeRetryTracker
 import app.photon.signal.SignalMessageReceiver
 import app.photon.signal.SignalMessageSender
@@ -70,58 +70,71 @@ internal class EnvelopeProcessor(
         ws: SignalWebSocket.AuthenticatedWebSocket,
     ) {
         synchronized(storeLock) {
-            val envelope = envelopeResponse.envelope
-            val retryKey = envelopeRetryKey(envelope)
-            var decrypted: DecryptedEnvelope? = envelopeRetries.pending(retryKey)
-            val ack = try {
-                if (decrypted == null) {
-                    val result = cipher.decrypt(envelope, envelopeResponse.serverDeliveredTimestamp)
-                    if (result == null) {
-                        receipts.processContentlessEnvelope(envelope)
-                    } else {
-                        decrypted = DecryptedEnvelope(result.content, result.metadata)
-                    }
-                } else {
-                    Log.i(TAG, "Reprocessing held envelope ${retryKey.take(12)}… (decrypted on an earlier delivery)")
+            val ack = process(envelopeResponse, cipher, hold = {
+                synchronized(heldRetries) {
+                    heldRetries.add(HeldRetry(envelopeResponse, ws, System.currentTimeMillis() + HELD_ENVELOPE_RETRY_MS))
                 }
-                decrypted?.let { processContent(it.content, it.metadata, envelopeResponse) }
-                envelopeRetries.clear(retryKey)
-                true
-            } catch (e: org.signal.libsignal.metadata.SelfSendException) {
-                Log.d(TAG, "Self-send exception (normal for sync), acking")
-                true
-            } catch (e: ProtocolDuplicateMessageException) {
-                Log.d(TAG, "Duplicate message, acking")
-                true
-            } catch (e: ProtocolException) {
-                Log.w(
-                    TAG,
-                    "Protocol decrypt failed (type=${envelope.type}, sender=${e.sender}, " +
-                        "senderDevice=${e.senderDevice}, clientTs=${envelope.clientTimestamp}): " +
-                        "${e.javaClass.simpleName}: ${e.message}",
-                )
-                maybeSendRetryReceipt(e, envelopeResponse)
-                true
-            } catch (e: org.signal.libsignal.protocol.DuplicateMessageException) {
-                Log.d(TAG, "Duplicate message, acking")
-                true
-            } catch (e: Exception) {
-                val giveUp = envelopeRetries.recordFailure(retryKey, decrypted)
-                val description = "envelope (type=${envelope.type}, sourceServiceId=${envelope.sourceServiceId}, " +
-                    "sourceDevice=${envelope.sourceDeviceId}, clientTs=${envelope.clientTimestamp}, " +
-                    "serverTs=${envelope.serverTimestamp}, urgent=${envelope.urgent}): " +
-                    "${e.javaClass.name}: ${e.message}"
-                if (giveUp) {
-                    Log.e(TAG, "Giving up on $description — acking after repeated failures", e)
-                } else {
-                    Log.w(TAG, "Failed to process $description — leaving un-acked, retrying", e)
-                    synchronized(heldRetries) {
-                        heldRetries.add(HeldRetry(envelopeResponse, ws, System.currentTimeMillis() + HELD_ENVELOPE_RETRY_MS))
-                    }
-                }
-                giveUp
-            }
+            })
             if (ack) ws.sendAck(envelopeResponse)
+        }
+    }
+
+    /** Decrypts and stores one envelope, [hold]ing it for a retry if that fails. Returns whether to ack it. */
+    internal fun process(envelopeResponse: EnvelopeResponse, cipher: SignalServiceCipher, hold: () -> Unit): Boolean {
+        val envelope = envelopeResponse.envelope
+        val retryKey = envelopeRetryKey(envelope)
+        var decrypted: DecryptedEnvelope? = envelopeRetries.pending(retryKey)
+        return try {
+            if (decrypted == null) {
+                val result = cipher.decrypt(envelope, envelopeResponse.serverDeliveredTimestamp)
+                if (result == null) {
+                    receipts.processContentlessEnvelope(envelope)
+                } else {
+                    decrypted = DecryptedEnvelope(result.content, result.metadata)
+                }
+            } else {
+                Log.i(TAG, "Reprocessing held envelope ${retryKey.take(12)}… (decrypted on an earlier delivery)")
+            }
+            decrypted?.let { processContent(it.content, it.metadata, envelopeResponse) }
+            envelopeRetries.clear(retryKey)
+            true
+        } catch (e: org.signal.libsignal.metadata.SelfSendException) {
+            Log.d(TAG, "Self-send exception (normal for sync), acking")
+            true
+        } catch (e: ProtocolDuplicateMessageException) {
+            Log.d(TAG, "Duplicate message, acking")
+            true
+        } catch (e: ProtocolException) {
+            Log.w(
+                TAG,
+                "Protocol decrypt failed (type=${envelope.type}, sender=${e.sender}, " +
+                    "senderDevice=${e.senderDevice}, clientTs=${envelope.clientTimestamp}): " +
+                    "${e.javaClass.simpleName}: ${e.message}",
+            )
+            maybeSendRetryReceipt(e, envelopeResponse)
+            true
+        } catch (e: org.signal.libsignal.protocol.DuplicateMessageException) {
+            Log.d(TAG, "Duplicate message, acking")
+            true
+        } catch (e: StackOverflowError) {
+            // Content nested thousands deep, which only a hostile client
+            // sends, overflows the protobuf decoder. Trying it again would too.
+            Log.e(TAG, "Dropped a message nested too deeply to read")
+            envelopeRetries.clear(retryKey)
+            true
+        } catch (e: Exception) {
+            val giveUp = envelopeRetries.recordFailure(retryKey, decrypted)
+            val description = "envelope (type=${envelope.type}, sourceServiceId=${envelope.sourceServiceId}, " +
+                "sourceDevice=${envelope.sourceDeviceId}, clientTs=${envelope.clientTimestamp}, " +
+                "serverTs=${envelope.serverTimestamp}, urgent=${envelope.urgent}): " +
+                "${e.javaClass.name}: ${e.message}"
+            if (giveUp) {
+                Log.e(TAG, "Giving up on $description — acking after repeated failures", e)
+            } else {
+                Log.w(TAG, "Failed to process $description — leaving un-acked, retrying", e)
+                hold()
+            }
+            giveUp
         }
     }
 

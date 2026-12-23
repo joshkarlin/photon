@@ -122,7 +122,6 @@ class WhatsAppSession internal constructor(
             File(context.filesDir, "thumbs").deleteRecursively()
             database.invalidate()
         }
-        clearQrCode()
     }
 
     private suspend fun networkChanged() {
@@ -174,29 +173,6 @@ class WhatsAppSession internal constructor(
                 backoff.reset()
             }
         }
-    }
-
-    // ─── Pairing QR ─────────────────────────────────────────────────
-    // The pairing screen's last QR code, so leaving and coming back within
-    // its lifetime shows it at once rather than waiting for the next one.
-
-    @Volatile private var qrCode: Pair<String, Long>? = null
-
-    fun cacheQrCode(text: String) {
-        qrCode = text to System.currentTimeMillis()
-    }
-
-    fun cachedQrCode(): String? {
-        val (text, at) = qrCode ?: return null
-        if (System.currentTimeMillis() - at > QR_TTL_MS) {
-            qrCode = null
-            return null
-        }
-        return text
-    }
-
-    fun clearQrCode() {
-        qrCode = null
     }
 
     // ─── Notifications ──────────────────────────────────────────────
@@ -363,7 +339,6 @@ class WhatsAppSession internal constructor(
         // A restarted bridge that stays up this long resets the restart backoff.
         const val BRIDGE_STABLE_MS = 60_000L
 
-        const val QR_TTL_MS = 15_000L
     }
 }
 

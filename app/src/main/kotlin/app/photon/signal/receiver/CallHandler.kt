@@ -1,6 +1,6 @@
 package app.photon.signal.receiver
 
-import android.util.Log
+import app.photon.signal.Log
 import app.photon.signal.CallOutcome
 import app.photon.signal.CallSignal
 import app.photon.signal.CallState

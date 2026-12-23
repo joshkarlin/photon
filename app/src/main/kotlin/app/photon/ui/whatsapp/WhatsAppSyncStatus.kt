@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -28,24 +27,30 @@ internal fun WhatsAppSyncStatus() {
     val bridge = Sessions.whatsapp?.bridge
     val waState = bridge?.whatsappState?.collectAsState()?.value ?: "disconnected"
     val bridgeRunning = bridge?.isConnected?.collectAsState()?.value == true
-    var syncProgress by remember { mutableStateOf("") }
-    var syncDone by remember { mutableStateOf(false) }
+    var syncProgress by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(bridge) {
         bridge?.events?.collect { evt ->
-            when (evt.type) {
-                "history_sync_progress" -> {
-                    val done = evt.int("conversations_done") ?: 0
-                    val total = evt.int("conversations_total") ?: 0
-                    val msgs = evt.int("messages_total") ?: 0
-                    syncProgress = "$done / $total chats · $msgs messages"
-                }
-                "history_sync_complete" -> syncDone = true
+            if (evt.type == "history_sync_progress") {
+                val done = evt.int("conversations_done") ?: 0
+                val total = evt.int("conversations_total") ?: 0
+                val msgs = evt.int("messages_total") ?: 0
+                syncProgress = "$done / $total chats · $msgs messages"
             }
         }
     }
 
-    Box(Modifier.fillMaxWidth().fillMaxSize(), contentAlignment = Alignment.Center) {
+    WhatsAppSyncStatus(waState, bridgeRunning, syncProgress)
+}
+
+/**
+ * History comes in parts, and nothing says which is the last, or that there
+ * is none: a connected, empty list says what to expect, not that it's done.
+ */
+@Composable
+internal fun WhatsAppSyncStatus(waState: String, bridgeRunning: Boolean, syncProgress: String?) {
+    val connected = waState == "connected"
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(1f.gridUnitsAsDp()),
@@ -53,8 +58,8 @@ internal fun WhatsAppSyncStatus() {
             LightText(
                 text = when {
                     waState == WhatsAppUpdate.OUTDATED_STATE -> "update needed"
-                    syncDone -> "no messages yet"
-                    waState == "connected" -> "syncing"
+                    connected && syncProgress != null -> "syncing"
+                    connected -> "no messages yet"
                     waState == "connecting" -> "connecting"
                     bridgeRunning -> "pairing"
                     else -> "connecting"
@@ -62,18 +67,13 @@ internal fun WhatsAppSyncStatus() {
                 variant = LightTextVariant.Copy,
                 align = TextAlign.Center,
             )
-            if (syncProgress.isNotEmpty() && !syncDone && waState != WhatsAppUpdate.OUTDATED_STATE) {
-                LightText(syncProgress, variant = LightTextVariant.Detail, lighten = true, align = TextAlign.Center)
+            val detail = when {
+                waState == WhatsAppUpdate.OUTDATED_STATE -> WhatsAppUpdate.EXPLANATION
+                connected -> syncProgress ?: "Just linked? Your recent chats can take a few minutes to arrive."
+                else -> null
             }
-            if (waState == WhatsAppUpdate.OUTDATED_STATE) {
-                LightText(WhatsAppUpdate.EXPLANATION, variant = LightTextVariant.Detail, lighten = true, align = TextAlign.Center)
-            } else if (syncDone) {
-                LightText(
-                    "New messages will appear here",
-                    variant = LightTextVariant.Detail,
-                    lighten = true,
-                    align = TextAlign.Center,
-                )
+            if (detail != null) {
+                LightText(detail, variant = LightTextVariant.Detail, lighten = true, align = TextAlign.Center)
             }
         }
     }

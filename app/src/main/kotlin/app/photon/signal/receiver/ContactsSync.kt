@@ -1,7 +1,7 @@
 package app.photon.signal.receiver
 
 import android.content.Context
-import android.util.Log
+import app.photon.signal.Log
 import app.photon.signal.SignalMessageReceiver
 import app.photon.signal.db.SignalMessageDatabase
 import app.photon.signal.db.updateContactFromSync

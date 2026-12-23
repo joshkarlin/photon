@@ -6,7 +6,7 @@ Out of scope on purpose: setting a chat's disappearing-messages timer (Photon fo
 
 ## Next
 
-- **0.7.0 on the phone.** Confirm the checks in [`VERIFY.md`](VERIFY.md), then list Photon on BrightMarket.
+- **BrightMarket.** Confirm 0.8.1's first setup in [`VERIFY.md`](VERIFY.md), then list Photon.
 - **Connection, the rest (S–M).**
   - Say in a chat when its platform is reconnecting.
   - Store a WhatsApp send made while the bridge restarts, so it can be retried.

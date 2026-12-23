@@ -35,16 +35,8 @@ fun PhotonNavGraph(
 ) {
     val context = LocalContext.current
     // The chat list is the start destination (All Chats) and stays at the
-    // bottom of the back stack, so switching platform always collapses to a
-    // single chat list.
+    // bottom of the back stack.
     val rootRoute = Routes.CHATS
-
-    fun lateralSwitch(target: String) {
-        navController.navigate(target) {
-            popUpTo(rootRoute) { inclusive = true }
-            launchSingleTop = true
-        }
-    }
 
     val withSmsPermission = rememberSmsPermission()
 
@@ -91,7 +83,7 @@ fun PhotonNavGraph(
             PlatformsScreen(
                 onPick = { filter ->
                     val open = {
-                        lateralSwitch(
+                        navController.openPicked(
                             pickedRoute(
                                 filter,
                                 whatsappState = Sessions.whatsapp?.bridge?.whatsappState?.value,
@@ -113,21 +105,13 @@ fun PhotonNavGraph(
         }
         composable(Routes.WHATSAPP_PAIRING) {
             PairingScreen(
-                onPaired = {
-                    navController.navigate(Routes.chats(Platform.WHATSAPP)) {
-                        popUpTo(Routes.WHATSAPP_PAIRING) { inclusive = true }
-                    }
-                },
+                onPaired = { navController.openPicked(Routes.chats(Platform.WHATSAPP)) },
                 onBack = { navController.popBackStack() },
             )
         }
         composable(Routes.SIGNAL_PAIRING) {
             SignalPairingScreen(
-                onPaired = {
-                    navController.navigate(Routes.chats(Platform.SIGNAL)) {
-                        popUpTo(Routes.SIGNAL_PAIRING) { inclusive = true }
-                    }
-                },
+                onPaired = { navController.openPicked(Routes.chats(Platform.SIGNAL)) },
                 onBack = { navController.popBackStack() },
             )
         }

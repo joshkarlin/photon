@@ -1,6 +1,6 @@
 package app.photon.ui.chat
 
-import android.util.Log
+import app.photon.signal.Log
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.Composable

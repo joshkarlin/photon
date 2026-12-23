@@ -1,6 +1,6 @@
 package app.photon.signal.receiver
 
-import android.util.Log
+import app.photon.signal.Log
 import app.photon.signal.EarlyReadCache
 import app.photon.signal.SignalCredentials
 import app.photon.signal.SignalGroupV2Manager

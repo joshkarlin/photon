@@ -106,7 +106,6 @@ class WhatsAppSessionTest {
         session.start()
         awaitConnected()
         assertEquals(listOf("old@s.whatsapp.net"), session.database.getConversations().map { it.jid })
-        session.cacheQrCode("old qr")
 
         session.reset()
 
@@ -117,7 +116,6 @@ class WhatsAppSessionTest {
         assertFalse(File(context.filesDir, "whatsmeow.db").exists())
         assertFalse(dbFile.exists())
         assertFalse(File(context.filesDir, "media").exists())
-        assertEquals(null, session.cachedQrCode())
         // A new bridge for the next pairing.
         awaitConnected()
         assertEquals(2, launched.size)

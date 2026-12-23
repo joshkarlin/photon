@@ -30,15 +30,17 @@ private val SMS_PERMISSIONS = arrayOf(Manifest.permission.READ_SMS, Manifest.per
 
 /**
  * Whether the chat list should ask for notifications and contacts now: once
- * only ([asked] is null until read), when a platform is linked, so there's
- * something to notify and names to show, and while either is [missing].
+ * only ([asked] is null until read), when a platform is linked or SMS can be
+ * read, so there's something to notify and names to show, and while either
+ * is [missing].
  */
 internal fun shouldAskFirstPermissions(
     asked: Boolean?,
     whatsappState: String?,
     signalLinked: Boolean,
+    smsAllowed: Boolean,
     missing: Boolean,
-): Boolean = asked == false && missing && (whatsappState == "connected" || signalLinked)
+): Boolean = asked == false && missing && (whatsappState == "connected" || signalLinked || smsAllowed)
 
 /** Whether choosing SMS should ask for its permissions first: once only, while they're missing. */
 internal fun shouldAskSms(asked: Boolean?, granted: Boolean): Boolean = asked == false && !granted
@@ -49,7 +51,7 @@ internal fun onPermissionsChanged(context: Context) {
     Sessions.sms?.repository?.onPermissionChanged()
 }
 
-/** On the main chat list: asks for notifications and contacts together, the first time a platform is linked. */
+/** On the main chat list: asks for notifications and contacts together, the first time there are chats to show. */
 @Composable
 fun FirstPermissionsEffect() {
     val context = LocalContext.current
@@ -62,7 +64,7 @@ fun FirstPermissionsEffect() {
     }
 
     val missing = FIRST_PERMISSIONS.filterNot(context::has)
-    val ask = shouldAskFirstPermissions(asked, whatsappState, signalLinked, missing.isNotEmpty())
+    val ask = shouldAskFirstPermissions(asked, whatsappState, signalLinked, context.has(Manifest.permission.READ_SMS), missing.isNotEmpty())
     LaunchedEffect(ask) {
         if (!ask) return@LaunchedEffect
         prefs.setFirstPermissionsAsked()

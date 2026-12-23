@@ -1,7 +1,6 @@
 package app.photon.signal
 
 import android.util.Base64
-import android.util.Log
 import org.signal.libsignal.zkgroup.auth.AuthCredentialWithPniResponse
 import org.signal.libsignal.zkgroup.groups.GroupMasterKey
 import org.signal.libsignal.zkgroup.groups.GroupSecretParams

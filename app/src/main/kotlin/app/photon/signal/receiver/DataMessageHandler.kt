@@ -1,7 +1,7 @@
 package app.photon.signal.receiver
 
 import android.util.Base64
-import android.util.Log
+import app.photon.signal.Log
 import app.photon.signal.EarlyReadCache
 import app.photon.signal.MessageKeys
 import app.photon.signal.SignalCalls

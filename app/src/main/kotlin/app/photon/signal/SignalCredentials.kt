@@ -35,8 +35,9 @@ class SignalCredentials(private val db: SignalProtocolDatabase) : CredentialsPro
         get() = db.getState("storage_service_key")?.takeIf { it.size == 32 }
         set(v) { if (v != null && v.size == 32) db.putState("storage_service_key", v) }
 
+    /** Linked. The device id comes last, once Signal has accepted the rest. */
     fun isRegistered(): Boolean {
-        return phoneNumber != null && storedPassword != null && aciString != null
+        return phoneNumber != null && storedPassword != null && aciString != null && db.getStateInt("device_id") != null
     }
 
     fun clear() {

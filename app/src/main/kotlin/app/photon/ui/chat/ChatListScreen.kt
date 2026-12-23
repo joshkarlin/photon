@@ -1,9 +1,12 @@
 package app.photon.ui.chat
 
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import app.photon.R
 import app.photon.chat.ChatBackend
@@ -30,7 +33,27 @@ fun ChatListScreen(
     onSwitch: () -> Unit,
     onSettings: () -> Unit,
     onNewMessage: (() -> Unit)? = null,
-) = ChatListScreen(filter, Sessions::backend, onChat, onSwitch, onSettings, onNewMessage)
+) {
+    val whatsappState = Sessions.whatsapp?.bridge?.whatsappState?.collectAsState()?.value
+    val canReadSms = LocalContext.current.checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
+    ChatListScreen(
+        filter, Sessions::backend, onChat, onSwitch, onSettings, onNewMessage,
+        emptyMessage = emptyListMessage(
+            filter,
+            nothingLinked = whatsappState == "logged_out" && Sessions.signal?.credentials?.isRegistered() == false,
+            canReadSms = canReadSms,
+        ),
+    )
+}
+
+/** What an empty list says: on a new install, how to begin. */
+internal fun emptyListMessage(filter: Platform?, nothingLinked: Boolean, canReadSms: Boolean): String = when {
+    filter == Platform.SMS && !canReadSms -> "Photon can't read your text messages.\nAllow SMS in Settings › About › Permissions."
+    filter == null && nothingLinked && !canReadSms ->
+        "Tap ALL CHATS below, then choose WhatsApp or Signal to link it, or SMS."
+    filter == Platform.SIGNAL -> "no messages yet"
+    else -> "no messages"
+}
 
 @Composable
 internal fun ChatListScreen(
@@ -40,6 +63,7 @@ internal fun ChatListScreen(
     onSwitch: () -> Unit,
     onSettings: () -> Unit,
     onNewMessage: (() -> Unit)? = null,
+    emptyMessage: String = emptyListMessage(filter, nothingLinked = false, canReadSms = true),
 ) {
     val all = rememberChats(filter?.let(::listOf) ?: Platform.entries, backend)
     val listed = remember(all) { all?.filter { !it.conversation.isArchived } }
@@ -55,7 +79,7 @@ internal fun ChatListScreen(
         all = all,
         fallbackPlatform = filter,
         onChat = onChat,
-        emptyMessage = if (filter == Platform.SIGNAL) "no messages yet" else "no messages",
+        emptyMessage = emptyMessage,
         // WhatsApp's sync status explains a list with no chats yet, not one
         // whose chats are all archived.
         emptyContent = if (filter == Platform.WHATSAPP && all.isNullOrEmpty()) {

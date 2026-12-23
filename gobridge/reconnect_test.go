@@ -1,16 +1,10 @@
 package main
 
 import (
-	"context"
 	"errors"
-	"path/filepath"
 	"sync"
 	"testing"
 	"time"
-
-	"go.mau.fi/whatsmeow"
-	"go.mau.fi/whatsmeow/store/sqlstore"
-	waLog "go.mau.fi/whatsmeow/util/log"
 )
 
 // fakeConn stands in for whatsmeow's socket. With dial set, Connect waits
@@ -283,41 +277,6 @@ func TestNetworkChanged_dialsDespiteTheBackoff(t *testing.T) {
 	case <-conn.dialing:
 	case <-time.After(5 * time.Second):
 		t.Fatal("a network change didn't dial")
-	}
-}
-
-// newUnpairedClient is an offline whatsmeow client with no session.
-func newUnpairedClient(t *testing.T) *whatsmeow.Client {
-	t.Helper()
-	registerFKDriver()
-	container, err := sqlstore.New(context.Background(), "sqlite_fk", filepath.Join(t.TempDir(), "whatsmeow.db"), waLog.Noop)
-	if err != nil {
-		t.Fatalf("session store: %v", err)
-	}
-	t.Cleanup(func() { container.Close() })
-	return whatsmeow.NewClient(container.NewDevice(), waLog.Noop)
-}
-
-// The QR flow opens the socket first; asking for a code then mustn't fail
-// because it's already open.
-func TestRequestPairingCode_acceptsAnOpenSocket(t *testing.T) {
-	b := newTestBridge(t)
-	b.client = newUnpairedClient(t)
-	conn := &fakeConn{connectErr: whatsmeow.ErrAlreadyConnected}
-	b.connOverride = conn
-
-	// The offline client can't send the request itself.
-	_, err := b.RequestPairingCode(context.Background(), "447700900123")
-	if errors.Is(err, whatsmeow.ErrAlreadyConnected) {
-		t.Fatalf("an open socket stopped the pairing code: %v", err)
-	}
-	if !errors.Is(err, whatsmeow.ErrNotConnected) {
-		t.Errorf("err = %v, want the offline client's send to be what failed", err)
-	}
-
-	conn.connectErr = errOffline
-	if _, err := b.RequestPairingCode(context.Background(), "447700900123"); !errors.Is(err, errOffline) {
-		t.Errorf("err = %v, want the failed connect's", err)
 	}
 }
 

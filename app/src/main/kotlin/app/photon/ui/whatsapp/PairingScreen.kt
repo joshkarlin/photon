@@ -1,6 +1,5 @@
 package app.photon.ui.whatsapp
 
-import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,7 +10,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -23,8 +24,12 @@ import androidx.compose.ui.text.style.TextAlign
 import app.photon.data.model.PairingCodeResponse
 import app.photon.data.model.QrCodePayload
 import app.photon.data.model.string
+import app.photon.data.model.BridgeEvent
 import app.photon.service.Sessions
 import app.photon.service.WhatsAppUpdate
+import app.photon.ui.shared.KeepScreenOn
+import app.photon.ui.shared.QR_EXPIRED
+import app.photon.ui.shared.QR_RENEWALS
 import app.photon.ui.shared.QrPanel
 import app.photon.ui.shared.components.LightInputField
 import app.photon.ui.shared.components.MenuRow
@@ -41,6 +46,7 @@ import com.thelightphone.sdk.ui.LightTopBar
 import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromJsonElement
@@ -49,70 +55,89 @@ private enum class PairingMode { CODE, QR }
 
 @Composable
 fun PairingScreen(onPaired: () -> Unit, onBack: () -> Unit) {
+    val bridge = Sessions.whatsapp?.bridge
+    PairingScreen(
+        events = bridge?.events,
+        running = bridge?.isConnected?.collectAsState()?.value == true,
+        requestQr = { bridge?.requestQr() },
+        requestCode = { phone -> bridge?.requestPairingCode(phone) },
+        onPaired = onPaired,
+        onBack = onBack,
+    )
+}
+
+/** [running] is whether the bridge is up to answer [requestQr] and [requestCode]. */
+@Composable
+internal fun PairingScreen(
+    events: Flow<BridgeEvent>?,
+    running: Boolean,
+    requestQr: suspend () -> Unit,
+    requestCode: suspend (phone: String) -> BridgeEvent?,
+    onPaired: () -> Unit,
+    onBack: () -> Unit,
+) {
     val scope = rememberCoroutineScope()
-    val session = Sessions.whatsapp
-    val bridge = session?.bridge
     var mode by remember { mutableStateOf(PairingMode.QR) }
     var phone by remember { mutableStateOf("") }
     var code by remember { mutableStateOf<String?>(null) }
-    var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var qr by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
+    // QR codes come in runs of about 160 seconds; each needs asking for.
+    var runs by remember { mutableIntStateOf(0) }
+    var renewals by remember { mutableIntStateOf(0) }
 
     // Request a pairing code for the entered phone number (CODE mode).
-    fun requestCode() {
+    fun getCode() {
         if (phone.isBlank() || loading) return
-        loading = true; error = null
+        loading = true
+        error = null
+        code = null
         scope.launch {
             try {
-                val resp = bridge?.requestPairingCode(phone)
-                val payload = resp?.payload
+                val resp = requestCode(phone)
                 // The bridge's own reason, when it refused: not a decoding error.
                 val refused = resp?.string("error")
                 if (refused != null) {
-                    error = refused
-                } else if (payload != null) {
-                    code = Json.decodeFromJsonElement<PairingCodeResponse>(payload).code
+                    error = WhatsAppUpdate.pairErrorText(refused)
+                } else {
+                    code = resp?.payload?.let { Json.decodeFromJsonElement<PairingCodeResponse>(it).code }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message
+                error = WhatsAppUpdate.pairErrorText(e.message.orEmpty())
+            } finally {
+                loading = false
             }
-            finally { loading = false }
         }
     }
 
-    // Load cached QR on entry, clear cache on exit
-    LaunchedEffect(Unit) {
-        val cached = session?.cachedQrCode()
-        if (cached != null) qrBitmap = generateQrBitmap(cached)
-    }
-
-    LaunchedEffect(bridge) {
-        bridge?.events?.collect { evt ->
+    LaunchedEffect(events) {
+        events?.collect { evt ->
             when (evt.type) {
-                "pair_success" -> {
-                    session?.clearQrCode()
-                    onPaired()
-                }
-                "qr_code" -> {
-                    try {
-                        val payload = Json.decodeFromJsonElement<QrCodePayload>(evt.payload)
-                        val qrText = payload.codes.firstOrNull()
-                        if (qrText != null) {
-                            session?.cacheQrCode(qrText)
-                            qrBitmap = generateQrBitmap(qrText)
-                        }
-                    } catch (_: Exception) {}
+                "pair_success" -> onPaired()
+                "qr_code" -> try {
+                    Json.decodeFromJsonElement<QrCodePayload>(evt.payload).codes.firstOrNull()?.let {
+                        qr = it
+                        if (mode == PairingMode.QR) error = null
+                    }
+                } catch (_: Exception) {
                 }
                 "pair_error" -> {
-                    WhatsAppUpdate.pairErrorText(evt.string("error") ?: "")?.let { text ->
-                        // The code shown can't be scanned any more.
-                        session?.clearQrCode()
-                        qrBitmap = null
-                        error = text
+                    // Neither code works any more.
+                    qr = null
+                    val reason = evt.string("error").orEmpty()
+                    when {
+                        reason != WhatsAppUpdate.PAIR_ERROR_QR_TIMEOUT -> error = WhatsAppUpdate.pairErrorText(reason)
+                        mode == PairingMode.CODE -> if (code != null) error = "The code expired. Tap Get Code for a new one."
+                        renewals < QR_RENEWALS -> {
+                            renewals++
+                            runs++
+                        }
+                        else -> error = QR_EXPIRED
                     }
+                    code = null
                 }
             }
         }
@@ -121,8 +146,15 @@ fun PairingScreen(onPaired: () -> Unit, onBack: () -> Unit) {
     when (mode) {
         PairingMode.QR -> {
             // QR mode — compact, no scrolling
-            LaunchedEffect(Unit) {
-                try { bridge?.requestQr() } catch (_: Exception) {}
+            LaunchedEffect(running, runs) {
+                if (!running) return@LaunchedEffect
+                try {
+                    requestQr()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    error = WhatsAppUpdate.pairErrorText(e.message.orEmpty())
+                }
             }
 
             Column(
@@ -131,21 +163,27 @@ fun PairingScreen(onPaired: () -> Unit, onBack: () -> Unit) {
                     .background(LightThemeTokens.colors.background),
             ) {
                 LightTopBar(leftButton = backButton(onBack), center = LightTopBarCenter.Text("Link WhatsApp"))
-                Instructions("WhatsApp > Linked Devices > Link a Device")
+                Instructions("On your phone: WhatsApp › Linked devices › Link a device")
                 QrPanel(
-                    bitmap = qrBitmap,
+                    bitmap = remember(qr) { qr?.let(::generateQrBitmap) },
                     error = error,
                     waitingText = "waiting for QR code…",
+                    onRetry = {
+                        error = null
+                        renewals = 0
+                        runs++
+                    },
                     modifier = Modifier.weight(1f).padding(horizontal = PhotonGrid.MARGIN.gridUnitsAsDp()),
                 )
                 LightBottomBar(
-                    items = listOf(LightBarButton.Text(text = "USE PAIRING CODE", onClick = { mode = PairingMode.CODE })),
+                    items = listOf(LightBarButton.Text(text = "USE PAIRING CODE", onClick = { error = null; mode = PairingMode.CODE })),
                 )
             }
         }
 
         PairingMode.CODE -> {
             // Code mode — scrollable for keyboard
+            if (code != null) KeepScreenOn()
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -167,13 +205,13 @@ fun PairingScreen(onPaired: () -> Unit, onBack: () -> Unit) {
                         onValueChange = { phone = it },
                         placeholder = "+1234567890",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { requestCode() }),
+                        keyboardActions = KeyboardActions(onDone = { getCode() }),
                     )
 
                     MenuRow(
                         label = if (loading) "Requesting…" else "Get Code",
                         enabled = phone.isNotBlank() && !loading,
-                        onClick = ::requestCode,
+                        onClick = ::getCode,
                     )
 
                     code?.let { c ->
@@ -186,7 +224,7 @@ fun PairingScreen(onPaired: () -> Unit, onBack: () -> Unit) {
                             modifier = Modifier.fillMaxWidth(),
                         )
                         LightText(
-                            text = "WhatsApp > Linked Devices > Link with phone number",
+                            text = "On your phone: WhatsApp › Linked devices › Link a device › Link with phone number instead",
                             variant = LightTextVariant.Detail,
                             lighten = true,
                         )
@@ -195,7 +233,7 @@ fun PairingScreen(onPaired: () -> Unit, onBack: () -> Unit) {
                     error?.let { LightText(text = it, variant = LightTextVariant.Paragraph) }
                 }
                 LightBottomBar(
-                    items = listOf(LightBarButton.Text(text = "USE QR CODE", onClick = { mode = PairingMode.QR })),
+                    items = listOf(LightBarButton.Text(text = "USE QR CODE", onClick = { error = null; code = null; mode = PairingMode.QR })),
                 )
             }
         }

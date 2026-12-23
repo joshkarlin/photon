@@ -1,6 +1,6 @@
 package app.photon.signal.receiver
 
-import android.util.Log
+import app.photon.signal.Log
 import app.photon.data.model.Platform
 import app.photon.data.names.DisplayNames
 import app.photon.signal.GroupFetch
@@ -116,6 +116,6 @@ internal class GroupMetadata(
     /** Store what a fetched group state says: title, members and disappearing-messages timer. */
     internal fun applyGroupState(conversationJid: String, group: DecryptedGroup) {
         val members = messageDb.applyGroupState(conversationJid, group)
-        Log.i(TAG, "Resolved group ${conversationJid.take(12)}…: ${group.title} (${members.size} members, revision ${group.revision})")
+        Log.i(TAG, "Resolved group ${conversationJid.take(12)}… (${members.size} members, revision ${group.revision})")
     }
 }
