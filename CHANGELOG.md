@@ -6,6 +6,10 @@ What changed in each release of Photon, newest first, with anything to do after 
 
 No re-pair is needed.
 
+**Copy and paste**
+- Long-press a message for Copy, on WhatsApp, Signal and SMS. A photo or video has Copy Photo or Copy Video, and its caption Copy Text.
+- With the Light keyboard, a Paste button shows when there's something to paste. Pasting a photo or video shows it first, with Send. It's in Attach (+) too.
+
 **Setup**
 - A new install opens on one setup page: tap WhatsApp, Signal or SMS to add it, or skip.
 - How long to keep messages is asked as you link the first account, and 1 Month joins 1 Week and Everything.

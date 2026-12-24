@@ -1,6 +1,7 @@
 package app.photon.ui.chat
 
 import app.photon.signal.Log
+import android.content.Context
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.Composable
@@ -18,14 +19,19 @@ import app.photon.data.model.Message
 import app.photon.data.model.Platform
 import app.photon.data.names.DisplayNames
 import app.photon.service.Sessions
+import app.photon.ui.shared.COPIED
 import app.photon.ui.shared.ChatScreenContent
 import app.photon.ui.shared.VisibleConversationEffect
+import app.photon.ui.shared.components.CopiedMedia
 import app.photon.ui.shared.components.MediaViewer
+import app.photon.ui.shared.components.isPhotoOrVideo
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import java.io.File
+import java.io.IOException
 
 /** One conversation on any platform; blank until that platform's session is running. */
 @Composable
@@ -128,6 +134,9 @@ internal fun ChatScreen(
         onDelete = if (capabilities.delete) {
             { message, forEveryone -> act("Delete") { backend.delete(jid, message.id, forEveryone) } }
         } else null,
+        onCopyMedia = if (capabilities.media) {
+            { message -> act("Copy") { copyMedia(appContext, backend, message) } }
+        } else null,
         canDeleteForEveryone = capabilities.deleteForEveryone,
         // The title opens the chat's info page: a group's members, or what
         // can be done with the person. A DM with neither a call nor a number
@@ -149,6 +158,19 @@ internal fun ChatScreen(
             onDismiss = { viewingMedia = null },
         )
     }
+}
+
+/** Puts [message]'s photo or video on the clipboard, downloading it if it isn't here. */
+private suspend fun copyMedia(context: Context, backend: ChatBackend, message: Message) {
+    val file = message.mediaUrl?.let(::File)?.takeIf { it.exists() } ?: File(backend.downloadMedia(message.id))
+    val mime = message.mediaMime?.substringBefore(';')?.trim()?.takeIf(::isPhotoOrVideo)
+        ?: if (message.contentType == "video") "video/mp4" else "image/jpeg"
+    try {
+        CopiedMedia.copy(context, file, mime)
+    } catch (e: IOException) {
+        throw ChatBackendException("Couldn't copy the file", e)
+    }
+    Toast.makeText(context, COPIED, Toast.LENGTH_SHORT).show()
 }
 
 private const val TAG = "ChatScreen"

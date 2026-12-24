@@ -12,6 +12,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import app.photon.MainActivity
 import app.photon.PhotonApp
+import app.photon.ui.shared.components.CopiedMedia
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -69,6 +70,7 @@ class PhotonService : Service() {
                 delay(5 * 60_000)
                 try {
                     pruneStagedSendFiles()
+                    CopiedMedia.prune(this@PhotonService)
                 } catch (e: Exception) {
                     Log.w(TAG, "Media prune failed: ${e.message}")
                 }

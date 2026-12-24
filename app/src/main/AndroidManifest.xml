@@ -83,5 +83,16 @@
             </intent-filter>
         </receiver>
 
+        <!-- Lets the app a copied photo is pasted into read it (CopiedMedia). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.copied"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/copied_paths" />
+        </provider>
+
     </application>
 </manifest>

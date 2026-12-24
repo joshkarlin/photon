@@ -1,6 +1,7 @@
 package app.photon.ui.shared.components
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -8,14 +9,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import app.photon.R
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
-import com.thelightphone.sdk.ui.LightIcon
-import com.thelightphone.sdk.ui.LightIconConfiguration
 import com.thelightphone.sdk.ui.LightIcons
 import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.LightTopBar
@@ -27,14 +31,15 @@ import com.thelightphone.sdk.ui.lightClickable
  * The attachment sheet, as LightOS Messages draws it over a thread: the
  * thread's title in the top bar, a row of unlabelled icons in the lower part
  * of the page, and a chevron at the bottom that closes it. The icons are what
- * [media] can do: Photos and Files.
+ * [media] can do: Photos and Files, and Paste while a photo or video is on
+ * the clipboard ([paste]).
  *
  * Each hands over to a picker and closes the sheet; what
  * comes back is sent to the thread. Back, here or the system's, returns to
  * the thread.
  */
 @Composable
-internal fun AttachSheet(title: String, media: MediaInput, onClose: () -> Unit) {
+internal fun AttachSheet(title: String, media: MediaInput, paste: Paste? = null, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
     fun choose(action: () -> Unit) {
         action()
@@ -56,8 +61,9 @@ internal fun AttachSheet(title: String, media: MediaInput, onClose: () -> Unit) 
             horizontalArrangement = Arrangement.spacedBy(ATTACH_ICON_GAP_UNITS.gridUnitsAsDp(), Alignment.CenterHorizontally),
         ) {
             if (media.canAttach) {
-                AttachIcon(LightIcons.MEDIA, "Photos") { choose(media::pickPhoto) }
-                AttachIcon(LightIcons.LARGE_LIST, "Files") { choose(media::pickFile) }
+                AttachIcon(painterResource(LightIcons.MEDIA.drawableResource), "Photos") { choose(media::pickPhoto) }
+                AttachIcon(painterResource(LightIcons.LARGE_LIST.drawableResource), "Files") { choose(media::pickFile) }
+                if (paste?.hasMedia == true) AttachIcon(painterResource(R.drawable.ic_paste), PASTE) { choose(paste::paste) }
             }
         }
         Spacer(Modifier.weight(1f))
@@ -67,12 +73,12 @@ internal fun AttachSheet(title: String, media: MediaInput, onClose: () -> Unit) 
 }
 
 @Composable
-private fun AttachIcon(icon: LightIconConfiguration, description: String, onClick: () -> Unit) {
-    LightIcon(
-        icon = icon,
-        size = ATTACH_ICON_UNITS,
+private fun AttachIcon(painter: Painter, description: String, onClick: () -> Unit) {
+    Image(
+        painter = painter,
         contentDescription = description,
-        modifier = Modifier.lightClickable(onClick = onClick),
+        contentScale = ContentScale.Fit,
+        modifier = Modifier.lightClickable(onClick = onClick).size(ATTACH_ICON_UNITS.gridUnitsAsDp()),
     )
 }
 

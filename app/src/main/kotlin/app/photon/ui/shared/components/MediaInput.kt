@@ -145,44 +145,80 @@ class MediaInput internal constructor(
         }
     }
 
+    /** A pasted photo or video, waiting on its page for Send or Back. */
+    internal var pasted by mutableStateOf<StagedMedia?>(null)
+        private set
+
     internal fun release() {
         recorder?.release()
         recorder = null
+        discardPasted()
+    }
+
+    /** Copies a picked file into app storage and sends it. */
+    internal fun stageAndSend(uri: Uri) {
+        if (!canAttach) return
+        scope.launch {
+            stage(uri, context.contentResolver.getType(uri) ?: "application/octet-stream")?.let(::send)
+        }
+    }
+
+    /** Copies a pasted photo or video into app storage and shows it, to send or not. */
+    internal fun paste(uri: Uri, describedAs: String) {
+        if (!canAttach) return
+        scope.launch {
+            // The clipboard says it's a photo or video; its owner knows which.
+            val mime = withContext(Dispatchers.IO) { runCatching { context.contentResolver.getType(uri) }.getOrNull() }
+            val staged = stage(uri, mime?.takeIf(::isPhotoOrVideo) ?: describedAs) ?: return@launch
+            discardPasted()
+            pasted = staged
+        }
+    }
+
+    internal fun sendPasted() {
+        val staged = pasted ?: return
+        pasted = null
+        send(staged)
+    }
+
+    internal fun discardPasted() {
+        pasted?.file?.delete()
+        pasted = null
+    }
+
+    private fun send(staged: StagedMedia) {
+        sendMedia.value?.invoke(staged.file.absolutePath, staged.mime, staged.name)
     }
 
     /**
-     * Copies a picked file into app storage and hands its path, with the
-     * file's own name, to the platform sender, which inserts the bubble.
-     * Copies off the main thread (a multi-MB image would jank it) and never
-     * fails silently: on any failure it toasts and drops the staged file.
+     * Copies [uri]'s file into app storage, with the file's own name. The
+     * platform sender takes it from there and inserts the bubble. Copies off
+     * the main thread (a multi-MB image would jank it) and never fails
+     * silently: on any failure it toasts and drops the staged file.
      */
-    internal fun stageAndSend(uri: Uri) {
-        val send = sendMedia.value ?: return
-        val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
-        val ext = stagedExtension(mime)
-        scope.launch {
-            val outFile = File(context.filesDir, "send_media_${System.currentTimeMillis()}$ext")
-            val name = withContext(Dispatchers.IO) { pickedFileName(context.contentResolver, uri) }
-            val ok = withContext(Dispatchers.IO) {
-                try {
-                    val input = context.contentResolver.openInputStream(uri)
-                        ?: return@withContext false
-                    input.use { i -> outFile.outputStream().use { o -> i.copyTo(o) } }
-                    outFile.exists() && outFile.length() > 0
-                } catch (e: Exception) {
-                    Log.e(TAG, "Failed to copy media", e)
-                    false
-                }
-            }
-            if (ok) {
-                send(outFile.absolutePath, mime, name)
-            } else {
-                outFile.delete()
-                Toast.makeText(context, "Couldn't attach that file", Toast.LENGTH_SHORT).show()
+    private suspend fun stage(uri: Uri, mime: String): StagedMedia? {
+        val outFile = File(context.filesDir, "send_media_${System.currentTimeMillis()}${stagedExtension(mime)}")
+        val name = withContext(Dispatchers.IO) { pickedFileName(context.contentResolver, uri) }
+        val ok = withContext(Dispatchers.IO) {
+            try {
+                val input = context.contentResolver.openInputStream(uri)
+                    ?: return@withContext false
+                input.use { i -> outFile.outputStream().use { o -> i.copyTo(o) } }
+                outFile.exists() && outFile.length() > 0
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to copy media", e)
+                false
             }
         }
+        if (ok) return StagedMedia(outFile, mime, name)
+        outFile.delete()
+        Toast.makeText(context, "Couldn't attach that file", Toast.LENGTH_SHORT).show()
+        return null
     }
 }
+
+/** A file copied into app storage to send, with the name the user's file had. */
+internal data class StagedMedia(val file: File, val mime: String, val name: String?)
 
 /**
  * A [MediaInput] for this chat. A null callback means the platform can't send

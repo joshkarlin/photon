@@ -1,5 +1,6 @@
 package app.photon.ui.shared
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,15 +44,19 @@ import app.photon.ui.shared.components.MessageActionSupport
 import app.photon.ui.shared.components.MessageActions
 import app.photon.ui.shared.components.MessageInputBar
 import app.photon.ui.shared.components.MessageRow
+import app.photon.ui.shared.components.PastedMediaPage
 import app.photon.ui.shared.components.SwipeToReply
 import app.photon.ui.shared.components.SystemRow
 import app.photon.ui.shared.components.ThreadBottomBar
 import app.photon.ui.shared.components.backButton
+import app.photon.ui.shared.components.copyText
+import app.photon.ui.shared.components.copyableText
 import app.photon.ui.shared.components.isCall
 import app.photon.ui.shared.components.isSystem
 import app.photon.ui.shared.components.messageActions
 import app.photon.ui.shared.components.quoteLabel
 import app.photon.ui.shared.components.rememberMediaInput
+import app.photon.ui.shared.components.rememberPaste
 import app.photon.ui.shared.components.startsBurst
 import app.photon.ui.theme.PhotonGrid
 import com.thelightphone.sdk.ui.LightIcon
@@ -83,6 +88,8 @@ import kotlinx.coroutines.launch
  * @param conversationKey identifies the chat (its JID or address), so
  *   per-chat state such as the compose draft can't carry over to another
  *   chat shown in the same place
+ * @param onCopyMedia puts a photo or video on the clipboard; null offers
+ *   only its caption
  * @param canDeleteForEveryone whether the user's own sent messages can be
  *   deleted for everyone, not just here
  * @param disappearingSeconds the chat's disappearing-messages timer, shown
@@ -105,6 +112,7 @@ fun ChatScreenContent(
     onRetry: ((messageId: String) -> Unit)? = null,
     onDelete: ((message: Message, forEveryone: Boolean) -> Unit)? = null,
     onCall: (() -> Unit)? = null,
+    onCopyMedia: ((Message) -> Unit)? = null,
     canDeleteForEveryone: Boolean = true,
     onTitleClick: (() -> Unit)? = null,
     supportsReply: Boolean = true,
@@ -136,6 +144,7 @@ fun ChatScreenContent(
         canDeleteForEveryone = canDeleteForEveryone,
         onTitleClick = onTitleClick,
         onCall = onCall,
+        onCopyMedia = onCopyMedia,
         supportsReply = supportsReply,
         headerContent = headerContent,
         composeStyle = composeStyle,
@@ -163,6 +172,7 @@ internal fun ChatThread(
     onDelete: ((message: Message, forEveryone: Boolean) -> Unit)?,
     onTitleClick: (() -> Unit)?,
     onCall: (() -> Unit)? = null,
+    onCopyMedia: ((Message) -> Unit)? = null,
     supportsReply: Boolean,
     headerContent: (@Composable () -> Unit)?,
     canDeleteForEveryone: Boolean = true,
@@ -218,6 +228,11 @@ internal fun ChatThread(
             }
         },
     )
+    val context = LocalContext.current
+    val paste = rememberPaste(draft, media)
+    // The page showing a pasted photo has the screen to itself.
+    val pasted = media.pasted
+    LaunchedEffect(pasted) { if (pasted != null) dismissKeyboard() }
     val sendText = { text: String ->
         onSendText(text, replyingTo?.id)
         replyingTo = null
@@ -238,6 +253,7 @@ internal fun ChatThread(
         retry = onRetry != null,
         delete = onDelete != null,
         deleteForEveryone = canDeleteForEveryone,
+        copyMedia = onCopyMedia != null,
     )
     var actionsForId by remember { mutableStateOf<String?>(null) }
     val actionsFor = actionsForId?.let { id -> messages.firstOrNull { it.id == id } }
@@ -262,7 +278,7 @@ internal fun ChatThread(
         }
     }
 
-    ChatScrollDialEffect(listState, enabled = !editorOpen && !attaching && actionsFor == null, onTurn = dismissKeyboard)
+    ChatScrollDialEffect(listState, enabled = !editorOpen && !attaching && actionsFor == null && pasted == null, onTurn = dismissKeyboard)
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -339,7 +355,7 @@ internal fun ChatThread(
 
             if (keyboardStyle != null) {
                 when (composeStyle) {
-                    ComposeStyle.INLINE -> MessageInputBar(draft, keyboardStyle, onSendText = sendText, media = media, onAttach = openAttach)
+                    ComposeStyle.INLINE -> MessageInputBar(draft, keyboardStyle, onSendText = sendText, media = media, onAttach = openAttach, paste = paste)
                     ComposeStyle.FULL_SCREEN -> ThreadBottomBar(media = media, onAttach = openAttach, onCompose = openCompose)
                     null -> Unit
                 }
@@ -347,7 +363,7 @@ internal fun ChatThread(
         }
 
         if (attaching) {
-            AttachSheet(title = title, media = media, onClose = { attaching = false })
+            AttachSheet(title = title, media = media, paste = paste, onClose = { attaching = false })
         }
 
         // The long-pressed message's actions, as full-screen LightOS pages.
@@ -358,6 +374,11 @@ internal fun ChatThread(
                 onReply = { reply(msg) },
                 onReact = { emoji -> onReact?.invoke(msg.id, msg.senderJid, emoji) },
                 onRetry = { onRetry?.invoke(msg.id) },
+                onCopyText = {
+                    copyableText(msg)?.let { copyText(context, it) }
+                    Toast.makeText(context, COPIED, Toast.LENGTH_SHORT).show()
+                },
+                onCopyMedia = { onCopyMedia?.invoke(msg) },
                 onDelete = { forEveryone -> onDelete?.invoke(msg, forEveryone) },
                 onDismiss = { actionsForId = null },
             )
@@ -379,10 +400,26 @@ internal fun ChatThread(
                     dismissKeyboard()
                     composing = false
                 },
+                paste = paste,
+            )
+        }
+
+        pasted?.let {
+            PastedMediaPage(
+                title = title,
+                pasted = it,
+                onSend = {
+                    media.sendPasted()
+                    composing = false
+                },
+                onBack = media::discardPasted,
             )
         }
     }
 }
+
+/** Said once something is on the clipboard. */
+internal const val COPIED = "Copied"
 
 @Composable
 private fun MessageItem(

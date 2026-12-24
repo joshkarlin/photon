@@ -65,8 +65,9 @@ Threads follow the LightOS look: no bubbles, received messages on the left, your
 - **Formatting**: bold, italic, strikethrough, code and quotes are drawn as such. On WhatsApp, type `*bold*` or `_italic_` yourself. Tap a message with a covered spoiler to read it.
 - **View-once media** reads "[ view-once photo · open on your phone ]", and a WhatsApp message your phone hasn't passed on yet reads "[ waiting for this message · open on your phone ]" until it arrives. Both count as unread. Photon never downloads view-once media.
 - **Locations** (WhatsApp) show the place's name or address with its coordinates beneath. Tap one to open it in a map app (Organic Maps on the LP3).
-- **Long-press** a WhatsApp or Signal message for its actions, whichever apply: Reply, React (not on your own messages), Retry, Delete (in Photon only) or Delete for Everyone (after a confirm page). View-once and waiting messages offer only Delete.
-- **Attach (+)** opens a sheet with Photos and Files. The voice-note mic stays beside the text field.
+- **Long-press** a message for its actions, whichever apply: Reply, React (not on your own messages), Retry, Copy, Delete (in Photon only) or Delete for Everyone (after a confirm page). View-once and waiting messages offer only Delete, and SMS messages Copy and Retry. A photo or video has Copy Photo or Copy Video, with Copy Text for its caption.
+- **Paste** is a button under the Light keyboard. In the full-screen editor it's at the top right of an empty message, or in the bottom bar with the keyboard hidden. With the system keyboard, long-press the text field. A copied photo or video is shown before you send it.
+- **Attach (+)** opens a sheet with Photos and Files, and Paste when a photo or video is on the clipboard. The voice-note mic stays beside the text field.
 - **Photos, videos and documents** open full screen when tapped. Save is at the top right: photos go to Pictures/Photon, videos to Movies/Photon and everything else to Download/Photon. Documents keep their real name.
 
 ### Settings

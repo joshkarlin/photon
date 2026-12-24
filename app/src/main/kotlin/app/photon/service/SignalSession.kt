@@ -21,6 +21,7 @@ import app.photon.signal.db.SignalMessageDatabase
 import app.photon.signal.expiryWaitMs
 import app.photon.signal.store.PhotonProtocolStore
 import app.photon.signal.store.SignalProtocolDatabase
+import app.photon.ui.shared.components.CopiedMedia
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -120,6 +121,7 @@ class SignalSession(private val context: Context, private val scope: CoroutineSc
         messageDb.closeAndDelete(context)
         protocolDb.closeAndDelete(context)
         File(context.filesDir, "signal_media").deleteRecursively()
+        CopiedMedia.clear(context)
     }
 
     // Signal's ephemeral window: downloaded media TTL plus the message

@@ -30,9 +30,27 @@ sqlite3 /tmp/photon/app.db
 
 ## Start here (v0.8.1)
 
-SU1, then LK1 to LK7, on a copy of Photon that has never been set up. Then UP1.
+CP1 to CP3 (rc.2). SU1, then LK1 to LK7, on a copy of Photon that has never been set up. Then UP1.
 
 ## v0.8.1
+
+### Copy and paste (rc.2)
+
+#### CP1. Copying a message
+- **Do:** long-press a text on WhatsApp, Signal and SMS and tap Copy. Then a photo with a caption: Copy Photo, and again Copy Text. Copy a photo not opened for a while too.
+- **Expect:** the menu closes and Photon says "Copied" (once: if LightOS also shows Android's own note, one of them should go). Copy sits above Delete, and the longest menu fits without scrolling. Offline, a photo that isn't on the phone says "Copy failed".
+
+#### CP2. Pasting with the Light keyboard
+- **Do:** copy a text, open a chat and tap the text field with Keyboard: Light. Tap Paste. Then Clear, and Paste again. The same in Compose: Full screen, with an empty message and, keyboard hidden, with words already typed.
+- **Expect:** Paste shows left of Clear, and the text goes in at the cursor. After Clear, Undo and Paste are both there. In the full-screen editor Paste is top right while the message is empty.
+
+#### CP3. Pasting a photo
+- **Do:** copy a photo in Photon, then paste it in a WhatsApp and a Signal chat, from the keyboard bar and from Attach (+). Back out once, then Send. Paste it into another app that takes photos too.
+- **Expect:** a page shows the photo and nothing goes until Send. Back sends nothing. SMS chats don't offer it.
+
+#### CP4. Pasting with the system keyboard
+- **Do:** with Keyboard: System, copy a text, then long-press the text field.
+- **Expect:** Android's Paste shows and works. Not tried on the LP3 before.
 
 ### Linking and first setup
 

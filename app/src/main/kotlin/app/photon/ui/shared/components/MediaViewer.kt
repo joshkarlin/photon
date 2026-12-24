@@ -155,7 +155,7 @@ fun MediaViewer(
 }
 
 @Composable
-private fun VideoPlayer(file: File) {
+internal fun VideoPlayer(file: File) {
     AndroidView(
         factory = { ctx ->
             VideoView(ctx).apply {

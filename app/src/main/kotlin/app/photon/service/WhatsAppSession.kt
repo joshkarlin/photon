@@ -14,6 +14,7 @@ import app.photon.data.model.isPseudoWhatsAppJid
 import app.photon.data.model.string
 import app.photon.data.names.LocalContacts
 import app.photon.data.repository.ChatRepository
+import app.photon.ui.shared.components.CopiedMedia
 import java.io.File
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -120,6 +121,7 @@ class WhatsAppSession internal constructor(
             }?.forEach { it.delete() }
             File(context.filesDir, "media").deleteRecursively()
             File(context.filesDir, "thumbs").deleteRecursively()
+            CopiedMedia.clear(context)
             database.invalidate()
         }
     }

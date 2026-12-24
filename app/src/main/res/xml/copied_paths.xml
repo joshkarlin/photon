@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What CopiedMedia puts on the clipboard, and nothing else of Photon's. -->
+<paths>
+    <cache-path name="copied" path="copied/" />
+</paths>

@@ -56,6 +56,7 @@ fun MessageInputBar(
     media: MediaInput,
     onAttach: () -> Unit,
     modifier: Modifier = Modifier,
+    paste: Paste? = null,
 ) {
     var lightKeyboard: Lp3KeyboardViewModel<*>? = null
     // Each message starts with a capital on the LP3 keyboard, as the first does.
@@ -131,7 +132,7 @@ fun MessageInputBar(
 
         val docked = lightKeyboard
         if (docked != null && fieldFocused) {
-            val bar = @Composable { KeyboardBar(dictation, clear, onHideKeyboard = { focusManager.clearFocus() }) }
+            val bar = @Composable { KeyboardBar(dictation, clear, paste, onHideKeyboard = { focusManager.clearFocus() }) }
             if (dictation != null && dictation.listening) {
                 // The keys give way while it listens; the row with Stop stays.
                 bar()

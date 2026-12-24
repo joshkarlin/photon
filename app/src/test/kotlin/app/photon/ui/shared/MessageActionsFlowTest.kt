@@ -1,8 +1,8 @@
 package app.photon.ui.shared
 
+import android.content.ClipboardManager
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -187,10 +187,13 @@ class MessageActionsFlowTest {
     }
 
     @Test
-    fun aMessageWithNothingToOfferHasNoMenu() {
+    fun anSmsOffersOnlyCopyWhichPutsItsTextOnTheClipboard() {
         showDm(full = false)
         longPress(incoming)
-        assertTrue(!menuOpen(), "SMS can't reply, react or delete")
-        rule.onNode(hasSetTextAction()).assertExists()
+        listOf("Reply", "React", "Delete").forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
+        rule.onNodeWithText("Copy").performClick()
+        val clip = rule.activity.getSystemService(ClipboardManager::class.java).primaryClip
+        assertEquals(incoming, clip?.getItemAt(0)?.text?.toString())
+        assertTrue(!shown("Copy"), "back in the thread")
     }
 }

@@ -34,6 +34,12 @@ internal enum class MessageAction(val label: String) {
     REPLY("Reply"),
     REACT("React"),
     RETRY("Retry"),
+    COPY("Copy"),
+    COPY_PHOTO("Copy Photo"),
+    COPY_VIDEO("Copy Video"),
+
+    /** A photo's or video's caption, beside copying the thing itself. */
+    COPY_TEXT("Copy Text"),
 
     /** Removes the message from Photon, on this phone only. */
     DELETE("Delete"),
@@ -47,13 +53,17 @@ internal data class MessageActionSupport(
     val retry: Boolean = false,
     val delete: Boolean = false,
     val deleteForEveryone: Boolean = false,
+    /** Whether a photo or video can be fetched to copy it. */
+    val copyMedia: Boolean = false,
 )
 
 /**
  * The actions [msg] offers. Reply, React and Delete for Everyone need a
  * message the others have: not a call row (Photon's own record), not one of
  * the user's still unsent, and not one already deleted. Reactions go on
- * other people's messages only, on every platform. A system line offers
+ * other people's messages only, on every platform. Copy is on anything with
+ * words to copy ([copyableText]), and a photo or video can be copied itself,
+ * its caption apart. A system line offers
  * nothing, and a message only the phone has ([isPhoneOnly]) can only be
  * deleted here.
  */
@@ -69,6 +79,9 @@ private fun contentActions(msg: Message, support: MessageActionSupport): List<Me
     if (support.reply && delivered) add(MessageAction.REPLY)
     if (support.react && delivered && !msg.isFromMe) add(MessageAction.REACT)
     if (support.retry && !call && msg.isFromMe && msg.status == MessageStatus.FAILED) add(MessageAction.RETRY)
+    val media = support.copyMedia && hasCopyableMedia(msg)
+    if (media) add(if (msg.contentType == "video") MessageAction.COPY_VIDEO else MessageAction.COPY_PHOTO)
+    if (copyableText(msg) != null) add(if (media) MessageAction.COPY_TEXT else MessageAction.COPY)
     if (support.delete) add(MessageAction.DELETE)
     if (support.delete && support.deleteForEveryone && delivered && msg.isFromMe) add(MessageAction.DELETE_FOR_EVERYONE)
 }
@@ -89,6 +102,8 @@ internal fun MessageActions(
     onReply: () -> Unit,
     onReact: (emoji: String) -> Unit,
     onRetry: () -> Unit,
+    onCopyText: () -> Unit,
+    onCopyMedia: () -> Unit,
     onDelete: (forEveryone: Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -109,6 +124,8 @@ internal fun MessageActions(
                             MessageAction.REPLY -> finish(onReply)
                             MessageAction.REACT -> page = ActionPage.REACT
                             MessageAction.RETRY -> finish(onRetry)
+                            MessageAction.COPY, MessageAction.COPY_TEXT -> finish(onCopyText)
+                            MessageAction.COPY_PHOTO, MessageAction.COPY_VIDEO -> finish(onCopyMedia)
                             MessageAction.DELETE -> finish { onDelete(false) }
                             MessageAction.DELETE_FOR_EVERYONE -> page = ActionPage.CONFIRM_DELETE
                         }

@@ -95,6 +95,7 @@ internal fun ComposeEditor(
     replyLabel: String?,
     onSend: (String) -> Unit,
     onBack: () -> Unit,
+    paste: Paste? = null,
 ) {
     BackHandler(onBack = onBack)
     val submit = { text: CharSequence -> text.toString().trim().takeIf { it.isNotEmpty() }?.let(onSend) }
@@ -109,23 +110,26 @@ internal fun ComposeEditor(
     val mic = dictation?.let(::dictationButton)
     val detail = dictation?.failure ?: replyLabel
     // Bottom left hides the keyboard, to read the draft whole, and brings it
-    // back; top right clears the draft (Undo just after).
+    // back; top right clears the draft (Undo just after), or pastes into an
+    // empty one. With a draft, Paste is in the bar the hidden keyboard leaves:
+    // the SDK editor's own bar has no room for it.
     var keyboardHidden by rememberSaveable { mutableStateOf(false) }
     val toggle = if (keyboardHidden) {
         LightBarButton.LightIcon(LightIcons.UP, onClick = { keyboardHidden = false }, contentDescription = SHOW_KEYBOARD)
     } else {
         LightBarButton.LightIcon(LightIcons.DOWN, onClick = { keyboardHidden = true }, contentDescription = HIDE_KEYBOARD)
     }
-    val clear = rememberDraftClear(draft).button()
+    val clear = rememberDraftClear(draft).button() ?: paste?.button()
     val send = LightBarButton.LightIcon(LightIcons.SEND, onClick = { submit(draft.text) }, contentDescription = "Send")
     if (keyboard == KeyboardStyle.LIGHT && keyboardHidden) {
+        val pasteHere = if (draft.text.isEmpty()) null else paste?.button(onPasted = { keyboardHidden = false })
         DraftPage(
             title = title,
             detail = detail,
             draft = draft,
             leftButton = backButton(onBack),
             rightButton = clear,
-            bottomItems = listOf(toggle, send, mic),
+            bottomItems = pasteHere?.let { listOf(toggle, it, send, mic) } ?: listOf(toggle, send, mic),
             onTapDraft = { keyboardHidden = false },
         )
         return

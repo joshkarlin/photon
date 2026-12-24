@@ -197,7 +197,7 @@ class StoreScreenshots {
             onReply = {},
             onReact = {},
             onRetry = {},
-            onDelete = {},
+            onCopyText = {}, onCopyMedia = {}, onDelete = {},
             onDismiss = {},
         )
     }
