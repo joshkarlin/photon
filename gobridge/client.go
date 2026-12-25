@@ -92,6 +92,10 @@ type Bridge struct {
 	// stand in for WhatsApp instead.
 	mediaUploader func(ctx context.Context, data []byte, mediaType whatsmeow.MediaType) (whatsmeow.UploadResponse, error)
 	messageSender func(ctx context.Context, to types.JID, msg *waE2E.Message, extra ...whatsmeow.SendRequestExtra) (whatsmeow.SendResponse, error)
+
+	// mediaDownloader fetches a message's media for DownloadMedia. Nil uses
+	// the client; tests answer instead.
+	mediaDownloader func(ctx context.Context, media whatsmeow.DownloadableMessage) ([]byte, error)
 }
 
 // NewBridge creates a new Bridge instance.
@@ -244,7 +248,8 @@ func (b *Bridge) pruneMedia() {
 
 // pruneMediaDir deletes files older than cutoff and NULLs the given messages
 // column (files are named <messageID>.<ext>) so the UI stops referencing the
-// deleted path and offers re-download where applicable.
+// deleted path and offers re-download where applicable. A sticker's file is
+// kept for as long as its message, as the chat shows it.
 func (b *Bridge) pruneMediaDir(dir string, cutoff time.Time, column string) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -260,11 +265,22 @@ func (b *Bridge) pruneMediaDir(dir string, cutoff time.Time, column string) {
 			continue
 		}
 		if info.ModTime().Before(cutoff) {
-			os.Remove(filepath.Join(dir, entry.Name()))
 			msgID := strings.TrimSuffix(entry.Name(), filepath.Ext(entry.Name()))
+			if b.isSticker(msgID) {
+				continue
+			}
+			os.Remove(filepath.Join(dir, entry.Name()))
 			b.msgDB.Exec(`UPDATE messages SET `+column+` = NULL WHERE id = ?`, msgID)
 		}
 	}
+}
+
+// isSticker reports whether msgID is a stored sticker. One deleted for
+// everyone no longer is.
+func (b *Bridge) isSticker(msgID string) bool {
+	var found int
+	err := b.msgDB.QueryRow(`SELECT 1 FROM messages WHERE id = ? AND content_type = 'sticker'`, msgID).Scan(&found)
+	return err == nil
 }
 
 // BroadcastEvent sends a JSON event to Kotlin.

@@ -68,6 +68,7 @@ Threads follow the LightOS look: no bubbles, received messages on the left, your
 - **Long-press** a message for its actions, whichever apply: Reply, React (not on your own messages), Retry, Copy, Delete (in Photon only) or Delete for Everyone (after a confirm page). View-once and waiting messages offer only Delete, and SMS messages Copy and Retry. A photo or video has Copy Photo or Copy Video, with Copy Text for its caption.
 - **Paste** is a button under the Light keyboard. In the full-screen editor it's at the top right of an empty message, or in the bottom bar with the keyboard hidden. With the system keyboard, long-press the text field. A copied photo or video is shown before you send it.
 - **Attach (+)** opens a sheet with Photos and Files, and Paste when a photo or video is on the clipboard. The voice-note mic stays beside the text field.
+- **Stickers** show in the chat, in colour and still. Tap one to see it larger. One Photon can't draw or fetch reads "[ sticker ]".
 - **Photos, videos and documents** open full screen when tapped. Save is at the top right: photos go to Pictures/Photon, videos to Movies/Photon and everything else to Download/Photon. Documents keep their real name.
 
 ### Settings
@@ -165,6 +166,7 @@ This section lists open bugs and by-design limitations, one line each. Fixes wai
 - **A WhatsApp DM's timer can be unknown after upgrading to 0.5.0**: if none of its stored messages showed one, Photon learns it from the next message that does, and until then Photon's messages there don't disappear.
 - **WhatsApp "disappear after read" isn't followed**: Photon doesn't handle `afterReadDuration` timers or `EPHEMERAL_SYNC_RESPONSE` messages.
 - **WhatsApp "Keep chats archived" is assumed on** until WhatsApp syncs the setting, so until then a new message leaves an archived chat archived.
+- **Some stickers show only as "[ sticker ]"**: WhatsApp's Lottie animations, and Signal stickers received before 0.8.1. Other animated stickers don't move.
 - **Live locations show only their starting point**: Photon doesn't follow a WhatsApp live location's updates.
 - **The LP3's clock affects disappearing messages**: expiry is checked against it, and some start times come from other devices (a WhatsApp message's send time, a Signal transcript's), so a wrong clock deletes messages early or late.
 - **Signal held envelopes are memory-only**: if Photon is killed after a message fails to process, the redelivered copy can't be decrypted again.

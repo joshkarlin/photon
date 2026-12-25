@@ -7,8 +7,10 @@ import app.photon.signal.db.SignalMessageDatabase
 import app.photon.signal.db.clearMediaUrlByPath
 import app.photon.signal.db.getMessage
 import app.photon.signal.db.getMessageRawProto
+import app.photon.signal.db.stickerFiles
 import app.photon.signal.db.updateMediaUrl
 import java.io.File
+import java.io.IOException
 import org.whispersystems.signalservice.api.SignalServiceMessageReceiver
 import org.whispersystems.signalservice.api.crypto.AttachmentCipherInputStream
 import org.whispersystems.signalservice.api.util.AttachmentPointerUtil
@@ -20,6 +22,9 @@ private const val TAG = SignalMessageReceiver.TAG
 // Cap on incoming media downloads (Signal's own attachment limit is
 // ~100 MB).
 private const val MAX_ATTACHMENT_BYTES: Long = 100L * 1024 * 1024
+
+// Stickers download without being asked for. Signal's own limit is 300 KB.
+private const val MAX_STICKER_BYTES: Long = 2L * 1024 * 1024
 
 // Downloaded media TTL — matches the WhatsApp bridge's ephemeral
 // policy (viewed, then auto-deleted; re-downloadable on tap while
@@ -63,22 +68,27 @@ internal class Attachments(
                 return null
             }
             val mediaDir = File(context.filesDir, "signal_media").apply { mkdirs() }
-            val cipherFile = File(context.cacheDir, "sig_att_$messageId.bin")
+            // Files of this download's own: the chat may ask for a sticker
+            // while it's still arriving.
+            val cipherFile = File.createTempFile("sig_att_", ".bin", context.cacheDir)
+            val partFile = File.createTempFile("part_", ".tmp", mediaDir)
             try {
                 val messageReceiver = SignalServiceMessageReceiver(push)
                 val plain = messageReceiver.retrieveAttachment(
                     pointer,
                     cipherFile,
-                    MAX_ATTACHMENT_BYTES,
+                    if (row.contentType == "sticker") MAX_STICKER_BYTES else MAX_ATTACHMENT_BYTES,
                     AttachmentCipherInputStream.IntegrityCheck.forEncryptedDigest(digest),
                 )
                 val outFile = File(mediaDir, messageId + extensionForMime(row.mediaMime))
-                plain.use { input -> outFile.outputStream().use { input.copyTo(it) } }
+                plain.use { input -> partFile.outputStream().use { input.copyTo(it) } }
+                if (!partFile.renameTo(outFile)) throw IOException("couldn't move the download into place")
                 messageDb.updateMediaUrl(messageId, outFile.absolutePath)
                 Log.i(TAG, "Downloaded attachment for $messageId (${outFile.length()}B)")
                 outFile.absolutePath
             } finally {
                 cipherFile.delete()
+                partFile.delete()
             }
         } catch (t: Throwable) {
             Log.w(TAG, "Attachment download failed for $messageId: ${t.javaClass.simpleName}: ${t.message}")
@@ -89,14 +99,18 @@ internal class Attachments(
     /**
      * Delete downloaded Signal media older than the TTL and clear the
      * media_url on the affected rows (the stored AttachmentPointer keeps
-     * tap-to-redownload working). Called periodically by the Signal session.
+     * tap-to-redownload working). A sticker's file stays as long as its
+     * message, as the chat shows it. Called periodically by the Signal session.
      */
     fun pruneMedia() {
         val mediaDir = File(context.filesDir, "signal_media")
         val cutoff = System.currentTimeMillis() - MEDIA_TTL_MS
         var pruned = 0
-        mediaDir.listFiles()?.forEach { f ->
-            if (f.isFile && f.lastModified() < cutoff && f.delete()) {
+        val old = mediaDir.listFiles()?.filter { it.isFile && it.lastModified() < cutoff }.orEmpty()
+        if (old.isEmpty()) return
+        val stickers = messageDb.stickerFiles()
+        old.forEach { f ->
+            if (f.absolutePath !in stickers && f.delete()) {
                 messageDb.clearMediaUrlByPath(f.absolutePath)
                 pruned++
             }

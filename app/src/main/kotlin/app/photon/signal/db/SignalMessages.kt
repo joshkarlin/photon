@@ -310,6 +310,11 @@ fun SignalMessageDatabase.updateMediaUrl(id: String, url: String) {
     notifyChanged()
 }
 
+/** The files of the stickers stored here, which stay while their messages do. */
+fun SignalMessageDatabase.stickerFiles(): Set<String> =
+    readableDatabase.rawQuery("SELECT media_url FROM messages WHERE content_type = 'sticker' AND media_url IS NOT NULL", null)
+        .use { c -> buildSet { while (c.moveToNext()) add(c.getString(0)) } }
+
 /**
  * Clear media_url on whatever message references a pruned file, so the
  * UI falls back to the download-on-tap path instead of a dead file.

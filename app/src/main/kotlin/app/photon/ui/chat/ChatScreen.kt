@@ -24,6 +24,7 @@ import app.photon.ui.shared.ChatScreenContent
 import app.photon.ui.shared.VisibleConversationEffect
 import app.photon.ui.shared.components.CopiedMedia
 import app.photon.ui.shared.components.MediaViewer
+import app.photon.ui.shared.components.Stickers
 import app.photon.ui.shared.components.isPhotoOrVideo
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.CoroutineScope
@@ -81,8 +82,12 @@ internal fun ChatScreen(
     }.collectAsState(initial = emptyMap())
 
     val markRead = remember(backend, jid) { MarkReadGate(scope) { ids -> backend.markRead(jid, ids) } }
+    val stickers = remember(backend, jid) { if (capabilities.media) Stickers(backend::downloadMedia) else null }
     LaunchedEffect(backend, jid) {
-        backend.reconnects.collect { markRead.retry() }
+        backend.reconnects.collect {
+            markRead.retry()
+            stickers?.retry()
+        }
     }
     LaunchedEffect(backend, jid, isGroup) {
         try {
@@ -137,6 +142,7 @@ internal fun ChatScreen(
         onCopyMedia = if (capabilities.media) {
             { message -> act("Copy") { copyMedia(appContext, backend, message) } }
         } else null,
+        stickers = stickers,
         canDeleteForEveryone = capabilities.deleteForEveryone,
         // The title opens the chat's info page: a group's members, or what
         // can be done with the person. A DM with neither a call nor a number

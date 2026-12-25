@@ -27,6 +27,7 @@ WhatsApp and Signal see what they see of any linked device: your account, your I
 - **Messages, chats and contact names** from WhatsApp and Signal, in Photon's private app storage. How much is kept is your choice (Settings › History): everything, or a rolling window. Chats with disappearing messages also follow their own timer.
 - **Encryption keys and the link to each account** (the WhatsApp session, the Signal identity).
 - **Photos, videos and files** you open are downloaded, then deleted a few minutes after viewing unless you save them. Saved files go to Pictures/Photon, Movies/Photon or Download/Photon, where other apps can see them.
+- **Stickers** are downloaded as they arrive and kept as long as their message, so the chat can show them. **Voice notes** are downloaded as they arrive too, and deleted a few minutes later.
 - **A photo or video you copy** is kept, for the clipboard, until you copy something else, for a day at most. Only an app you paste it into can read it. Text you copy goes on Android's clipboard, which other apps can read while they're on screen.
 - **SMS** is read from Android's own SMS store. Photon keeps only which SMS chats you've read.
 - **The dictation model**, if you turned Dictation on. Turning it off deletes it.

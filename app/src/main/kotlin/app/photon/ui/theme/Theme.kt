@@ -69,6 +69,9 @@ object PhotonGrid {
     /** Widest a message body may grow before wrapping. */
     const val MESSAGE_MAX_WIDTH = 21f
 
+    /** The square a sticker is drawn in, about a quarter of the screen's width. */
+    const val STICKER_SIZE = 7f
+
     /** Space above the first message of a burst. */
     const val BURST_GAP = 1f
 

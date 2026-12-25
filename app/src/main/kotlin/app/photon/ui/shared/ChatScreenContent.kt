@@ -45,6 +45,7 @@ import app.photon.ui.shared.components.MessageActions
 import app.photon.ui.shared.components.MessageInputBar
 import app.photon.ui.shared.components.MessageRow
 import app.photon.ui.shared.components.PastedMediaPage
+import app.photon.ui.shared.components.Stickers
 import app.photon.ui.shared.components.SwipeToReply
 import app.photon.ui.shared.components.SystemRow
 import app.photon.ui.shared.components.ThreadBottomBar
@@ -90,6 +91,7 @@ import kotlinx.coroutines.launch
  *   chat shown in the same place
  * @param onCopyMedia puts a photo or video on the clipboard; null offers
  *   only its caption
+ * @param stickers draws stickers in the thread; null shows "[ sticker ]"
  * @param canDeleteForEveryone whether the user's own sent messages can be
  *   deleted for everyone, not just here
  * @param disappearingSeconds the chat's disappearing-messages timer, shown
@@ -113,6 +115,7 @@ fun ChatScreenContent(
     onDelete: ((message: Message, forEveryone: Boolean) -> Unit)? = null,
     onCall: (() -> Unit)? = null,
     onCopyMedia: ((Message) -> Unit)? = null,
+    stickers: Stickers? = null,
     canDeleteForEveryone: Boolean = true,
     onTitleClick: (() -> Unit)? = null,
     supportsReply: Boolean = true,
@@ -145,6 +148,7 @@ fun ChatScreenContent(
         onTitleClick = onTitleClick,
         onCall = onCall,
         onCopyMedia = onCopyMedia,
+        stickers = stickers,
         supportsReply = supportsReply,
         headerContent = headerContent,
         composeStyle = composeStyle,
@@ -173,6 +177,7 @@ internal fun ChatThread(
     onTitleClick: (() -> Unit)?,
     onCall: (() -> Unit)? = null,
     onCopyMedia: ((Message) -> Unit)? = null,
+    stickers: Stickers? = null,
     supportsReply: Boolean,
     headerContent: (@Composable () -> Unit)?,
     canDeleteForEveryone: Boolean = true,
@@ -343,6 +348,7 @@ internal fun ChatThread(
                             onRetry = onRetry?.let { cb -> { cb(msg.id) } },
                             // A call line in a chat Photon can call calls back.
                             onCallBack = onCall,
+                            stickers = stickers,
                         )
                     }
                 }
@@ -434,6 +440,7 @@ private fun MessageItem(
     onReplyPreviewTap: (() -> Unit)?,
     onRetry: (() -> Unit)?,
     onCallBack: (() -> Unit)? = null,
+    stickers: Stickers? = null,
 ) {
     if (isCall(msg)) {
         CallRow(msg, onClick = onCallBack, onLongPress = onLongPress)
@@ -451,6 +458,7 @@ private fun MessageItem(
             quotedSenderName = msg.replyToPreview?.let(senderName),
             onReplyPreviewTap = onReplyPreviewTap,
             onRetry = onRetry,
+            stickers = stickers,
         )
     }
 }

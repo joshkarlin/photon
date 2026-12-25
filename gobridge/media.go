@@ -34,6 +34,34 @@ func downloadableMedia(msg *waE2E.Message) whatsmeow.DownloadableMessage {
 	}
 }
 
+// maxStickerBytes bounds the stickers Photon downloads, as nobody asks for
+// them one by one. WhatsApp's own limit is 500 KB, for an animated one.
+const maxStickerBytes = 2 << 20
+
+// lottieStickerMime is an animated sticker sent as a zipped Lottie
+// animation, not an image. Photon can't draw one.
+const lottieStickerMime = "application/was"
+
+// writeWhole writes a file so that it's never seen half-written: the chat
+// may be drawing the same sticker as it downloads again.
+func writeWhole(path string, data []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
+	if err != nil {
+		return err
+	}
+	_, err = tmp.Write(data)
+	if closeErr := tmp.Close(); err == nil {
+		err = closeErr
+	}
+	if err == nil {
+		err = os.Rename(tmp.Name(), path)
+	}
+	if err != nil {
+		os.Remove(tmp.Name())
+	}
+	return err
+}
+
 // DownloadMedia downloads media for a message and saves it to disk.
 func (b *Bridge) DownloadMedia(msgID string, msg *waE2E.Message) (string, error) {
 	media := downloadableMedia(msg)
@@ -41,7 +69,15 @@ func (b *Bridge) DownloadMedia(msgID string, msg *waE2E.Message) (string, error)
 		return "", fmt.Errorf("no downloadable media in message %s", msgID)
 	}
 
-	data, err := b.client.Download(context.Background(), media)
+	if stk := msg.GetStickerMessage(); stk.GetFileLength() > maxStickerBytes {
+		return "", fmt.Errorf("sticker %s is too large (%d bytes)", msgID, stk.GetFileLength())
+	}
+
+	download := b.mediaDownloader
+	if download == nil {
+		download = b.client.Download
+	}
+	data, err := download(context.Background(), media)
 	if err != nil {
 		return "", fmt.Errorf("download failed for %s: %w", msgID, err)
 	}
@@ -49,7 +85,7 @@ func (b *Bridge) DownloadMedia(msgID string, msg *waE2E.Message) (string, error)
 
 	filename := msgID + ext
 	path := filepath.Join(b.dataDir, "media", filename)
-	if err := os.WriteFile(path, data, 0644); err != nil {
+	if err := writeWhole(path, data); err != nil {
 		return "", fmt.Errorf("write failed for %s: %w", msgID, err)
 	}
 
@@ -60,11 +96,18 @@ func (b *Bridge) DownloadMedia(msgID string, msg *waE2E.Message) (string, error)
 }
 
 // DownloadMediaByID looks up a message's raw proto and downloads its media.
-// View-once media never is (its row keeps no proto anyway).
+// View-once media never is (its row keeps no proto anyway). A sticker
+// already here isn't downloaded again.
 func (b *Bridge) DownloadMediaByID(msgID string) (string, error) {
-	var contentType string
-	if b.msgDB.QueryRow(`SELECT content_type FROM messages WHERE id = ?`, msgID).Scan(&contentType); contentType == contentViewOnce {
+	var contentType, mediaURL string
+	b.msgDB.QueryRow(`SELECT content_type, COALESCE(media_url, '') FROM messages WHERE id = ?`, msgID).Scan(&contentType, &mediaURL)
+	if contentType == contentViewOnce {
 		return "", fmt.Errorf("message %s is view-once: open it on your phone", msgID)
+	}
+	if contentType == "sticker" && mediaURL != "" {
+		if _, err := os.Stat(mediaURL); err == nil {
+			return mediaURL, nil
+		}
 	}
 	raw, err := b.GetMessageRawProto(msgID)
 	if err != nil {

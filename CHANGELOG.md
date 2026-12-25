@@ -10,6 +10,9 @@ No re-pair is needed.
 - Long-press a message for Copy, on WhatsApp, Signal and SMS. A photo or video has Copy Photo or Copy Video, and its caption Copy Text.
 - With the Light keyboard, a Paste button shows when there's something to paste. Pasting a photo or video shows it first, with Send. It's in Attach (+) too.
 
+**Stickers**
+- WhatsApp and Signal stickers show in the chat, in colour, instead of "[ sticker ]". They don't move, and WhatsApp's Lottie animations still read "[ sticker ]", as do Signal stickers received before this version.
+
 **Setup**
 - A new install opens on one setup page: tap WhatsApp, Signal or SMS to add it, or skip.
 - How long to keep messages is asked as you link the first account, and 1 Month joins 1 Week and Everything.

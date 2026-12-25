@@ -409,6 +409,9 @@ fun CallRow(msg: Message, onClick: (() -> Unit)? = null, onLongPress: (() -> Uni
  *
  * Groups pass [senderName], which puts the sender before the timestamp on
  * incoming bursts, as the LP2 group thread does ("Name  12:36"). DMs pass null.
+ *
+ * A sticker is drawn in place through [stickers]; without it, or when it can't
+ * be shown, it reads "[ sticker ]".
  */
 @Composable
 fun MessageRow(
@@ -420,6 +423,7 @@ fun MessageRow(
     quotedSenderName: String? = null,
     onReplyPreviewTap: (() -> Unit)? = null,
     onRetry: (() -> Unit)? = null,
+    stickers: Stickers? = null,
 ) {
     var revealed by remember { mutableStateOf(false) }
     // An edit can bring a new spoiler, so it covers them again.
@@ -460,12 +464,16 @@ fun MessageRow(
                 modifier = Modifier.widthIn(max = PhotonGrid.MESSAGE_MAX_WIDTH.gridUnitsAsDp()),
             )
         }
-        MessageBody(
-            msg = msg,
-            alignEnd = fromMe,
-            spoilersShown = spoilersShown,
-            modifier = Modifier.widthIn(max = PhotonGrid.MESSAGE_MAX_WIDTH.gridUnitsAsDp()),
-        )
+        if (stickers != null && stickers.canShow(msg)) {
+            StickerImage(msg, stickers)
+        } else {
+            MessageBody(
+                msg = msg,
+                alignEnd = fromMe,
+                spoilersShown = spoilersShown,
+                modifier = Modifier.widthIn(max = PhotonGrid.MESSAGE_MAX_WIDTH.gridUnitsAsDp()),
+            )
+        }
         MessageMeta(msg, revealed = revealed, onRetry = onRetry)
     }
 }

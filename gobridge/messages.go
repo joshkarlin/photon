@@ -91,7 +91,7 @@ func (b *Bridge) handleMessage(evt *events.Message) {
 		// decryption failure, or by the phone): the row becomes it in place.
 		// It was counted and announced as the placeholder.
 		if !viewOnce && row.ContentType != contentViewOnce {
-			b.fetchMediaExtras(msgID, row.ContentType, content)
+			b.fetchMediaExtras(row, content)
 		}
 		b.BroadcastEvent("message_updated", MessageUpdatedEvent{ConversationJID: row.ConversationJID, MessageID: msgID})
 		b.BroadcastEvent("message_replaced", b.messageReplacedEvent(row))
@@ -114,7 +114,7 @@ func (b *Bridge) handleMessage(evt *events.Message) {
 
 	// View-once media is never downloaded or previewed.
 	if !viewOnce {
-		b.fetchMediaExtras(msgID, contentType, content)
+		b.fetchMediaExtras(row, content)
 	}
 
 	if content.GetPlaceholderMessage() != nil && !isFromMe {
@@ -136,10 +136,15 @@ func (b *Bridge) handleMessage(evt *events.Message) {
 
 // fetchMediaExtras saves a stored media message's inline preview and
 // downloads the small media Photon keeps at hand (stickers, audio).
-func (b *Bridge) fetchMediaExtras(msgID, contentType string, content *waE2E.Message) {
-	b.saveInlineThumbnail(msgID, content)
-	if contentType == "sticker" || contentType == "audio" {
-		go b.autoDownloadMedia(msgID, content)
+func (b *Bridge) fetchMediaExtras(row *MessageRow, content *waE2E.Message) {
+	b.saveInlineThumbnail(row.ID, content)
+	switch row.ContentType {
+	case "audio":
+		go b.autoDownloadMedia(row, content)
+	case "sticker":
+		if getMediaMime(content) != lottieStickerMime {
+			go b.autoDownloadMedia(row, content)
+		}
 	}
 }
 
@@ -443,12 +448,14 @@ func (b *Bridge) requestFromPhone(info types.MessageInfo) {
 	}
 }
 
-// autoDownloadMedia downloads small media (stickers, audio) automatically.
-func (b *Bridge) autoDownloadMedia(msgID string, msg *waE2E.Message) {
-	path, err := b.DownloadMedia(msgID, msg)
+// autoDownloadMedia downloads small media (stickers, audio) automatically,
+// and has the chat refresh so that a sticker shows.
+func (b *Bridge) autoDownloadMedia(row *MessageRow, msg *waE2E.Message) {
+	path, err := b.DownloadMedia(row.ID, msg)
 	if err != nil {
-		b.log.Warnf("Auto-download failed for %s: %v", msgID, err)
-	} else {
-		b.log.Debugf("Auto-downloaded %s to %s", msgID, path)
+		b.log.Warnf("Auto-download failed for %s: %v", row.ID, err)
+		return
 	}
+	b.log.Debugf("Auto-downloaded %s to %s", row.ID, path)
+	b.BroadcastEvent("message_updated", MessageUpdatedEvent{ConversationJID: row.ConversationJID, MessageID: row.ID})
 }

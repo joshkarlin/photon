@@ -30,9 +30,21 @@ sqlite3 /tmp/photon/app.db
 
 ## Start here (v0.8.1)
 
-CP1 to CP3 (rc.2). SU1, then LK1 to LK7, on a copy of Photon that has never been set up. Then UP1.
+ST1 and ST2 (rc.3). CP1 to CP3 (rc.2). SU1, then LK1 to LK7, on a copy of Photon that has never been set up. Then UP1.
 
 ## v0.8.1
+
+### Stickers (rc.3)
+
+#### ST1. A sticker shows in the chat
+- **Was:** every sticker read "[ sticker ]", and tapping a Signal one couldn't open it.
+- **Do:** have someone send you a sticker on WhatsApp and one on Signal, with the chat open and with it closed. Send one to a chat from your other phone too. Tap one.
+- **Expect:** each shows in colour, about a quarter of the screen wide, on its sender's side, without tapping. An animated one shows its first frame. A tap opens it larger. The chat list and notifications still say "[ sticker ]".
+- **Logs:** `Auto-download failed for …` (`GoBridge`), `Attachment download failed for …` (`SignalMessageReceiver`).
+
+#### ST2. Stickers stay, and old ones arrive
+- **Do:** look at the same chats ten minutes later and in airplane mode. Scroll back to an old WhatsApp sticker. Then delete a sticker.
+- **Expect:** stickers already shown are still there offline. An old WhatsApp one downloads as it scrolls into view, or reads "[ sticker ]" if WhatsApp no longer has it. Signal stickers from before rc.3 read "[ sticker ]". Scrolling stays smooth.
 
 ### Copy and paste (rc.2)
 

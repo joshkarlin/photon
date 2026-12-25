@@ -2,7 +2,7 @@
 
 Where Photon goes next. What has shipped is in the [changelog](../CHANGELOG.md), and open bugs and limits are in the README's [Known issues](../README.md#known-issues). Effort is S, M or L.
 
-Out of scope on purpose: setting a chat's disappearing-messages timer (Photon follows the phone's), sticker images, link previews, stories, payments, MMS and group SMS, taking photos, and anything that needs a server. LightOS already handles SMS, so SMS in Photon is only for completeness.
+Out of scope on purpose: setting a chat's disappearing-messages timer (Photon follows the phone's), sending stickers, link previews, stories, payments, MMS and group SMS, taking photos, and anything that needs a server. LightOS already handles SMS, so SMS in Photon is only for completeness.
 
 ## Next
 
@@ -36,7 +36,7 @@ Out of scope on purpose: setting a chat's disappearing-messages timer (Photon fo
   - Open: fixed or chosen times? Do mentions break through?
 - **Location page and sending your location (M).** A page with a greyscale OpenStreetMap tile, cached like Journey's, and OPEN IN MAPS. Sending needs the location permission and one fix: WhatsApp sends a `LocationMessage`, Signal a maps link.
 - **Editing your own messages (S–M).** The WhatsApp bridge already has `edit_message`. Signal has `sendEditMessage`.
-- **Contact cards (S):** show the numbers, with Save. **Stickers (S):** show as their emoji. **GIFs (S):** label them.
+- **Contact cards (S):** show the numbers, with Save. **GIFs (S):** label them.
 - **Live locations (S).** Photon shows only the starting point. Update that row instead of notifying again, after checking whether updates reach linked devices at all.
 - **Mute and archive from Photon.** WhatsApp is straightforward (app-state mute and archive). Signal needs a Storage Service write, which is riskier.
 - **Signal reach and admin (L).** Reaching new numbers (contact discovery), group admin, and history restore.

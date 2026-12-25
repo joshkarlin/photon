@@ -34,7 +34,7 @@ internal data class PlannedRow(
  *  - a poll, as readable text (see [pollText]);
  *  - the body, as a text row of its own when no photo or video took it as a
  *    caption (a document or voice note can't show one);
- *  - a sticker, when there's nothing else.
+ *  - a sticker, when there's nothing else, with its image.
  *
  * View-once media is one [ContentTypes.VIEW_ONCE] row naming its kind. Its
  * pointer is dropped, so it can never be downloaded or saved here.
@@ -56,8 +56,14 @@ internal fun plannedRows(data: DataMessage): List<PlannedRow> {
     for (contact in data.contact) rows += PlannedRow("contact", contactText(contact))
     data.pollCreate?.let { rows += PlannedRow("text", pollText(it)) }
     if (body != null && captionRow < 0) rows += PlannedRow("text", body, styles = textStyles(data))
-    if (rows.isEmpty() && data.sticker != null) rows += PlannedRow("sticker", null)
+    if (rows.isEmpty()) data.sticker?.let { rows += PlannedRow("sticker", null, stickerImage(it)) }
     return rows
+}
+
+/** A sticker's image. Its type isn't always given; Signal's are WebP unless they say otherwise. */
+private fun stickerImage(sticker: DataMessage.Sticker): AttachmentPointer? {
+    val image = sticker.data_ ?: return null
+    return if (image.contentType?.startsWith("image/") == true) image else image.copy(contentType = "image/webp")
 }
 
 /** The content type of the attachment that carries a long message's whole text. */

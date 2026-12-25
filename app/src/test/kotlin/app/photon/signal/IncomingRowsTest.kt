@@ -91,6 +91,15 @@ class IncomingRowsTest {
         assertEquals(listOf("sticker" to null), shape(plannedRows(DataMessage(sticker = DataMessage.Sticker(stickerId = 1)))))
     }
 
+    /** A sticker keeps its image to download, as WebP when it doesn't say what it is. */
+    @Test
+    fun aStickerKeepsItsImage() {
+        fun kept(image: AttachmentPointer) = plannedRows(DataMessage(sticker = DataMessage.Sticker(data_ = image))).single().attachment
+        assertEquals("image/png", kept(pointer("image/png"))?.contentType)
+        assertEquals("image/webp", kept(AttachmentPointer(cdnKey = "k"))?.contentType)
+        assertEquals("k", kept(AttachmentPointer(cdnKey = "k"))?.cdnKey)
+    }
+
     /** View-once media is one row naming its kind, with no pointer: it can never be downloaded here. */
     @Test
     fun viewOnceMediaKeepsOnlyItsKind() {

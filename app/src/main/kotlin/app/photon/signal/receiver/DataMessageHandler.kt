@@ -214,10 +214,11 @@ internal class DataMessageHandler(
             return
         }
 
-        // Voice notes auto-download (small, and the UI autoplays them on
-        // open) — mirrors the WhatsApp bridge's auto-download policy.
+        // Voice notes (small, and the UI autoplays them on open) and
+        // stickers (the chat shows them) auto-download, mirroring the
+        // WhatsApp bridge's policy.
         rows.forEachIndexed { index, row ->
-            if (row.attachment != null && row.contentType == "audio") {
+            if (row.attachment != null && (row.contentType == "audio" || row.contentType == "sticker")) {
                 val partId = MessageKeys.partId(messageId, index)
                 scope.launch { attachments.downloadAttachment(partId) }
             }

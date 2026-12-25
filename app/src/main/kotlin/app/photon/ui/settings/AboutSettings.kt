@@ -127,6 +127,8 @@ internal val PRIVACY_TEXT = listOf(
         "servers, and to GitHub once if you turn on Dictation, to download the speech model. Nothing else.",
     "Messages and keys stay in Photon's private storage on this phone, outside Android's backups. History is " +
         "pruned by Settings › History. Unlinking a platform deletes its data; uninstalling removes everything.",
+    "Photos, videos and files are downloaded when you open them and deleted a few minutes later. Stickers and " +
+        "voice notes are downloaded as they arrive, and a sticker is kept as long as its message.",
     "A photo or video you copy is kept for the clipboard until you copy something else, for a day at most.",
     "Dictation runs on the phone. Nothing you say leaves it.",
 )
