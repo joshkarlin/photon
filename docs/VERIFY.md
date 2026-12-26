@@ -34,12 +34,13 @@ VN1, VN2, PH1, CN1, CN2, SN1, SK4, SK5, PC1, SK3, SK1 and SK2. CP1 to CP3 (rc.2)
 
 ## v0.8.1
 
-### Voice notes, connection and Signal names (after rc.5)
+### Voice notes, connection and Signal names (rc.6)
 
 #### VN1. A WhatsApp voice note shows its length and waveform
 - **Was:** other devices showed a voice note from Photon as 0B, with no waveform.
 - **Do:** in a WhatsApp chat, record about 5 seconds, part quiet and part loud, and send it. Look at it on your main phone, on WhatsApp Web if you use it, and on the other person's phone. Then send one offline, reconnect and Retry it.
 - **Expect:** its length (0:05) and a waveform that follows your voice, before it's played. It plays, and sounds clearer than before. The retried one is the same.
+- **Logs:** `Sending a voice note: 5s, … bytes, 64-bar waveform` (`GoBridge`).
 
 #### VN2. A Signal voice note is a voice note everywhere
 - **Was:** Photon sent Signal voice notes as Ogg Opus, which Signal on iPhone lists as a plain file.

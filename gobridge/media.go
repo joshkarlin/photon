@@ -219,6 +219,9 @@ func (b *Bridge) sendFile(ctx context.Context, targetJID types.JID, f outgoingFi
 	b.refreshGroupTimer(ctx, targetJID)
 	ctxInfo, timer := b.outgoingContext(jid, f.replyToID)
 	msg := buildFileMessage(resp, f.contentType, f.mime, f.text, ctxInfo, data)
+	if note := msg.GetAudioMessage(); note != nil {
+		b.log.Infof("Sending a voice note: %ds, %d bytes, %d-bar waveform", note.GetSeconds(), len(data), len(note.GetWaveform()))
+	}
 	sendResp, err := b.sendWithID(ctx, targetJID, msg, f.id)
 	if err != nil {
 		b.markMessageFailed(jid, f.id)
