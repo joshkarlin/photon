@@ -19,7 +19,7 @@ Photon is a community project. It isn't affiliated with or endorsed by WhatsApp,
 
 Photon needs a Light Phone III (Android 14, arm64).
 
-- **Obtainium**: add `https://github.com/joshkarlin/photon`. It installs the latest release and offers updates.
+- **Obtainium** (recommended, as it offers updates): add `https://github.com/joshkarlin/photon`. New to Obtainium? The [step-by-step guide](docs/OBTAINIUM.md) starts from a phone without it.
 - **By hand**: download `photon-<version>.apk` from [Releases](https://github.com/joshkarlin/photon/releases) and install it:
 
   ```bash
@@ -67,8 +67,8 @@ Threads follow the LightOS look: no bubbles, received messages on the left, your
 - **Locations** (WhatsApp) show the place's name or address with its coordinates beneath. Tap one to open it in a map app (Organic Maps on the LP3).
 - **Long-press** a message for its actions, whichever apply: Reply, React (not on your own messages), Retry, Copy, Delete (in Photon only) or Delete for Everyone (after a confirm page). View-once and waiting messages offer only Delete, and SMS messages Copy and Retry. A photo or video has Copy Photo or Copy Video, with Copy Text for its caption.
 - **Paste** is a button under the Light keyboard. In the full-screen editor it's at the top right of an empty message, or in the bottom bar with the keyboard hidden. With the system keyboard, long-press the text field. A copied photo or video is shown before you send it.
-- **Attach (+)** opens a sheet with Photos and Files, and Paste when a photo or video is on the clipboard. The voice-note mic stays beside the text field.
-- **Stickers** show in the chat, in colour and still, two to a line when someone sends several in a row. Tap one to see it larger. One Photon can't draw or fetch reads "[ sticker ]".
+- **Attach (+)** opens a sheet with Photos and Files, your favourite Stickers on WhatsApp, and Paste when a photo or video is on the clipboard. The voice-note mic stays beside the text field.
+- **Stickers** show in the chat, in colour and still, two to a line when someone sends several in a row. Tap one to see it larger. One Photon can't draw or fetch reads "[ sticker ]". On WhatsApp, Attach (+) › Stickers has the stickers you've starred on your phone: tap one to send it.
 - **Photos, videos and documents** open full screen when tapped. Save is at the top right: photos go to Pictures/Photon, videos to Movies/Photon and everything else to Download/Photon. Documents keep their real name.
 
 ### Settings
@@ -139,7 +139,6 @@ This section lists open bugs and by-design limitations, one line each. Fixes wai
 - **A send while the WhatsApp bridge restarts vanishes**: if the bridge isn't running at that moment (it restarts within a minute of a crash), the message isn't stored, so there's no failed row to retry: Photon says "Send failed" and the text is lost.
 - **WhatsApp can stop reconnecting until Settings › WhatsApp › Reconnect**: after WhatsApp replaces the session's stream or bans it temporarily, the bridge stops reconnecting until Settings › WhatsApp › Reconnect or a restart, and nothing on the chat screens says so.
 - **Photos can omit recent Light Camera photos**: Android can retain an incomplete zero-byte media record for a valid photo, excluding it from the picker even though Album and Files can see it.
-- **Photos attachment failure reported**: choosing a photo reportedly returned to the chat without sending, but repeats on 0.5.0-rc.1 succeeded both before and after reopening Photon; the earlier failure remains unexplained.
 - **WhatsApp received images may not load**: tapping a received image can still fail to show it. The stale-cache cause is fixed, but real download failures (expired CDN media, bridge errors) need on-device logs to diagnose.
 - **Signal sent-transcript results unchecked**: the sync transcript to your own devices ignores per-device results, so a sync failure that doesn't throw can leave a sent message missing from your other linked devices.
 - **Replying from your phone can break a Signal contact's name**: a sent transcript's profile key is your own, but Photon stores it as the recipient's, so their profile name can fail to resolve until they next message you.
@@ -149,6 +148,7 @@ This section lists open bugs and by-design limitations, one line each. Fixes wai
 - **WhatsApp needs Google's DNS**: the bridge looks names up at 8.8.8.8, so WhatsApp can't connect on a network that blocks outside DNS servers.
 - **No connection status in a chat**: while a platform is reconnecting, the chat screen doesn't say so; a send just fails after up to 30 seconds.
 - **WhatsApp calls are voice and one-to-one only**: video and group calls ring but can't be answered in Photon. Signal calls can't be answered or placed at all; a Signal chat offers Call by Phone instead.
+- **Only favourite stickers can be sent, and only on WhatsApp**: WhatsApp tells linked devices which stickers you've starred, but not which packs you have. Animated Lottie favourites are left out, as is one whose copy on WhatsApp's servers has expired. Star and unstar stickers on your phone.
 - **WhatsApp calls rely on an unofficial library**: [meowcaller](https://github.com/purpshell/meowcaller), pinned at its last commit on upstream whatsmeow. A WhatsApp protocol change or a whatsmeow update can break calls.
 - **Signal call edge cases**: a hangup that arrives without its offer is ignored, outgoing calls placed on the primary aren't recorded, and clearing the call log on the primary doesn't clear Photon's call rows.
 - **Mutes and archives are read-only**: Photon follows mutes and archived chats set on your primary (WhatsApp and Signal) but can't mute or archive a chat itself. Calls still ring and missed calls still show in muted chats, and an @-mention doesn't break through a muted Signal group.

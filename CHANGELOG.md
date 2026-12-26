@@ -12,6 +12,7 @@ No re-pair is needed.
 
 **Stickers**
 - WhatsApp and Signal stickers show in the chat, in colour, instead of "[ sticker ]", two to a line when several are sent in a row. They don't move, and WhatsApp's Lottie animations still read "[ sticker ]", as do Signal stickers received before this version.
+- Send the stickers you've starred in WhatsApp: Attach (+) › Stickers in a WhatsApp chat. Star or unstar one on your phone and Photon follows.
 
 **Calls**
 - A WhatsApp call you place from Photon now shows in the chat, as "Voice call", "Unanswered voice call" or "Failed voice call". Ones placed before this version don't appear.

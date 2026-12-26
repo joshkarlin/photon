@@ -326,6 +326,17 @@ class BridgeClient(private val bridge: GoBridge) {
         }, MEDIA_REQUEST_TIMEOUT_MS)
     }
 
+    /** The favourite stickers whose images are here: `stickers` of `{id, path}`, and `loading`. */
+    suspend fun favouriteStickers(): BridgeEvent = request("favourite_stickers")
+
+    /** Send the favourite sticker [stickerId]. */
+    suspend fun sendSticker(jid: String, stickerId: String, replyToId: String?): BridgeEvent =
+        request("send_sticker", buildJsonObject {
+            put("jid", jid)
+            put("sticker_id", stickerId)
+            if (replyToId != null) put("reply_to_id", replyToId)
+        }, MEDIA_REQUEST_TIMEOUT_MS)
+
     suspend fun downloadMedia(messageId: String): BridgeEvent {
         return request("download_media", buildJsonObject {
             put("message_id", messageId)

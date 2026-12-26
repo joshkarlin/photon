@@ -121,6 +121,7 @@ class WhatsAppSession internal constructor(
             }?.forEach { it.delete() }
             File(context.filesDir, "media").deleteRecursively()
             File(context.filesDir, "thumbs").deleteRecursively()
+            File(context.filesDir, "stickers").deleteRecursively()
             CopiedMedia.clear(context)
             database.invalidate()
         }

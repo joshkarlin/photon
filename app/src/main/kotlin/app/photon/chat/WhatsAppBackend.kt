@@ -1,5 +1,6 @@
 package app.photon.chat
 
+import android.util.Log
 import app.photon.data.model.BridgeEvent
 import app.photon.data.model.Conversation
 import app.photon.data.model.Message
@@ -15,9 +16,14 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -43,7 +49,7 @@ class WhatsAppBackend(
     override val capabilities = ChatCapabilities(
         reply = true, media = true, audio = true, reactions = true,
         delete = true, deleteForEveryone = true, contactEditing = true,
-        voiceCalls = true,
+        voiceCalls = true, favouriteStickers = true,
     )
 
     // Status broadcasts, the server's metadata chat and broadcast lists
@@ -64,6 +70,25 @@ class WhatsAppBackend(
 
     override suspend fun sendMedia(jid: String, path: String, mime: String, replyToId: String?, fileName: String?) {
         request("Send") { repository.sendMedia(jid, path, mime, null, replyToId, fileName) }
+    }
+
+    // Read as the page opens, and again as the bridge says they changed or it
+    // restarts. A read that fails leaves what was shown.
+    override fun favouriteStickers(): Flow<FavouriteStickers> = merge(
+        flowOf(Unit),
+        bridge.events.filter { it.type == "favourite_stickers_changed" }.map { },
+        bridge.isConnected.drop(1).filter { it }.map { },
+    ).conflate().mapNotNull {
+        try {
+            request("Read stickers") { bridge.favouriteStickers() }.payload.let(::favouriteStickersOf)
+        } catch (e: ChatBackendException) {
+            Log.w("Stickers", "Couldn't read the favourites: ${e.message}")
+            null
+        }
+    }
+
+    override suspend fun sendSticker(jid: String, stickerId: String, replyToId: String?) {
+        request("Send") { bridge.sendSticker(jid, stickerId, replyToId) }
     }
 
     override suspend fun react(jid: String, messageId: String, senderJid: String, emoji: String) {
@@ -170,6 +195,17 @@ class WhatsAppBackend(
         const val REACH_TIMEOUT_MS = 10_000L
     }
 }
+
+/** The bridge's `favourite_stickers` answer. */
+internal fun favouriteStickersOf(payload: JsonObject): FavouriteStickers = FavouriteStickers(
+    stickers = (payload["stickers"] as? JsonArray).orEmpty().mapNotNull { element ->
+        val o = element as? JsonObject ?: return@mapNotNull null
+        val id = o["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+        val path = o["path"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+        FavouriteSticker(id, path)
+    },
+    loading = payload["loading"]?.jsonPrimitive?.booleanOrNull == true,
+)
 
 /** The bridge's `group_members` list, each named by [name] (jid, the bridge's name or null). */
 internal fun whatsAppGroupMembers(members: JsonArray, name: (String, String?) -> String): List<GroupMember> =

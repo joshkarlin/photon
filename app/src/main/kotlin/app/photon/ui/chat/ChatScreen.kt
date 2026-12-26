@@ -143,6 +143,8 @@ internal fun ChatScreen(
             { message -> act("Copy") { copyMedia(appContext, backend, message) } }
         } else null,
         stickers = stickers,
+        favouriteStickers = remember(backend) { if (capabilities.favouriteStickers) backend.favouriteStickers() else null },
+        onSendSticker = { stickerId, replyToId -> act("Sticker") { backend.sendSticker(jid, stickerId, replyToId) } },
         canDeleteForEveryone = capabilities.deleteForEveryone,
         // The title opens the chat's info page: a group's members, or what
         // can be done with the person. A DM with neither a call nor a number

@@ -156,62 +156,85 @@ func (b *Bridge) UploadAndSend(ctx context.Context, p SendMediaPayload) (string,
 	if err := b.sendableFile(p.FilePath); err != nil {
 		return "", 0, err
 	}
-	targetJID, err := types.ParseJID(p.JID)
+	target, err := types.ParseJID(p.JID)
 	if err != nil {
 		return "", 0, err
 	}
+	contentType, mediaType := mediaKind(p.MimeType)
+	return b.sendFile(ctx, target, outgoingFile{
+		id: b.client.GenerateMessageID(), path: p.FilePath, contentType: contentType, mediaType: mediaType,
+		mime: p.MimeType, text: mediaText{Caption: p.Caption, FileName: p.FileName}, replyToID: p.ReplyToID,
+	})
+}
+
+// outgoingFile is a file to send as a message of its kind.
+type outgoingFile struct {
+	id          string // the message's
+	path        string
+	contentType string
+	mediaType   whatsmeow.MediaType
+	mime        string
+	text        mediaText
+	replyToID   string
+}
+
+// sendFile stores a media message as sending, then uploads and sends it.
+func (b *Bridge) sendFile(ctx context.Context, targetJID types.JID, f outgoingFile) (string, int64, error) {
 	// Resolve @lid targets so the conversation row keys by phone JID and
 	// doesn't duplicate a row handleMessage stored under the resolved JID.
 	targetJID = b.resolveLIDJID(targetJID)
 	jid := targetJID.String()
-
-	id := b.client.GenerateMessageID()
 	ts := time.Now().Unix()
-
-	contentType, mediaType := mediaKind(p.MimeType)
-	text := mediaText{Caption: p.Caption, FileName: p.FileName}
-	body := text.textBody(contentType)
+	body := f.text.textBody(f.contentType)
 
 	b.InsertMessage(&MessageRow{
-		ID:              id,
+		ID:              f.id,
 		ConversationJID: jid,
 		SenderJID:       b.client.Store.ID.String(),
 		Timestamp:       ts,
-		ContentType:     contentType,
+		ContentType:     f.contentType,
 		TextBody:        sql.NullString{String: body, Valid: body != ""},
-		MediaMime:       sql.NullString{String: p.MimeType, Valid: true},
-		MediaURL:        sql.NullString{String: p.FilePath, Valid: true},
-		ReplyToID:       sql.NullString{String: p.ReplyToID, Valid: p.ReplyToID != ""},
+		MediaMime:       sql.NullString{String: f.mime, Valid: true},
+		MediaURL:        sql.NullString{String: f.path, Valid: true},
+		ReplyToID:       sql.NullString{String: f.replyToID, Valid: f.replyToID != ""},
 		IsFromMe:        true,
 		Status:          "sending",
 		ExpiresAt:       expiryAfter(ts, b.sendTimer(jid).seconds),
 	})
-	b.UpsertConversation(jid, rankedName{}, id, ts)
-	b.BroadcastEvent("new_message", b.newMessageEvent(jid, id, b.client.Store.ID.ToNonAD().String(), body, contentType, true))
+	b.UpsertConversation(jid, rankedName{}, f.id, ts)
+	b.BroadcastEvent("new_message", b.newMessageEvent(jid, f.id, b.client.Store.ID.ToNonAD().String(), body, f.contentType, true))
 
-	data, err := os.ReadFile(p.FilePath)
+	data, err := os.ReadFile(f.path)
 	if err != nil {
-		b.markMessageFailed(jid, id)
-		return id, ts, fmt.Errorf("read file failed: %w", err)
+		b.markMessageFailed(jid, f.id)
+		return f.id, ts, fmt.Errorf("read file failed: %w", err)
 	}
 
-	resp, err := b.uploadMedia(ctx, data, mediaType)
+	resp, err := b.uploadMedia(ctx, data, f.mediaType)
 	if err != nil {
-		b.markMessageFailed(jid, id)
-		return id, ts, fmt.Errorf("upload failed: %w", err)
+		b.markMessageFailed(jid, f.id)
+		return f.id, ts, fmt.Errorf("upload failed: %w", err)
 	}
 
 	b.refreshGroupTimer(ctx, targetJID)
-	ctxInfo, timer := b.outgoingContext(jid, p.ReplyToID)
-	msg := buildMediaMessage(resp, p.MimeType, text, ctxInfo, data)
-	sendResp, err := b.sendWithID(ctx, targetJID, msg, id)
+	ctxInfo, timer := b.outgoingContext(jid, f.replyToID)
+	msg := buildFileMessage(resp, f.contentType, f.mime, f.text, ctxInfo, data)
+	sendResp, err := b.sendWithID(ctx, targetJID, msg, f.id)
 	if err != nil {
-		b.markMessageFailed(jid, id)
-		return id, ts, fmt.Errorf("send failed: %w", err)
+		b.markMessageFailed(jid, f.id)
+		return f.id, ts, fmt.Errorf("send failed: %w", err)
 	}
 
-	b.markMessageSent(jid, id, sendResp.Timestamp.Unix(), timer)
-	return id, sendResp.Timestamp.Unix(), nil
+	b.markMessageSent(jid, f.id, sendResp.Timestamp.Unix(), timer)
+	return f.id, sendResp.Timestamp.Unix(), nil
+}
+
+// buildFileMessage is an uploaded file as a message of its content type.
+func buildFileMessage(resp whatsmeow.UploadResponse, contentType, mimeType string, text mediaText, ctx *waE2E.ContextInfo, data []byte) *waE2E.Message {
+	if contentType == "sticker" {
+		return buildStickerMessage(resp, ctx, data)
+	}
+	return buildMediaMessage(resp, mimeType, text, ctx, data)
 }
 
 // uploadMedia uploads a media file's bytes to WhatsApp's CDN.

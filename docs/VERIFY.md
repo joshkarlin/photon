@@ -30,7 +30,7 @@ sqlite3 /tmp/photon/app.db
 
 ## Start here (v0.8.1)
 
-SK3, SK1 and SK2. CP1 to CP3 (rc.2). SU1, then LK1 to LK7, on a copy of Photon that has never been set up. Then UP1.
+SK4, SK5, PC1, SK3, SK1 and SK2. CP1 to CP3 (rc.2). SU1, then LK1 to LK7, on a copy of Photon that has never been set up. Then UP1.
 
 ## v0.8.1
 
@@ -42,7 +42,7 @@ SK3, SK1 and SK2. CP1 to CP3 (rc.2). SU1, then LK1 to LK7, on a copy of Photon t
 - **Expect:** the first shows "Voice call" as soon as it's answered, with the time you placed it, and stays that after it ends. The other two show "Unanswered voice call" as they end. There's one line per call, none counts as unread, and the chat moves to the top of the list. Tapping one calls back.
 - **Logs:** `Voice: call … ended (…)` (`GoBridge`). A second line for the same call would mean the phone's own log entry has a different id: note its `Call log message …`.
 
-### Stickers (rc.3, and pairs after it)
+### Stickers (SK1 and SK2 rc.3, the rest rc.4)
 
 #### SK1. A Signal sticker shows in the chat
 - **Was:** every sticker read "[ sticker ]", and tapping a Signal one couldn't open it. WhatsApp's are confirmed.
@@ -53,6 +53,15 @@ SK3, SK1 and SK2. CP1 to CP3 (rc.2). SU1, then LK1 to LK7, on a copy of Photon t
 #### SK2. Stickers stay
 - **Do:** look at the same chats ten minutes later and in airplane mode. Scroll through a chat with a lot of stickers.
 - **Expect:** stickers already shown are still there offline, and scrolling stays smooth.
+
+#### SK4. Your WhatsApp favourites are in Attach
+- **Do:** star a few stickers in WhatsApp on your phone if you have none. Install rc.4, wait a minute with WhatsApp connected, then open a WhatsApp chat › Attach (+) › Stickers. Star another on the phone, then unstar one, with the page open. Turn the dial.
+- **Expect:** no re-pair is needed. The favourites show in colour, three to a line, the latest starred first, and the page follows both changes within a few seconds. Signal chats have no Stickers icon. With none starred, the page says how to add one.
+- **Logs:** `Read N favourite stickers (…)` once after the update, then `Downloaded N favourite stickers (M failed)` (`GoBridge`). N at 0 with stickers starred would mean WhatsApp doesn't sync them to this account's linked devices.
+
+#### SK5. Sending a favourite
+- **Do:** tap one, in a DM and in a group. Send one as a reply. Send an animated one. Send one in airplane mode, then Retry it. Unstar one you've sent.
+- **Expect:** each arrives as a sticker, not a photo, and an animated one moves on the other phone. It shows in Photon's thread at once. The retry sends the same sticker. The one you unstarred stays in the chat.
 
 #### SK3. Stickers in a row go two to a line
 - **Do:** have someone send three stickers in a row, with the chat open. Then long-press the second one, and swipe the first.

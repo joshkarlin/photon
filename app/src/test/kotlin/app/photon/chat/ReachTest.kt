@@ -30,8 +30,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -145,6 +148,38 @@ class ReachTest {
         assertEquals(Reach.Reachable("447700900123@s.whatsapp.net", existing = false), backend.reach("+447700900123"))
         assertEquals(Reach.Unreachable("not on WhatsApp"), backend.reach("+447700900999"))
         assertEquals("""check_on_whatsapp {"phones":["+447700900123"]}""", bridge.asked.first())
+    }
+
+    /** The favourites come from the bridge: at once, and again as they change. */
+    @Test
+    fun whatsAppFavouriteStickersFollowTheBridge() = runBlocking<Unit> {
+        var answer = """{"stickers":[],"loading":true}"""
+        val bridge = FakeBridge { answer }
+        val backend = whatsApp(bridge)
+        val seen = Channel<FavouriteStickers>(Channel.UNLIMITED)
+        val job = scope.launch { backend.favouriteStickers().collect { seen.send(it) } }
+        assertEquals(FavouriteStickers(emptyList(), loading = true), withTimeout(5_000) { seen.receive() })
+
+        answer = """{"error":"busy"}"""
+        bridge.print("""{"type":"favourite_stickers_changed","payload":{}}""")
+        withTimeout(5_000) { while (bridge.asked.size < 2) delay(5) }
+        answer = """{"stickers":[{"id":"h/1=","path":"/f/1.webp"},{"id":"no path"}],"loading":false}"""
+        bridge.print("""{"type":"favourite_stickers_changed","payload":{}}""")
+        assertEquals(
+            FavouriteStickers(listOf(FavouriteSticker("h/1=", "/f/1.webp")), loading = false),
+            withTimeout(5_000) { seen.receive() },
+        )
+        job.cancel()
+    }
+
+    @Test
+    fun whatsAppSendsAFavouriteSticker() = runBlocking<Unit> {
+        val bridge = FakeBridge { """{"message_id":"M","timestamp":1}""" }
+        whatsApp(bridge).sendSticker("447700900123@s.whatsapp.net", "h/1=", "Q")
+        assertEquals(
+            listOf("""send_sticker {"jid":"447700900123@s.whatsapp.net","sticker_id":"h/1=","reply_to_id":"Q"}"""),
+            bridge.asked,
+        )
     }
 
     @Test

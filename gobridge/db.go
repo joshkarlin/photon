@@ -71,6 +71,19 @@ func (b *Bridge) InitMessageDB(ctx context.Context) error {
 			value  TEXT NOT NULL,
 			set_at INTEGER NOT NULL DEFAULT 0
 		)`,
+		// The user's favourite stickers (stickers.go). hash is the file's
+		// SHA-256 in base64, set_at unix ms.
+		`CREATE TABLE IF NOT EXISTS favourite_stickers (
+			hash         TEXT PRIMARY KEY,
+			is_favourite INTEGER NOT NULL,
+			set_at       INTEGER NOT NULL,
+			mime         TEXT NOT NULL,
+			direct_path  TEXT NOT NULL,
+			media_key    BLOB,
+			enc_sha256   BLOB,
+			file_length  INTEGER NOT NULL,
+			is_lottie    INTEGER NOT NULL
+		)`,
 	}
 
 	for i, stmt := range statements {

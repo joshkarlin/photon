@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.style.TextOverflow
+import app.photon.chat.FavouriteStickers
 import app.photon.data.ComposeStyle
 import app.photon.data.KeyboardStyle
 import app.photon.data.PhotonPreferences
@@ -47,6 +48,7 @@ import app.photon.ui.shared.components.MessageInputBar
 import app.photon.ui.shared.components.MessageRow
 import app.photon.ui.shared.components.PastedMediaPage
 import app.photon.ui.shared.components.StickerPairRow
+import app.photon.ui.shared.components.StickerPicker
 import app.photon.ui.shared.components.Stickers
 import app.photon.ui.shared.components.SwipeToReply
 import app.photon.ui.shared.components.SystemRow
@@ -94,6 +96,8 @@ import kotlinx.coroutines.launch
  * @param onCopyMedia puts a photo or video on the clipboard; null offers
  *   only its caption
  * @param stickers draws stickers in the thread; null shows "[ sticker ]"
+ * @param favouriteStickers the stickers Attach offers, sent with
+ *   [onSendSticker]; null offers none
  * @param canDeleteForEveryone whether the user's own sent messages can be
  *   deleted for everyone, not just here
  * @param disappearingSeconds the chat's disappearing-messages timer, shown
@@ -118,6 +122,8 @@ fun ChatScreenContent(
     onCall: (() -> Unit)? = null,
     onCopyMedia: ((Message) -> Unit)? = null,
     stickers: Stickers? = null,
+    favouriteStickers: Flow<FavouriteStickers>? = null,
+    onSendSticker: ((stickerId: String, replyToId: String?) -> Unit)? = null,
     canDeleteForEveryone: Boolean = true,
     onTitleClick: (() -> Unit)? = null,
     supportsReply: Boolean = true,
@@ -151,6 +157,8 @@ fun ChatScreenContent(
         onCall = onCall,
         onCopyMedia = onCopyMedia,
         stickers = stickers,
+        favouriteStickers = favouriteStickers,
+        onSendSticker = onSendSticker,
         supportsReply = supportsReply,
         headerContent = headerContent,
         composeStyle = composeStyle,
@@ -180,6 +188,8 @@ internal fun ChatThread(
     onCall: (() -> Unit)? = null,
     onCopyMedia: ((Message) -> Unit)? = null,
     stickers: Stickers? = null,
+    favouriteStickers: Flow<FavouriteStickers>? = null,
+    onSendSticker: ((stickerId: String, replyToId: String?) -> Unit)? = null,
     supportsReply: Boolean,
     headerContent: (@Composable () -> Unit)?,
     canDeleteForEveryone: Boolean = true,
@@ -215,6 +225,7 @@ internal fun ChatThread(
     }
     // The attachment sheet, a page over the thread like the editor.
     var attaching by rememberSaveable(conversationKey) { mutableStateOf(false) }
+    var choosingSticker by rememberSaveable(conversationKey) { mutableStateOf(false) }
     val openAttach = {
         dismissKeyboard()
         attaching = true
@@ -285,7 +296,7 @@ internal fun ChatThread(
         }
     }
 
-    ChatScrollDialEffect(listState, enabled = !editorOpen && !attaching && actionsFor == null && pasted == null, onTurn = dismissKeyboard)
+    ChatScrollDialEffect(listState, enabled = !editorOpen && !attaching && !choosingSticker && actionsFor == null && pasted == null, onTurn = dismissKeyboard)
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -389,7 +400,23 @@ internal fun ChatThread(
         }
 
         if (attaching) {
-            AttachSheet(title = title, media = media, paste = paste, onClose = { attaching = false })
+            AttachSheet(
+                title = title,
+                media = media,
+                paste = paste,
+                onStickers = if (favouriteStickers != null) ({ choosingSticker = true }) else null,
+                onClose = { attaching = false },
+            )
+        }
+        if (choosingSticker && favouriteStickers != null) {
+            StickerPicker(
+                favourites = favouriteStickers,
+                onPick = {
+                    onSendSticker?.invoke(it.id, replyingTo?.id)
+                    replyingTo = null
+                },
+                onClose = { choosingSticker = false },
+            )
         }
 
         // The long-pressed message's actions, as full-screen LightOS pages.

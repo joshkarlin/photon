@@ -59,6 +59,16 @@ interface ChatBackend {
     suspend fun sendAudio(jid: String, path: String, replyToId: String?) =
         sendMedia(jid, path, VOICE_NOTE_MIME, replyToId)
 
+    /**
+     * The user's favourite stickers to send, read again whenever they
+     * change. Only where [ChatCapabilities.favouriteStickers].
+     */
+    fun favouriteStickers(): Flow<FavouriteStickers> = emptyFlow()
+
+    /** Send one of [favouriteStickers], by its id. */
+    suspend fun sendSticker(jid: String, stickerId: String, replyToId: String?): Unit =
+        throw ChatBackendException("Stickers can't be sent here")
+
     suspend fun react(jid: String, messageId: String, senderJid: String, emoji: String)
 
     /** Send a failed message of the user's again. */
@@ -129,7 +139,15 @@ data class ChatCapabilities(
     val contactEditing: Boolean,
     /** Whether a DM can be called from Photon (WhatsApp, through meowcaller). */
     val voiceCalls: Boolean = false,
+    /** Whether the user's favourite stickers are known here, to send. */
+    val favouriteStickers: Boolean = false,
 )
+
+/** A favourite sticker and its image, on this phone. */
+data class FavouriteSticker(val id: String, val path: String)
+
+/** The favourites ready to send, the latest starred first. [loading] while more are on their way. */
+data class FavouriteStickers(val stickers: List<FavouriteSticker>, val loading: Boolean)
 
 /**
  * One member of a group ([ChatBackend.groupMembers]). [jid] is the DM to

@@ -29,6 +29,12 @@ func (b *Bridge) handleRequest(ctx context.Context, msg Envelope) Envelope {
 		sendCtx, cancel := context.WithTimeout(ctx, mediaSendTimeout)
 		payload, err = b.handleSendMedia(sendCtx, msg.Payload)
 		cancel()
+	case "favourite_stickers":
+		payload, err = b.handleFavouriteStickers()
+	case "send_sticker":
+		sendCtx, cancel := context.WithTimeout(ctx, mediaSendTimeout)
+		payload, err = b.handleSendSticker(sendCtx, msg.Payload)
+		cancel()
 	case "send_reaction":
 		sendCtx, cancel := context.WithTimeout(ctx, sendTimeout)
 		payload, err = b.handleSendReaction(sendCtx, msg.Payload)

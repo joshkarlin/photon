@@ -1,0 +1,25 @@
+<!-- A sticker with its corner peeling, drawn like the Light SDK's outline icons, which have none. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="80.0dp"
+    android:height="80.0dp"
+    android:viewportWidth="80.0"
+    android:viewportHeight="80.0">
+    <path
+        android:pathData="M46 75H16C9.9 75 5 70.1 5 64V16C5 9.9 9.9 5 16 5H64C70.1 5 75 9.9 75 16V46Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="5.0"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M46 75V57C46 50.9 50.9 46 57 46H75"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="5.0"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M28 28V32M52 28V32M26 45C29 50 33 53 38 53"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="5.0"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

@@ -31,6 +31,7 @@ func (b *Bridge) HandleEvent(evt interface{}) {
 		// since the last run, and names that changed while the bridge was
 		// down. A session already synced gets no AppStateSyncComplete.
 		b.scheduleReconcile()
+		go b.catchUpFavourites()
 	case *events.AppStateSyncComplete:
 		// Only a full sync (pairing, or recovery from a broken app state)
 		// ends with this, and it stores contacts without an event for each,
@@ -42,6 +43,8 @@ func (b *Bridge) HandleEvent(evt interface{}) {
 		case appstate.WAPatchRegularLow:
 			// Where archive states live; stored without events too.
 			go b.syncArchivedFromStore()
+			// And favourite stickers, which nothing else reports then.
+			go b.readFavourites()
 		case appstate.WAPatchRegularHigh:
 			// Where mutes live: chats muted before pairing.
 			go b.syncMutesFromStore(nil)
@@ -92,6 +95,8 @@ func (b *Bridge) HandleEvent(evt interface{}) {
 		b.handleJoinedGroup(v)
 	case *events.Mute:
 		b.handleMute(v)
+	case *events.AppState:
+		b.handleAppState(v)
 	case *events.Archive:
 		b.handleArchive(v)
 	case *events.UnarchiveChatsSetting:

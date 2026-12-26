@@ -31,15 +31,16 @@ import com.thelightphone.sdk.ui.lightClickable
  * The attachment sheet, as LightOS Messages draws it over a thread: the
  * thread's title in the top bar, a row of unlabelled icons in the lower part
  * of the page, and a chevron at the bottom that closes it. The icons are what
- * [media] can do: Photos and Files, and Paste while a photo or video is on
- * the clipboard ([paste]).
+ * [media] can do: Photos and Files, Stickers where there are favourites to
+ * send ([onStickers]), and Paste while a photo or video is on the clipboard
+ * ([paste]).
  *
  * Each hands over to a picker and closes the sheet; what
  * comes back is sent to the thread. Back, here or the system's, returns to
  * the thread.
  */
 @Composable
-internal fun AttachSheet(title: String, media: MediaInput, paste: Paste? = null, onClose: () -> Unit) {
+internal fun AttachSheet(title: String, media: MediaInput, paste: Paste? = null, onStickers: (() -> Unit)? = null, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
     fun choose(action: () -> Unit) {
         action()
@@ -63,6 +64,7 @@ internal fun AttachSheet(title: String, media: MediaInput, paste: Paste? = null,
             if (media.canAttach) {
                 AttachIcon(painterResource(LightIcons.MEDIA.drawableResource), "Photos") { choose(media::pickPhoto) }
                 AttachIcon(painterResource(LightIcons.LARGE_LIST.drawableResource), "Files") { choose(media::pickFile) }
+                onStickers?.let { AttachIcon(painterResource(R.drawable.ic_sticker), STICKERS) { choose(it) } }
                 if (paste?.hasMedia == true) AttachIcon(painterResource(R.drawable.ic_paste), PASTE) { choose(paste::paste) }
             }
         }

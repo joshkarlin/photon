@@ -130,7 +130,7 @@ func main() {
 	}
 
 	// Downloads and thumbnails fail without their directories.
-	for _, dir := range []string{"media", "thumbs"} {
+	for _, dir := range []string{"media", "thumbs", favouritesDir} {
 		if err := os.MkdirAll(filepath.Join(cfg.dataDir, dir), 0755); err != nil {
 			logger.Errorf("Failed to create the %s directory: %v", dir, err)
 		}

@@ -128,7 +128,8 @@ internal val PRIVACY_TEXT = listOf(
     "Messages and keys stay in Photon's private storage on this phone, outside Android's backups. History is " +
         "pruned by Settings › History. Unlinking a platform deletes its data; uninstalling removes everything.",
     "Photos, videos and files are downloaded when you open them and deleted a few minutes later. Stickers and " +
-        "voice notes are downloaded as they arrive, and a sticker is kept as long as its message.",
+        "voice notes are downloaded as they arrive, and a sticker is kept as long as its message. " +
+        "The stickers you've starred in WhatsApp are kept until you unstar them.",
     "A photo or video you copy is kept for the clipboard until you copy something else, for a day at most.",
     "Dictation runs on the phone. Nothing you say leaves it.",
 )

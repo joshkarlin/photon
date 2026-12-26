@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"go.mau.fi/whatsmeow"
+	"go.mau.fi/whatsmeow/appstate"
 	waE2E "go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/types"
 	waLog "go.mau.fi/whatsmeow/util/log"
@@ -74,6 +75,7 @@ type Bridge struct {
 	pairing    pairing
 	calls      callTracker
 	reconciler coalescer
+	favourites favouriteFetcher
 
 	// retryDelay is the first wait before retrying a database write that
 	// failed (see applyRevoke).
@@ -96,6 +98,10 @@ type Bridge struct {
 	// mediaDownloader fetches a message's media for DownloadMedia. Nil uses
 	// the client; tests answer instead.
 	mediaDownloader func(ctx context.Context, media whatsmeow.DownloadableMessage) ([]byte, error)
+
+	// appStateFetcher reads a whole app-state collection for readFavourites.
+	// Nil uses the client; tests answer instead.
+	appStateFetcher func(ctx context.Context, name appstate.WAPatchName) ([]appstate.Mutation, error)
 }
 
 // NewBridge creates a new Bridge instance.
@@ -434,7 +440,7 @@ func (b *Bridge) RetryMessage(ctx context.Context, messageID string) error {
 			return fmt.Errorf("retry: upload failed: %w", err)
 		}
 		// text_body holds the caption, or a document's file name.
-		msg = buildMediaMessage(resp, mediaMime, mediaTextOf(contentType, text), ctxInfo, data)
+		msg = buildFileMessage(resp, contentType, mediaMime, mediaTextOf(contentType, text), ctxInfo, data)
 	}
 
 	resp, err := b.sendWithID(ctx, targetJID, msg, messageID)

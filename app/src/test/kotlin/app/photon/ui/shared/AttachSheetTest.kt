@@ -10,15 +10,23 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import app.photon.chat.FavouriteSticker
+import app.photon.chat.FavouriteStickers
 import app.photon.data.ComposeStyle
 import app.photon.data.KeyboardStyle
 import app.photon.data.model.Platform
 import app.photon.ui.RegisterComposeHostActivity
 import app.photon.ui.preview.PreviewSamples
 import app.photon.ui.shared.components.ATTACHABLE_FILE_TYPES
+import app.photon.ui.shared.components.NO_FAVOURITES
 import app.photon.ui.theme.PhotonTheme
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -46,6 +54,8 @@ class AttachSheetTest {
     /** What was sent: the staged path, mime type and the file's own name. */
     private val sentMedia = mutableListOf<Triple<String, String, String?>>()
 
+    private val sentStickers = mutableListOf<String>()
+
     /** Lets an app answer "take a photo", as a camera app would. */
     private fun installCameraApp() {
         val resolve = ResolveInfo().apply {
@@ -57,7 +67,11 @@ class AttachSheetTest {
         shadowOf(rule.activity.packageManager).addResolveInfoForIntent(Intent(MediaStore.ACTION_IMAGE_CAPTURE), resolve)
     }
 
-    private fun showDm(canSendMedia: Boolean = true, style: ComposeStyle = ComposeStyle.INLINE) {
+    private fun showDm(
+        canSendMedia: Boolean = true,
+        style: ComposeStyle = ComposeStyle.INLINE,
+        favourites: Flow<FavouriteStickers>? = null,
+    ) {
         rule.setContent {
             PhotonTheme {
                 ChatThread(
@@ -78,6 +92,8 @@ class AttachSheetTest {
                     onTitleClick = null,
                     supportsReply = true,
                     headerContent = null,
+                    favouriteStickers = favourites,
+                    onSendSticker = { id, _ -> sentStickers += id },
                     composeStyle = style,
                     keyboardStyle = KeyboardStyle.SYSTEM,
                 )
@@ -117,6 +133,46 @@ class AttachSheetTest {
         rule.onAllNodesWithContentDescription("Camera").assertCountEquals(0)
         described("Photos").assertExists()
         described("Files").assertExists()
+    }
+
+    private fun favourites(vararg ids: String, loading: Boolean = false) =
+        FavouriteStickers(ids.map { FavouriteSticker(it, "/nowhere/$it.webp") }, loading)
+
+    @Test
+    fun stickersAreOfferedOnlyWhereThereAreFavourites() {
+        showDm()
+        openSheet()
+        rule.onAllNodesWithContentDescription("Stickers").assertCountEquals(0)
+    }
+
+    @Test
+    fun tappingAStickerSendsItAndReturnsToTheThread() {
+        showDm(favourites = flowOf(favourites("a", "b", "c", "d")))
+        openSheet()
+        described("Stickers").performClick()
+        rule.waitForIdle()
+        assertFalse(sheetOpen())
+        rule.onAllNodesWithContentDescription("Send sticker").assertCountEquals(4)[3].performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("d"), sentStickers)
+        assertEquals(0, count("Send sticker"))
+    }
+
+    @Test
+    fun theStickersPageSaysWhenThereAreNone() {
+        val shown = MutableStateFlow(favourites(loading = true))
+        showDm(favourites = shown)
+        openSheet()
+        described("Stickers").performClick()
+        rule.onNodeWithText("downloading…").assertExists()
+        shown.value = favourites()
+        rule.waitForIdle()
+        rule.onNodeWithText(NO_FAVOURITES).assertExists()
+
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.waitForIdle()
+        rule.onAllNodesWithText(NO_FAVOURITES).assertCountEquals(0)
+        assertEquals(emptyList(), sentStickers)
     }
 
     @Test

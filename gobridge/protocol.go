@@ -91,6 +91,26 @@ type PairingCodeResponse struct {
 	Code string `json:"code"`
 }
 
+// SendStickerPayload sends a favourite sticker, by its ID in
+// FavouriteStickersResponse.
+type SendStickerPayload struct {
+	JID       string `json:"jid"`
+	StickerID string `json:"sticker_id"`
+	ReplyToID string `json:"reply_to_id,omitempty"`
+}
+
+// FavouriteStickersResponse lists the favourites ready to send, the latest
+// starred first. Loading says more may be on their way.
+type FavouriteStickersResponse struct {
+	Stickers []FavouriteSticker `json:"stickers"`
+	Loading  bool               `json:"loading"`
+}
+
+type FavouriteSticker struct {
+	ID   string `json:"id"`
+	Path string `json:"path"`
+}
+
 type DownloadMediaResponse struct {
 	LocalPath string `json:"local_path"`
 }
