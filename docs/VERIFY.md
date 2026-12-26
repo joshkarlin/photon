@@ -30,9 +30,26 @@ sqlite3 /tmp/photon/app.db
 
 ## Start here (v0.8.1)
 
-SK4, SK5, PC1, SK3, SK1 and SK2. CP1 to CP3 (rc.2). SU1, then LK1 to LK7, on a copy of Photon that has never been set up. Then UP1.
+PH1, SK4, SK5, PC1, SK3, SK1 and SK2. CP1 to CP3 (rc.2). SU1, then LK1 to LK7, on a copy of Photon that has never been set up. Then UP1.
 
 ## v0.8.1
+
+### Photos just taken
+
+#### PH1. A photo just taken is in Photos
+- **Was:** Photos could leave out photos just taken with Light's Camera, though Album and Files showed them.
+- **Do:** take a photo with Light's Camera tool, go straight to a WhatsApp or Signal chat, then Attach (+) › Photos. Send it. Do it again with a video, with two photos taken in a row, and a few more times over a day without restarting the phone. If the phone already had photos missing from Photos, look for those too.
+- **Expect:** the new photo is first in the picker each time, and older missing ones are back. The picker opens after a short pause at most, never more than about 2 seconds. No permission is asked for.
+- **Logs:** `Opening Photos before the camera folders were reread` (`MediaInput`) means Android took over 2 seconds; closing the picker and tapping Photos again should then show the photo.
+- **If one is still missing:** before restarting the phone (a restart repairs the entry), run these. They change nothing, and print no names or places:
+
+  ```sh
+  adb shell "content query --uri 'content://media/external/images/media?includePending=1' --projection _id:_size:is_pending:width:owner_package_name:date_added:date_modified:generation_added:generation_modified --sort '_id DESC'" | head -5
+  adb shell 'cd /sdcard/Pictures/Light && ls -t | head -3 | while read -r f; do stat -c "%s bytes, written %Y" "$f"; done'
+  adb shell "logcat -d -s PickerDbFacade:V MediaProvider:I" | grep -E "CHECK constraint|Scanned external" | cut -c1-140 | tail -5
+  ```
+
+  `_size=0` or `_size=NULL` beside a file with bytes in it means the entry was never updated, and `CHECK constraint failed: size_bytes > 0` is the picker refusing it. `Scanned external_primary due to REASON_DEMAND` is Photon's rescan. A normal `_size` means the cause is something else.
 
 ### Calls placed from Photon (rc.4)
 

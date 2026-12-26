@@ -77,7 +77,6 @@ Open bugs, and limits you're likely to meet. Where there's a plan to fix one, it
 
 - **A WhatsApp message sent at the wrong moment is lost**: if Photon's WhatsApp connection is restarting as you send, it says "Send failed" and the text isn't kept to retry.
 - **WhatsApp can stay disconnected**: after some errors from WhatsApp, Photon stops reconnecting until you tap Settings › WhatsApp › Reconnect, and the chat screens don't say so.
-- **A photo just taken can be missing from Photos**: Android sometimes doesn't list a new Light Camera photo in the photo picker. Attach it with Files instead.
 - **A Signal contact can lose their name**: after you reply to someone from your main phone, they can show as their number in Photon until they next message you. Saving them as an LP3 contact avoids it.
 
 ### Limitations

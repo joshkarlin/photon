@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -72,9 +73,19 @@ class MediaInput internal constructor(
     private var recorder: MediaRecorder? = null
     private var recordingPath: String? = null
 
-    /** Opens Android's photo picker for a photo or video, then sends it. */
+    private var openingPhotos: Job? = null
+
+    /**
+     * Opens Android's photo picker for a photo or video, then sends it. The
+     * camera folders are reread first ([rescanCameraFolders]), or the picker
+     * can leave out a photo just taken.
+     */
     fun pickPhoto() {
-        if (canAttach) photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+        if (!canAttach || openingPhotos?.isActive == true) return
+        openingPhotos = scope.launch {
+            rescanCameraFolders(context)
+            photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+        }
     }
 
     /** Opens the system's document picker for a file ([ATTACHABLE_FILE_TYPES]), then sends it. */

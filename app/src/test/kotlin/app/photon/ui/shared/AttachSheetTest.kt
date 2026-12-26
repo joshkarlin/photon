@@ -1,9 +1,11 @@
 package app.photon.ui.shared
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.ResolveInfo
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.provider.MediaStore
 import androidx.activity.ComponentActivity
@@ -23,10 +25,12 @@ import app.photon.ui.RegisterComposeHostActivity
 import app.photon.ui.preview.PreviewSamples
 import app.photon.ui.shared.components.ATTACHABLE_FILE_TYPES
 import app.photon.ui.shared.components.NO_FAVOURITES
+import app.photon.ui.shared.components.RESCAN_TIMEOUT_MS
 import app.photon.ui.theme.PhotonTheme
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -35,17 +39,20 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import java.io.File
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Attach's sheet in the thread: Photos and Files, as the platform allows. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w360dp-h413dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "w360dp-h413dp-xxhdpi", shadows = [CameraScans::class])
 class AttachSheetTest {
     private val rule = createAndroidComposeRule<ComponentActivity>()
 
@@ -55,6 +62,9 @@ class AttachSheetTest {
     private val sentMedia = mutableListOf<Triple<String, String, String?>>()
 
     private val sentStickers = mutableListOf<String>()
+
+    @After
+    fun forgetScans() = CameraScans.reset()
 
     /** Lets an app answer "take a photo", as a camera app would. */
     private fun installCameraApp() {
@@ -208,13 +218,55 @@ class AttachSheetTest {
         described("Photos").assertExists()
     }
 
+    /** The picker leaves out a photo Android hasn't reread, and doesn't notice it later. */
     @Test
-    fun photosOpensThePhotoPickerAndClosesTheSheet() {
+    fun photosHasTheCameraFoldersRereadThenOpensThePhotoPicker() {
         showDm()
         openSheet()
         described("Photos").performClick()
-        assertEquals(MediaStore.ACTION_PICK_IMAGES, lastStarted().action)
+        rule.waitForIdle()
         assertFalse(sheetOpen())
+        assertEquals(listOf("Pictures", "Movies", "DCIM"), CameraScans.requested.single().map { File(it).name })
+        assertNull(shadowOf(rule.activity).nextStartedActivityForResult)
+
+        CameraScans.finish("Pictures")
+        rule.waitForIdle()
+        assertNull(shadowOf(rule.activity).nextStartedActivityForResult)
+
+        CameraScans.finish("Movies")
+        CameraScans.finish("DCIM")
+        rule.waitForIdle()
+        assertEquals(MediaStore.ACTION_PICK_IMAGES, lastStarted().action)
+    }
+
+    @Test
+    fun photosOpensThePickerAnywayWhenTheRereadIsSlow() {
+        showDm()
+        openSheet()
+        described("Photos").performClick()
+        rule.mainClock.advanceTimeBy(RESCAN_TIMEOUT_MS + 100)
+        rule.waitForIdle()
+        assertEquals(MediaStore.ACTION_PICK_IMAGES, lastStarted().action)
+
+        // The rescan finishing late opens nothing more.
+        CameraScans.finish("DCIM")
+        rule.waitForIdle()
+        assertNull(shadowOf(rule.activity).nextStartedActivityForResult)
+    }
+
+    @Test
+    fun tappingPhotosAgainWhileItOpensOpensOnePicker() {
+        showDm()
+        repeat(2) {
+            openSheet()
+            described("Photos").performClick()
+            rule.waitForIdle()
+        }
+        CameraScans.finish("DCIM")
+        rule.waitForIdle()
+        lastStarted()
+        assertNull(shadowOf(rule.activity).nextStartedActivityForResult)
+        assertEquals(1, CameraScans.requested.size)
     }
 
     @Test
@@ -252,6 +304,37 @@ class AttachSheetTest {
             assertContentEquals(byteArrayOf(4, 5, 6), staged.readBytes())
         } finally {
             PickedDocumentProvider.reset()
+        }
+    }
+}
+
+/** Android's media scanner, which here answers only when a test says so. */
+@Implements(MediaScannerConnection::class)
+class CameraScans {
+    companion object {
+        val requested = mutableListOf<List<String>>()
+        private var callback: MediaScannerConnection.OnScanCompletedListener? = null
+
+        @JvmStatic
+        @Implementation
+        fun scanFile(
+            context: Context,
+            paths: Array<String>,
+            mimeTypes: Array<String>?,
+            callback: MediaScannerConnection.OnScanCompletedListener?,
+        ) {
+            requested += paths.toList()
+            this.callback = callback
+        }
+
+        /** Answers for one folder, as if it weren't there: a null uri. */
+        fun finish(folder: String) {
+            callback?.onScanCompleted(requested.last().single { File(it).name == folder }, null)
+        }
+
+        fun reset() {
+            requested.clear()
+            callback = null
         }
     }
 }

@@ -17,6 +17,9 @@ No re-pair is needed.
 **Calls**
 - A WhatsApp call you place from Photon now shows in the chat, as "Voice call", "Unanswered voice call" or "Failed voice call". Ones placed before this version don't appear.
 
+**Photos**
+- Attach (+) › Photos no longer leaves out photos just taken with Light's Camera.
+
 **Setup**
 - A new install opens on one setup page: tap WhatsApp, Signal or SMS to add it, or skip.
 - How long to keep messages is asked as you link the first account, and 1 Month joins 1 Week and Everything.
