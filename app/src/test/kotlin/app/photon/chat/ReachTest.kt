@@ -177,8 +177,8 @@ class ReachTest {
         val bridge = FakeBridge { """{"message_id":"M","timestamp":1}""" }
         whatsApp(bridge).sendSticker("447700900123@s.whatsapp.net", "h/1=", "Q")
         assertEquals(
-            listOf("""send_sticker {"jid":"447700900123@s.whatsapp.net","sticker_id":"h/1=","reply_to_id":"Q"}"""),
-            bridge.asked,
+            listOf("""send_sticker {"jid":"447700900123@s.whatsapp.net","message_id":"<id>","sticker_id":"h/1=","reply_to_id":"Q"}"""),
+            bridge.asked.map { it.replace(Regex("3EB0[0-9A-F]{18}"), "<id>") },
         )
     }
 
