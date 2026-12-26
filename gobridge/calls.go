@@ -39,6 +39,7 @@ type pendingCall struct {
 	from       types.JID // the caller's device, which an accept goes to
 	creator    types.JID
 	answered   bool
+	placed     bool // by the user, from Photon
 	ts         int64
 	seen       time.Time
 }
@@ -163,7 +164,9 @@ type callOutcome int
 const (
 	callAnswered callOutcome = iota // picked up on another device
 	callMissed
-	callDeclined // declined by the user on another device
+	callDeclined   // declined by the user on another device
+	callUnanswered // placed by the user, and never picked up
+	callFailed     // placed by the user, and never got through
 )
 
 // callText is a call row's body.
@@ -180,8 +183,21 @@ func callText(c *pendingCall, outcome callOutcome) string {
 		return "Missed " + kind
 	case callDeclined:
 		return "Declined " + kind
+	case callUnanswered:
+		return "Unanswered " + kind
+	case callFailed:
+		return "Failed " + kind
 	}
 	return strings.ToUpper(kind[:1]) + kind[1:]
+}
+
+// placedCallText words the phone's log entry of a call the user placed: one
+// nobody picked up is logged as missed, which it is for the other person.
+func placedCallText(text string) string {
+	if kind, missed := strings.CutPrefix(text, "Missed "); missed {
+		return "Unanswered " + kind
+	}
+	return text
 }
 
 func callRowID(callID string) string { return "call_" + callID }
@@ -196,6 +212,7 @@ func (c *pendingCall) row(callID string, outcome callOutcome, status string) *Me
 		ContentType:     "call",
 		TextBody:        sql.NullString{String: callText(c, outcome), Valid: true},
 		Status:          status,
+		IsFromMe:        c.placed,
 	}
 }
 
@@ -462,6 +479,20 @@ func (b *Bridge) callMissed(callID string, c *pendingCall) {
 		IsGroup:          c.isGroup,
 		CallID:           callID,
 	})
+}
+
+// recordPlacedCall puts a voice call placed from Photon in its chat, as no
+// event of WhatsApp's reports one: once it's answered, or when it ends
+// without that.
+func (b *Bridge) recordPlacedCall(callID, chat string, placedAt time.Time, outcome callOutcome) {
+	jid, err := types.ParseJID(chat)
+	if err != nil {
+		return
+	}
+	c := &pendingCall{chatJID: chat, senderJID: b.client.Store.ID.ToNonAD().String(), chatName: b.callChatName(jid, jid), ts: placedAt.Unix(), placed: true}
+	if b.recordCall(callID, c, outcome) {
+		b.BroadcastEvent("message_updated", MessageUpdatedEvent{ConversationJID: chat, MessageID: callRowID(callID)})
+	}
 }
 
 // recordCall writes the call's row in its chat. Insert-or-ignore on the call

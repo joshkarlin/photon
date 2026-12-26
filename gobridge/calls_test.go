@@ -448,3 +448,46 @@ func TestCall_offerAlreadyOver(t *testing.T) {
 		t.Errorf("call_missed sent %d times, want 1", n)
 	}
 }
+
+// A call placed from Photon goes in its chat, as the user's own: answered
+// once, or as it ended without an answer.
+func TestRecordPlacedCall(t *testing.T) {
+	b := newFKClientBridge(t)
+	log := captureEvents(b)
+	at := time.Unix(1_700_000_000, 0)
+	chat := alice.String()
+
+	b.recordPlacedCall("P1", chat, at, callAnswered)
+	b.recordPlacedCall("P1", chat, at, unansweredOutcome("hangup")) // as it ends
+	b.recordPlacedCall("P2", chat, at, unansweredOutcome("rejected"))
+	b.recordPlacedCall("P3", chat, at, unansweredOutcome("server:404"))
+
+	for id, want := range map[string]string{"P1": "Voice call", "P2": "Unanswered voice call", "P3": "Failed voice call"} {
+		if got := textBody(t, b, callRowID(id)); got != want {
+			t.Errorf("%s = %q, want %q", id, got, want)
+		}
+	}
+	if n := rowCount(t, b, `SELECT COUNT(*) FROM messages WHERE is_from_me = 1 AND timestamp = ? AND sender_jid = ?`, at.Unix(), ownJID.String()); n != 3 {
+		t.Errorf("%d rows are the user's own, want 3", n)
+	}
+	if n := rowCount(t, b, `SELECT unread_count FROM conversations WHERE jid = ?`, chat); n != 0 {
+		t.Errorf("unread = %d", n)
+	}
+	if got := log.ofType("message_updated"); len(got) != 3 {
+		t.Errorf("message_updated = %v, want one per call", got)
+	}
+}
+
+// The phone logs a call the user placed and nobody answered as missed, which
+// it wasn't by the user.
+func TestCallLog_ofAPlacedCall(t *testing.T) {
+	b := newFKClientBridge(t)
+	evt := messageEvent(alice, ownJID, "L1", 1_700_000_000, &waE2E.Message{
+		CallLogMesssage: &waE2E.CallLogMessage{CallOutcome: waE2E.CallLogMessage_MISSED.Enum()},
+	})
+	evt.Info.IsFromMe = true
+	b.HandleEvent(evt)
+	if got := textBody(t, b, callRowID("L1")); got != "Unanswered voice call" {
+		t.Errorf("logged as %q", got)
+	}
+}

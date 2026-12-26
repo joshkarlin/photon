@@ -34,6 +34,14 @@ SK3, SK1 and SK2. CP1 to CP3 (rc.2). SU1, then LK1 to LK7, on a copy of Photon t
 
 ## v0.8.1
 
+### Calls placed from Photon (rc.4)
+
+#### PC1. A call you place shows in the chat
+- **Was:** a WhatsApp call placed from Photon left nothing in the thread.
+- **Do:** from a WhatsApp chat in Photon, place three calls: one the other person answers, one they decline, and one you end while it rings. Look at the chat during the first call and after each.
+- **Expect:** the first shows "Voice call" as soon as it's answered, with the time you placed it, and stays that after it ends. The other two show "Unanswered voice call" as they end. There's one line per call, none counts as unread, and the chat moves to the top of the list. Tapping one calls back.
+- **Logs:** `Voice: call … ended (…)` (`GoBridge`). A second line for the same call would mean the phone's own log entry has a different id: note its `Call log message …`.
+
 ### Stickers (rc.3, and pairs after it)
 
 #### SK1. A Signal sticker shows in the chat

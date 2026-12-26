@@ -9,8 +9,10 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/purpshell/meowcaller"
 	"github.com/purpshell/meowcaller/signaling"
@@ -69,7 +71,7 @@ func (b *Bridge) setupVoice() {
 
 func (v *voiceCalls) onIncoming(call *meowcaller.Call) {
 	chat := v.b.resolveLIDJID(call.Peer().ToNonAD()).String()
-	v.track(call, chat)
+	v.track(call, chat, time.Time{})
 	if _, group := call.GroupState(); group || call.IsVideo() {
 		// Photon can't answer it; it only rings (handleCallEvent).
 		v.b.log.Infof("Voice: call %s from %s isn't answerable here (video or group)", call.ID(), redact(chat))
@@ -80,8 +82,9 @@ func (v *voiceCalls) onIncoming(call *meowcaller.Call) {
 	v.emitState(call.ID(), chat, meowcaller.CallPhaseRinging, "")
 }
 
-// track follows a call's phases to Kotlin until it ends.
-func (v *voiceCalls) track(call *meowcaller.Call, chat string) *voiceCall {
+// track follows a call's phases to Kotlin until it ends. placedAt is when the
+// user placed it, zero for an incoming call.
+func (v *voiceCalls) track(call *meowcaller.Call, chat string, placedAt time.Time) *voiceCall {
 	vc := &voiceCall{call: call, chat: chat, mic: newMicSource()}
 	v.mu.Lock()
 	v.calls[call.ID()] = vc
@@ -100,6 +103,10 @@ func (v *voiceCalls) track(call *meowcaller.Call, chat string) *voiceCall {
 	call.OnEnd(func(reason string) {
 		v.forget(call.ID())
 		v.b.log.Infof("Voice: call %s ended (%s)", call.ID(), reason)
+		if !placedAt.IsZero() {
+			// Answered, it has its row already, which this leaves alone.
+			v.b.recordPlacedCall(call.ID(), chat, placedAt, unansweredOutcome(reason))
+		}
 		v.emitState(call.ID(), chat, meowcaller.CallPhaseEnded, reason)
 	})
 	return vc
@@ -238,20 +245,33 @@ func (v *voiceCalls) place(ctx context.Context, jid string) (string, error) {
 	if !v.b.client.IsLoggedIn() {
 		return "", errors.New("WhatsApp is not connected")
 	}
+	placedAt := time.Now()
 	call, err := v.caller.Call(ctx, target.String())
 	if err != nil {
 		return "", err
 	}
 	chat := v.b.resolveLIDJID(target).String()
-	vc := v.track(call, chat)
+	// The row goes in as the call is answered, else as it ends.
+	call.OnPeerAccept(func() { v.b.recordPlacedCall(call.ID(), chat, placedAt, callAnswered) })
+	vc := v.track(call, chat, placedAt)
 	if call.State() == meowcaller.CallPhaseEnded {
 		// It ended before track could hear it.
 		v.forget(call.ID())
+		v.b.recordPlacedCall(call.ID(), chat, placedAt, callFailed)
 		return "", errors.New("the call couldn't be connected")
 	}
 	v.attachAudio(vc)
 	v.emitState(call.ID(), chat, call.State(), "")
 	return call.ID(), nil
+}
+
+// unansweredOutcome is how a placed call that nobody picked up ended:
+// refused by WhatsApp's server, or rung out, declined or hung up.
+func unansweredOutcome(reason string) callOutcome {
+	if strings.HasPrefix(reason, "server:") {
+		return callFailed
+	}
+	return callUnanswered
 }
 
 // mic queues a frame of the app's mic audio for a call. Unknown calls (one

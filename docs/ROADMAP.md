@@ -13,7 +13,7 @@ Out of scope on purpose: setting a chat's disappearing-messages timer (Photon fo
   - Use the phone's own DNS for WhatsApp, not 8.8.8.8.
   - Don't let a replaced WhatsApp stream stop reconnecting until Settings › Reconnect.
 - **Old WhatsApp media (S–M).** Ask the phone to re-upload media whose copy on WhatsApp's servers has expired.
-- **WhatsApp calls, the rest.** A call row for calls placed from Photon. Later: Android's calling framework (ConnectionService) for Bluetooth headsets, video calls, group calls.
+- **WhatsApp calls, the rest.** Android's calling framework (ConnectionService) for Bluetooth headsets, video calls, group calls.
 - **Signal calls (research).** Whether RingRTC can run in Photon, and what it costs.
 
 ## Later

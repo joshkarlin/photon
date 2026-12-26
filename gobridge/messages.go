@@ -314,6 +314,9 @@ func (a author) sqlClause() (string, []interface{}) {
 func (b *Bridge) buildMessageRow(msg *waE2E.Message, id, convJID, senderJID string, ts int64, isFromMe bool, status string) *MessageRow {
 	contentType, textBody, _ := extractContent(msg)
 	textBody = b.resolveMentions(msg, convJID, textBody)
+	if contentType == "call" && isFromMe {
+		textBody = placedCallText(textBody)
+	}
 	rawProto, _ := proto.Marshal(withoutQuote(msg))
 
 	var replyToID sql.NullString
