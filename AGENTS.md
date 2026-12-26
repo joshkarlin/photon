@@ -406,7 +406,7 @@ A group shows its subject, else `WhatsApp group` / `Signal group`. Raw JIDs, LID
 
 Two files track problems. Keep both accurate.
 
-- **`README.md` → Known issues** lists open bugs and by-design limitations only, one line each: a bold title and one sentence giving the symptom or limitation and its current state. Group entries under Bugs (including inconsistencies) and Limitations.
+- **`README.md` → Known issues** lists only what a user will meet, in their words: bugs that exist now, and limits, one line each with a bold title. No internals, nothing seen once that may be fixed, nothing about versions a new user never had. Limitations are grouped Everywhere, WhatsApp, Signal and SMS. Internal loose ends go in `docs/ROADMAP.md`.
 - **`docs/VERIFY.md`** lists fixes that are implemented but not yet confirmed on the LP3.
   - It's grouped by release (the current one with a short "Start here" list of its riskiest checks), then by area. Each release candidate of the version in progress keeps its own section. Earlier versions' entries sit under Earlier fixes.
   - Each check has an id (A1, W3, …), the steps (**Do**), the expected result (**Expect**), and any useful `adb logcat` lines, DB queries and caveats such as "needs a re-pair".
@@ -415,11 +415,12 @@ Two files track problems. Keep both accurate.
 
 Other docs, each with one job:
 
-- **`README.md`** is written for someone deciding whether to install Photon (BrightMarket shows it, and reads its first 2,500 characters): what it is, install, set up, privacy, how to use it, Known issues. Build and architecture notes don't go there.
+- **`README.md`** is written for someone deciding whether to install Photon (BrightMarket shows it, and reads its first 2,500 characters): what it is, the risks, install, set up, the basics of using it, privacy, Known issues, help, and thanks to the main libraries with their donation links. Settings and thread details go in the guide; build and architecture notes don't go in either.
+- **`docs/GUIDE.md`**: the user's reference: every kind of message, action and setting. Update it with any change to them.
 - **`docs/OBTAINIUM.md`**: installing and updating with Obtainium, from a phone without it. The README keeps only the address and a link.
 - **`CHANGELOG.md`**: user-visible changes per release, with anything to do after updating. Add a line with each such change. Release candidates aren't listed.
 - **`PRIVACY.md`**: what Photon connects to and stores. Keep it and `PRIVACY_TEXT` (`AboutSettings.kt`) true together: a new host, permission or stored thing changes both.
-- **`THIRD_PARTY_NOTICES.md`**: what the APK bundles or downloads, with versions and licences. Update it, `THIRD_PARTY_LICENCES` (`AboutSettings.kt`) and the README's License section when a dependency is added, removed or bumped.
+- **`THIRD_PARTY_NOTICES.md`**: what the APK bundles or downloads, with versions and licences. Update it, `THIRD_PARTY_LICENCES` (`AboutSettings.kt`) and the README's Thanks section when a dependency is added, removed or bumped.
 - **`CONTRIBUTING.md`**: reporting a problem, building, tests, how the code is put together.
 - **`docs/ROADMAP.md`**: the one list of what's planned and what's out of scope.
 - **`docs/icon.png` and `docs/screenshots/`**: the store listing's icon and screenshots.

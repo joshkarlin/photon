@@ -22,6 +22,7 @@ Out of scope on purpose: setting a chat's disappearing-messages timer (Photon fo
   - Download a long Signal message's full text.
   - Follow WhatsApp's "disappear after read" timers.
   - Stop storing a sent transcript's profile key (yours) as the recipient's.
+  - Check each device's result when a sent message is synced to your other devices. A failure that doesn't throw goes unnoticed, so the message can be missing there.
   - Test that a group transcript with no rows reads nothing, and that one leaves an unknown timer unknown. Test version 0 on media sends and retries.
   - Compare the transcript read cutoff against receive time, as Signal-Android does, not the sender's timestamp.
 - **Polls (M per platform).** Both libraries support them. Both platforms show a poll as text for now.

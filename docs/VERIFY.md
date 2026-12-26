@@ -434,7 +434,7 @@ Throwaway chats only, with yourself or a willing contact.
   - Tapping does nothing, and long-press offers only Delete. Nothing downloads: no thumbnail, no viewer, no Save.
   - `GoBridge` logs `Message <id> in <chat> couldn't be decrypted (unavailable=true, type "view_once"); stored as view_once`.
   - Opening it on the primary clears the Signal row's badge and notification (`Sync message kinds: viewOnceOpen`).
-- **Caveats:** Signal view-once media received before 0.5.0 stays an ordinary photo (see README Limitations).
+- **Caveats:** Signal view-once media received before 0.5.0 stays an ordinary photo.
 
 ##### V2. A WhatsApp message the phone resends replaces its placeholder
 - **Do:** when a `[ waiting for this message · open on your phone ]` row appears (a message this device couldn't decrypt, common after a re-pair or when a contact reinstalls), leave the phone online and wait. Long-press the row while it's there.
@@ -528,7 +528,7 @@ Throwaway chats only, with yourself or a willing contact.
   2. The page lists archived chats from every platform, with platform icons, under Back and an "Archived" title (or "no archived chats"). Back returns to Settings.
   3. With the setting off, the message brings the chat back (`Chat <chat> unarchived by a new message`). With it on, the chat stays archived, but still counts unread and notifies.
   4. The unmuted Signal chat comes back. The muted one stays archived and silent.
-- **Caveats:** Photon can't archive or unarchive a chat itself. WhatsApp's "Keep chats archived" counts as on until WhatsApp syncs it (see README Limitations).
+- **Caveats:** Photon can't archive or unarchive a chat itself. WhatsApp's "Keep chats archived" counts as on until WhatsApp syncs it.
 
 ### v0.4.0-rc.2
 
@@ -683,7 +683,7 @@ Send only to yourself or a willing contact.
   - Photon's thread shows `[ document: <name> ]`, with no caption.
   - The other phone receives the document under its real file name, on WhatsApp and on Signal.
   - The retried document keeps its name, in Photon and on the other phone.
-- **Caveats:** a received Signal document still shows no name (see README Limitations).
+- **Caveats:** a received Signal document still shows no name.
 
 #### Message actions
 
@@ -1205,11 +1205,11 @@ Fixes from releases before v0.4.0-rc.1 that still await confirmation.
 
 #### Signal
 
-##### Send results not fully checked *(partial, open in README)*
+##### Send results not fully checked *(partial, open in the roadmap)*
 - **Was:** sends ignored the library's per-recipient results, so identity failures and other failures could show as sent.
 - **Changed:** DM sends check `SendMessageResult.isSuccess`, including identity failures, and mark the message failed when it's false. Group sends log each recipient that failed, and only fail the message when every recipient fails.
 - **Verify:** send a DM to a contact whose verified safety number has changed, before accepting the change. The message shows `failed · tap to retry`, not sent. For groups, logcat `Group send had failures (n/m): …` lists who failed and why.
-- **Still open:** the sent transcript to your own devices doesn't check per-device results (see README).
+- **Still open:** the sent transcript to your own devices doesn't check per-device results (see the roadmap).
 
 ##### Group name shows a base64 id
 - **Was:** every reconnect and contact sync overwrote group titles with null, so groups showed their base64 id instead.
