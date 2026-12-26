@@ -160,7 +160,7 @@ internal fun ChatScreen(
             existingPath = media.mediaUrl,
             // A document's text is its file name, on every platform that keeps one.
             fileName = media.textBody.takeIf { media.contentType == "document" },
-            onDownloadMedia = backend::downloadMedia,
+            onDownloadMedia = { id -> backend.downloadMedia(id).also { stickers?.retry(id) } },
             onDismiss = { viewingMedia = null },
         )
     }

@@ -1,5 +1,6 @@
 package app.photon.ui.shared.components
 
+import android.util.Log
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -39,10 +40,16 @@ class Stickers(private val download: suspend (messageId: String) -> String?) {
     /** Tries every sticker again: the platform has reconnected. */
     fun retry() = failed.clear()
 
+    /** Tries one again: opening it downloaded it. */
+    fun retry(messageId: String) {
+        failed.remove(messageId)
+    }
+
     internal suspend fun fetch(msg: Message): File? {
         val file = try {
             download(msg.id)?.let(::File)
-        } catch (_: ChatBackendException) {
+        } catch (e: ChatBackendException) {
+            Log.w(TAG, "A sticker couldn't be fetched: ${e.message}")
             null
         }
         if (file == null) cantShow(msg)
@@ -75,12 +82,18 @@ internal fun StickerImage(msg: Message, stickers: Stickers, modifier: Modifier =
                 contentDescription = "Sticker",
                 contentScale = ContentScale.Fit,
                 alignment = if (msg.isFromMe) Alignment.CenterEnd else Alignment.CenterStart,
-                onError = { stickers.cantShow(msg) },
+                onError = {
+                    // The kind of error only: its text can name the file, and so the sender.
+                    Log.w(TAG, "A sticker (${msg.mediaMime}) couldn't be drawn: ${it.result.throwable.javaClass.simpleName}")
+                    stickers.cantShow(msg)
+                },
                 modifier = Modifier.fillMaxSize(),
             )
         }
     }
 }
+
+private const val TAG = "Stickers"
 
 /** WhatsApp's animated Lottie stickers. */
 private const val LOTTIE_STICKER = "application/was"

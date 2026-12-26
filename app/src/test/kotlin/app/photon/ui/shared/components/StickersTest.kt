@@ -102,6 +102,21 @@ class StickersTest {
         assertEquals(0, labels())
     }
 
+    /** Opening one that failed downloads it, so it shows on the way back. */
+    @Test
+    fun openingOneShowsItInTheChat() {
+        var file: File? = null
+        val stickers = stickers { file?.path }
+        show(sticker(), stickers)
+        rule.waitUntil(5_000) { labels() == 1 }
+        file = image()
+        stickers.retry("another")
+        rule.waitForIdle()
+        assertEquals(1, labels())
+        stickers.retry("s")
+        rule.waitUntil(5_000) { images() == 1 }
+    }
+
     /** The bridge or receiver finished its own download after the chat's failed. */
     @Test
     fun aFileTurningUpReplacesTheLabel() {
