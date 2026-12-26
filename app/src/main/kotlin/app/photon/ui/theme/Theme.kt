@@ -72,6 +72,9 @@ object PhotonGrid {
     /** The square a sticker is drawn in, about a quarter of the screen's width. */
     const val STICKER_SIZE = 7f
 
+    /** Space between two stickers side by side. */
+    const val STICKER_GAP = 0.5f
+
     /** Space above the first message of a burst. */
     const val BURST_GAP = 1f
 

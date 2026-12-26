@@ -11,13 +11,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +46,7 @@ import app.photon.ui.shared.components.MessageActions
 import app.photon.ui.shared.components.MessageInputBar
 import app.photon.ui.shared.components.MessageRow
 import app.photon.ui.shared.components.PastedMediaPage
+import app.photon.ui.shared.components.StickerPairRow
 import app.photon.ui.shared.components.Stickers
 import app.photon.ui.shared.components.SwipeToReply
 import app.photon.ui.shared.components.SystemRow
@@ -58,7 +60,7 @@ import app.photon.ui.shared.components.messageActions
 import app.photon.ui.shared.components.quoteLabel
 import app.photon.ui.shared.components.rememberMediaInput
 import app.photon.ui.shared.components.rememberPaste
-import app.photon.ui.shared.components.startsBurst
+import app.photon.ui.shared.components.threadRows
 import app.photon.ui.theme.PhotonGrid
 import com.thelightphone.sdk.ui.LightIcon
 import com.thelightphone.sdk.ui.LightBarButton
@@ -302,8 +304,20 @@ internal fun ChatThread(
 
             headerContent?.invoke()
 
-            // Messages arrive newest-first; reverseLayout puts the newest at
-            // the bottom, so the message drawn above index i is i + 1.
+            // One row per message, or two stickers side by side. Messages
+            // arrive newest-first; reverseLayout puts the newest at the bottom.
+            val rows by remember(messages, stickers) {
+                derivedStateOf { threadRows(messages) { stickers?.canShow(it) == true } }
+            }
+            // A full-screen menu: the keyboard goes, as for any page.
+            fun longPress(msg: Message): (() -> Unit)? = if (messageActions(msg, actionSupport).isEmpty()) null else {
+                {
+                    dismissKeyboard()
+                    actionsForId = msg.id
+                }
+            }
+            // Swiping replies wherever the menu would offer Reply.
+            fun canReply(msg: Message) = MessageAction.REPLY in messageActions(msg, actionSupport)
             LazyColumn(
                 modifier = Modifier
                     .weight(1f)
@@ -317,29 +331,35 @@ internal fun ChatThread(
                     bottom = 0.5f.gridUnitsAsDp(),
                 ),
             ) {
-                itemsIndexed(messages, key = { _, msg -> msg.id }) { index, msg ->
-                    val burstStart = startsBurst(msg, messages.getOrNull(index + 1))
-                    val gap = if (burstStart) PhotonGrid.BURST_GAP else PhotonGrid.IN_BURST_GAP
-                    val actions = messageActions(msg, actionSupport)
+                items(rows, key = { it.first.id }) { row ->
+                    val msg = row.first
+                    val gap = if (row.startsBurst) PhotonGrid.BURST_GAP else PhotonGrid.IN_BURST_GAP
                     Box(modifier = Modifier.padding(top = gap.gridUnitsAsDp())) {
+                        if (row.second != null && stickers != null) {
+                            StickerPairRow(
+                                first = msg,
+                                second = row.second,
+                                startsBurst = row.startsBurst,
+                                stickers = stickers,
+                                senderName = senderName(msg),
+                                canReply = ::canReply,
+                                onReply = ::reply,
+                                onMediaTap = { onMediaTap?.invoke(it) },
+                                onLongPress = ::longPress,
+                            )
+                            return@Box
+                        }
                         MessageItem(
                             msg = msg,
-                            startsBurst = burstStart,
+                            startsBurst = row.startsBurst,
                             senderName = senderName,
-                            // Swiping replies wherever the menu would offer Reply.
-                            canReply = MessageAction.REPLY in actions,
+                            canReply = canReply(msg),
                             onReply = { reply(msg) },
                             onMediaTap = { onMediaTap?.invoke(msg) },
-                            // A full-screen menu: the keyboard goes, as for any page.
-                            onLongPress = if (actions.isEmpty()) null else {
-                                {
-                                    dismissKeyboard()
-                                    actionsForId = msg.id
-                                }
-                            },
+                            onLongPress = longPress(msg),
                             onReplyPreviewTap = msg.replyToPreview?.let { quoted ->
                                 {
-                                    val idx = messages.indexOfFirst { it.id == quoted.id }
+                                    val idx = rows.indexOfFirst { quoted.id == it.first.id || quoted.id == it.second?.id }
                                     if (idx >= 0) {
                                         scrollScope.launch { listState.animateScrollToItem(idx) }
                                     }

@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -77,6 +79,29 @@ internal fun startsBurst(msg: Message, previous: Message?): Boolean = when {
     msg.isFromMe != previous.isFromMe -> true
     !msg.isFromMe && msg.senderJid != previous.senderJid -> true
     else -> msg.timestamp - previous.timestamp > BURST_GAP_SECONDS
+}
+
+/** A row of the thread: a message, or two stickers side by side, [first] on the left. */
+internal data class ThreadRow(val first: Message, val second: Message? = null, val startsBurst: Boolean)
+
+/**
+ * [messages] (newest first) as the thread's rows, newest first. Stickers sent
+ * one after the other in a burst go two to a row, as on WhatsApp, paired from
+ * the oldest so that a new one doesn't move those already there. One that
+ * replies to something keeps a row of its own, under its quote.
+ * [showsSticker]: whether a message is a sticker that can be drawn.
+ */
+internal fun threadRows(messages: List<Message>, showsSticker: (Message) -> Boolean): List<ThreadRow> {
+    fun pairs(msg: Message) = msg.replyToPreview == null && showsSticker(msg)
+    val rows = ArrayList<ThreadRow>(messages.size)
+    var i = messages.lastIndex
+    while (i >= 0) {
+        val msg = messages[i]
+        val next = messages.getOrNull(i - 1)?.takeIf { !startsBurst(it, msg) && pairs(msg) && pairs(it) }
+        rows += ThreadRow(msg, next, startsBurst(msg, messages.getOrNull(i + 1)))
+        i -= if (next == null) 1 else 2
+    }
+    return rows.asReversed()
 }
 
 internal fun formatContent(msg: Message): String {
@@ -363,6 +388,15 @@ fun ReplyQuoteLine(
     )
 }
 
+/** The line above a burst: its time, after the sender's name in a group ([showName]). */
+@Composable
+private fun BurstHeader(msg: Message, senderName: String?, showName: Boolean) {
+    Row(horizontalArrangement = Arrangement.spacedBy(0.75f.gridUnitsAsDp())) {
+        if (showName) SenderLabel(senderName.orEmpty())
+        MessageTimestamp(msg, lighten = senderName != null)
+    }
+}
+
 // ─── Rows ───────────────────────────────────────────────────────
 
 /**
@@ -451,10 +485,7 @@ fun MessageRow(
         horizontalAlignment = if (fromMe) Alignment.End else Alignment.Start,
     ) {
         if (startsBurst || revealed) {
-            Row(horizontalArrangement = Arrangement.spacedBy(0.75f.gridUnitsAsDp())) {
-                if (showName) SenderLabel(senderName.orEmpty())
-                MessageTimestamp(msg, lighten = senderName != null)
-            }
+            BurstHeader(msg, senderName, showName)
         }
         msg.replyToPreview?.let { quoted ->
             ReplyQuoteLine(
@@ -475,5 +506,51 @@ fun MessageRow(
             )
         }
         MessageMeta(msg, revealed = revealed, onRetry = onRetry)
+    }
+}
+
+/**
+ * Two stickers sent one after the other, side by side ([threadRows]) on their
+ * sender's side. Each is still its own message: a tap, a long-press, a swipe
+ * and its reactions are its own.
+ */
+@Composable
+internal fun StickerPairRow(
+    first: Message,
+    second: Message,
+    startsBurst: Boolean,
+    stickers: Stickers,
+    senderName: String?,
+    canReply: (Message) -> Boolean,
+    onReply: (Message) -> Unit,
+    onMediaTap: (Message) -> Unit,
+    onLongPress: (Message) -> (() -> Unit)?,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = if (first.isFromMe) Alignment.End else Alignment.Start,
+    ) {
+        if (startsBurst) BurstHeader(first, senderName, showName = senderName != null && !first.isFromMe)
+        Row(horizontalArrangement = Arrangement.spacedBy(PhotonGrid.STICKER_GAP.gridUnitsAsDp())) {
+            for (msg in listOf(first, second)) {
+                key(msg.id) {
+                    SwipeToReply(
+                        enabled = canReply(msg),
+                        onReply = { onReply(msg) },
+                        modifier = Modifier.width(PhotonGrid.STICKER_SIZE.gridUnitsAsDp()),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .lightCombinedClickable(onClick = { onMediaTap(msg) }, onLongClick = onLongPress(msg)),
+                            horizontalAlignment = if (msg.isFromMe) Alignment.End else Alignment.Start,
+                        ) {
+                            StickerImage(msg, stickers)
+                            MessageMeta(msg, revealed = false, onRetry = null)
+                        }
+                    }
+                }
+            }
+        }
     }
 }

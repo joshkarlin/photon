@@ -6,11 +6,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeRight
 import app.photon.chat.ChatBackendException
 import app.photon.data.model.Message
 import app.photon.ui.RegisterComposeHostActivity
@@ -26,6 +29,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** Stickers in the thread: drawn in place, or "[ sticker ]" when they can't be. */
 @RunWith(RobolectricTestRunner::class)
@@ -146,5 +150,34 @@ class StickersTest {
     fun withoutStickersItIsTheLabel() {
         show(sticker(image()), null)
         assertEquals(0 to 1, images() to labels())
+    }
+
+    /** Two in a row are still two messages. */
+    @Test
+    fun aPairKeepsEachStickerItsOwn() {
+        val file = image()
+        val (a, b) = listOf("a", "b").map { sticker(file).copy(id = it) }
+        val events = mutableListOf<String>()
+        rule.setContent {
+            PhotonTheme {
+                StickerPairRow(
+                    a, b, startsBurst = true, stickers = stickers { null }, senderName = "Mum",
+                    canReply = { true }, onReply = { events += "reply ${it.id}" }, onMediaTap = { events += "open ${it.id}" },
+                    onLongPress = { { events += "menu ${it.id}" } },
+                )
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText("Mum").assertExists()
+        val drawn = rule.onAllNodesWithContentDescription("Sticker")
+        val (left, right) = drawn.fetchSemanticsNodes().map { it.boundsInRoot }
+        assertEquals(left.top, right.top)
+        assertTrue(left.right < right.left)
+        drawn[0].performClick()
+        drawn[1].performClick()
+        drawn[1].performTouchInput { longClick() }
+        drawn[1].performTouchInput { swipeRight(startX = 5f, endX = width - 1f) }
+        rule.waitForIdle()
+        assertEquals(listOf("open a", "open b", "menu b", "reply b"), events)
     }
 }

@@ -36,6 +36,43 @@ class MessageLayoutsTest {
         assertTrue(startsBurst(message(fromMe = true, timestamp = first.timestamp + 60), first))
     }
 
+    /** The thread's rows, oldest first, as ids; [oldestFirst] is in the order it was sent. */
+    private fun rows(oldestFirst: List<Message>, showsSticker: (Message) -> Boolean = { it.contentType == "sticker" }) =
+        threadRows(oldestFirst.reversed(), showsSticker).reversed().map { listOfNotNull(it.first.id, it.second?.id).joinToString("+") }
+
+    private fun stickers(vararg ids: String, fromMe: Boolean = false) =
+        ids.mapIndexed { i, id -> message(id = id, contentType = "sticker", body = null, fromMe = fromMe, timestamp = 1_000_000L + i) }
+
+    @Test
+    fun consecutiveStickersGoTwoToARow() {
+        assertEquals(listOf("a"), rows(stickers("a")))
+        assertEquals(listOf("a+b"), rows(stickers("a", "b")))
+        // The odd one out is the newest, so those above stay where they were.
+        assertEquals(listOf("a+b", "c"), rows(stickers("a", "b", "c")))
+        assertEquals(listOf("a+b", "c+d"), rows(stickers("a", "b", "c", "d")))
+        assertEquals(emptyList(), rows(emptyList()))
+    }
+
+    @Test
+    fun onlyStickersOfOneBurstPair() {
+        val (a, b) = stickers("a", "b")
+        assertEquals(listOf("a", "x", "b"), rows(listOf(a, message(id = "x", timestamp = 1_000_001L), b)))
+        assertEquals(listOf("a", "b"), rows(listOf(a, b.copy(isFromMe = true))))
+        assertEquals(listOf("a", "b"), rows(listOf(a, b.copy(senderJid = "bob@s.whatsapp.net"))))
+        assertEquals(listOf("a", "b"), rows(listOf(a, b.copy(timestamp = a.timestamp + BURST_GAP_SECONDS + 1))))
+        // A reply sits under its quote.
+        assertEquals(listOf("a", "b"), rows(listOf(a, b.copy(replyToPreview = message(id = "q")))))
+        assertEquals(listOf("a", "b"), rows(listOf(a.copy(replyToPreview = message(id = "q")), b)))
+        // One that can't be drawn is a line of text.
+        assertEquals(listOf("a", "b+c"), rows(stickers("a", "b", "c")) { it.id != "a" })
+    }
+
+    @Test
+    fun aRowStartsABurstWhereItsFirstMessageDoes() {
+        val rows = threadRows((listOf(message(id = "x", fromMe = true)) + stickers("a", "b", "c")).reversed()) { it.contentType == "sticker" }
+        assertEquals(listOf("c" to false, "a" to true, "x" to true), rows.map { it.first.id to it.startsBurst })
+    }
+
     @Test
     fun ownMessagesStayInOneBurstWhateverTheSenderJid() {
         val mine = message(fromMe = true, sender = "me:1@s.whatsapp.net")

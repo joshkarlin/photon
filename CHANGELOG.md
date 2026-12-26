@@ -11,7 +11,7 @@ No re-pair is needed.
 - With the Light keyboard, a Paste button shows when there's something to paste. Pasting a photo or video shows it first, with Send. It's in Attach (+) too.
 
 **Stickers**
-- WhatsApp and Signal stickers show in the chat, in colour, instead of "[ sticker ]". They don't move, and WhatsApp's Lottie animations still read "[ sticker ]", as do Signal stickers received before this version.
+- WhatsApp and Signal stickers show in the chat, in colour, instead of "[ sticker ]", two to a line when several are sent in a row. They don't move, and WhatsApp's Lottie animations still read "[ sticker ]", as do Signal stickers received before this version.
 
 **Setup**
 - A new install opens on one setup page: tap WhatsApp, Signal or SMS to add it, or skip.
