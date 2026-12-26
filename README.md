@@ -71,20 +71,11 @@ The full statement is in [PRIVACY.md](PRIVACY.md).
 
 ## Known issues
 
-Open bugs, and limits you're likely to meet. Where there's a plan to fix one, it's in the [roadmap](docs/ROADMAP.md).
-
-### Bugs
-
-- **A WhatsApp message sent at the wrong moment is lost**: if Photon's WhatsApp connection is restarting as you send, it says "Send failed" and the text isn't kept to retry.
-- **WhatsApp can stay disconnected**: after some errors from WhatsApp, Photon stops reconnecting until you tap Settings › WhatsApp › Reconnect, and the chat screens don't say so.
-- **A Signal contact can lose their name**: after you reply to someone from your main phone, they can show as their number in Photon until they next message you. Saving them as an LP3 contact avoids it.
-
-### Limitations
+There are no known bugs open. These are the limits you're likely to meet; where there's a plan to lift one, it's in the [roadmap](docs/ROADMAP.md).
 
 Everywhere:
 
 - **A new message doesn't appear on screen by itself**: LightOS doesn't show other apps' notifications. Photon can sound or vibrate, and you open it to read the message.
-- **No connection status in a chat**: while a platform reconnects, the chat doesn't say so, and a send fails after up to 30 seconds.
 - **Not yet built**: editing a sent message, searching messages, voting in polls (a poll shows as text) and sending your location.
 - **Groups can't be created or managed**: Photon sends and receives in the groups you're already in.
 - **Mutes, archives and disappearing-message timers can't be changed in Photon**: it follows what you set on your main phone.
@@ -94,7 +85,7 @@ Everywhere:
 - **Photon can't take photos**: take one with the LP3's Camera, then attach it.
 - **Animated stickers don't move**, and some WhatsApp ones show only as "[ sticker ]".
 - **Dictation is English only**, and isn't available with Compose: Inline and Keyboard: System together.
-- **Voice notes and Signal videos are lightly tested**: both are built, but sending them hasn't been checked thoroughly on a phone.
+- **Signal videos are lightly tested**: sending one hasn't been checked thoroughly on a phone.
 
 WhatsApp:
 

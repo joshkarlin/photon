@@ -162,7 +162,7 @@ func (b *Bridge) UploadAndSend(ctx context.Context, p SendMediaPayload) (string,
 	}
 	contentType, mediaType := mediaKind(p.MimeType)
 	return b.sendFile(ctx, target, outgoingFile{
-		id: b.client.GenerateMessageID(), path: p.FilePath, contentType: contentType, mediaType: mediaType,
+		id: b.outgoingID(p.MessageID), path: p.FilePath, contentType: contentType, mediaType: mediaType,
 		mime: p.MimeType, text: mediaText{Caption: p.Caption, FileName: p.FileName}, replyToID: p.ReplyToID,
 	})
 }
@@ -339,6 +339,11 @@ func buildMediaMessage(resp whatsmeow.UploadResponse, mimeType string, text medi
 		if strings.Contains(mimeType, "ogg") {
 			audioMime = &oggMime
 		}
+		var seconds *uint32
+		var waveform []byte
+		if note, err := readVoiceNote(data); err == nil {
+			seconds, waveform = &note.seconds, note.waveform
+		}
 		return &waE2E.Message{
 			AudioMessage: &waE2E.AudioMessage{
 				URL:           &resp.URL,
@@ -349,6 +354,8 @@ func buildMediaMessage(resp whatsmeow.UploadResponse, mimeType string, text medi
 				FileLength:    ptrUint64(uint64(len(data))),
 				Mimetype:      audioMime,
 				PTT:           &ptt,
+				Seconds:       seconds,
+				Waveform:      waveform,
 				ContextInfo:   ctx,
 			},
 		}

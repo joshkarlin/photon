@@ -174,6 +174,24 @@ fun SignalMessageDatabase.updateContactProfileKey(jid: String, profileKey: ByteA
     )
 }
 
+/**
+ * A contact's profile as the primary's storage record has it: the key
+ * replaces the stored one, and the name (which a profile fetch keeps
+ * fresher) only fills in a missing one.
+ */
+fun SignalMessageDatabase.updateContactFromStorage(jid: String, profileKey: ByteArray?, profileName: String?) {
+    if (profileKey == null && profileName == null) return
+    writableDatabase.execSQL(
+        """
+        INSERT INTO contacts (jid, profile_key, profile_name, updated_at) VALUES (?, ?, ?, ?)
+        ON CONFLICT(jid) DO UPDATE SET
+            profile_key = COALESCE(excluded.profile_key, contacts.profile_key),
+            profile_name = COALESCE(NULLIF(contacts.profile_name, ''), excluded.profile_name)
+        """,
+        arrayOf<Any?>(jid, profileKey, profileName, System.currentTimeMillis()),
+    )
+}
+
 fun SignalMessageDatabase.updateContactProfileName(jid: String, profileName: String) {
     writableDatabase.execSQL(
         """

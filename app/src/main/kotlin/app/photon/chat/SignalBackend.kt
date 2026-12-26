@@ -18,13 +18,13 @@ import kotlinx.coroutines.withContext
  * Signal through the in-process library. Its sends report whether they went
  * out rather than throwing; one that didn't becomes a [ChatBackendException].
  *
- * @param receiverState the receiver's connection state
+ * @param connectionState the receiver's connection state
  * @param identityStore whose changed safety numbers the chat header shows
  * @param downloadAttachment the receiver's attachment download
  */
 class SignalBackend(
     private val repository: SignalRepository,
-    receiverState: StateFlow<String>,
+    override val connectionState: StateFlow<String>,
     private val identityStore: PhotonIdentityKeyStore,
     private val downloadAttachment: (messageId: String) -> String?,
 ) : ChatBackend {
@@ -57,6 +57,8 @@ class SignalBackend(
     override suspend fun sendText(jid: String, text: String, replyToId: String?) {
         succeed("Message not sent") { repository.sendMessage(jid, text, replyToId) }
     }
+
+    override val voiceNoteFormat = VoiceNoteFormat.AAC
 
     override suspend fun sendMedia(jid: String, path: String, mime: String, replyToId: String?, fileName: String?) {
         succeed("Message not sent") { repository.sendMedia(jid, path, mime, null, replyToId, fileName) }
@@ -95,7 +97,7 @@ class SignalBackend(
     }
 
     // A read sync that failed offline goes out once Signal is back.
-    override val reconnects: Flow<Unit> = receiverState.filter { it == "connected" }.map { }
+    override val reconnects: Flow<Unit> = connectionState.filter { it == "connected" }.map { }
 
     // Changed safety numbers of the chat's people: the DM's contact, or a
     // group's members.

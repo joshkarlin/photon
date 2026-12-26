@@ -4,7 +4,7 @@ What changed in each release of Photon, newest first, with anything to do after 
 
 ## 0.8.1 (unreleased)
 
-No re-pair is needed.
+No re-pair is needed. This version upgrades Signal's message database, so you can't go back to 0.8.0 afterwards without clearing Photon's data.
 
 **Copy and paste**
 - Long-press a message for Copy, on WhatsApp, Signal and SMS. A photo or video has Copy Photo or Copy Video, and its caption Copy Text.
@@ -19,6 +19,16 @@ No re-pair is needed.
 
 **Photos**
 - Attach (+) › Photos no longer leaves out photos just taken with Light's Camera.
+
+**Voice notes**
+- Voice notes sent on WhatsApp arrive with their length and waveform. They used to show neither.
+- On Signal they're sent in the format Signal's own apps use. Signal on iPhone took the old format for a plain file.
+- They're recorded in better quality.
+
+**Connection**
+- A chat says "connecting" or "disconnected" under its title when its platform has been offline for a few seconds.
+- WhatsApp reconnects by itself after an error that used to need Settings › WhatsApp › Reconnect. It waits a minute, and longer each time it happens again.
+- A WhatsApp message sent while its connection restarts is kept and sent when it's back. It used to be lost.
 
 **Setup**
 - A new install opens on one setup page: tap WhatsApp, Signal or SMS to add it, or skip.
@@ -35,6 +45,7 @@ No re-pair is needed.
 - An empty chat list on a new install says how to begin.
 
 **Fixes**
+- A Signal contact no longer loses their name after you message them from your main phone. Names lost before come back once Photon next connects, for people on your main phone's Signal contact list.
 - Photon starts again by itself after an update. Messages and calls used to wait until you opened it.
 - With SMS alone, Photon asks for your contacts, so texts show names.
 - A Signal message built to crash Photon is dropped instead.

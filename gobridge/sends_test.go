@@ -287,3 +287,32 @@ func TestFKDriver_failsWhenAPragmaFails(t *testing.T) {
 		t.Error("opened a file whose pragmas failed")
 	}
 }
+
+// The app names a message before asking for it, so it can ask again after a
+// bridge stopped in between without the chat getting it twice.
+func TestSends_goOutUnderTheAppsMessageID(t *testing.T) {
+	const jid = "447700900123@s.whatsapp.net"
+	b, fake, path := mediaBridge(t, "voice_1.ogg")
+	request := func(kind string, payload any) string {
+		resp := b.handleRequest(context.Background(), Envelope{ID: "r", Type: kind, Payload: mustMarshal(payload)})
+		var r SendMessageResponse
+		if err := json.Unmarshal(resp.Payload, &r); err != nil || r.MessageID == "" {
+			t.Fatalf("%s: %s", kind, resp.Payload)
+		}
+		return r.MessageID
+	}
+
+	text, media := "3EB00123456789ABCDEF01", "3EB00123456789ABCDEF02"
+	if got := request("send_message", SendMessagePayload{JID: jid, Text: "hi", MessageID: text}); got != text {
+		t.Errorf("text sent as %s", got)
+	}
+	if got := request("send_media", SendMediaPayload{JID: jid, FilePath: path, MimeType: "audio/ogg", MessageID: media}); got != media {
+		t.Errorf("media sent as %s", got)
+	}
+	if len(fake.ids) != 2 || fake.ids[0] != text || fake.ids[1] != media {
+		t.Errorf("WhatsApp got %v", fake.ids)
+	}
+	if got := request("send_message", SendMessagePayload{JID: jid, Text: "hi", MessageID: "../x"}); got == "../x" {
+		t.Error("an ID of another shape was used")
+	}
+}

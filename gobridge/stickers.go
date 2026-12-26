@@ -459,7 +459,7 @@ func (b *Bridge) SendSticker(ctx context.Context, p SendStickerPayload) (string,
 	if err != nil {
 		return "", 0, err
 	}
-	id := b.client.GenerateMessageID()
+	id := b.outgoingID(p.MessageID)
 	path := filepath.Join(b.dataDir, "media", id+".webp")
 	if err := writeWhole(path, data); err != nil {
 		return "", 0, err

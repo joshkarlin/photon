@@ -30,9 +30,37 @@ sqlite3 /tmp/photon/app.db
 
 ## Start here (v0.8.1)
 
-PH1, SK4, SK5, PC1, SK3, SK1 and SK2. CP1 to CP3 (rc.2). SU1, then LK1 to LK7, on a copy of Photon that has never been set up. Then UP1.
+VN1, VN2, PH1, CN1, CN2, SN1, SK4, SK5, PC1, SK3, SK1 and SK2. CP1 to CP3 (rc.2). SU1, then LK1 to LK7, on a copy of Photon that has never been set up. Then UP1.
 
 ## v0.8.1
+
+### Voice notes, connection and Signal names (after rc.5)
+
+#### VN1. A WhatsApp voice note shows its length and waveform
+- **Was:** other devices showed a voice note from Photon as 0B, with no waveform.
+- **Do:** in a WhatsApp chat, record about 5 seconds, part quiet and part loud, and send it. Look at it on your main phone, on WhatsApp Web if you use it, and on the other person's phone. Then send one offline, reconnect and Retry it.
+- **Expect:** its length (0:05) and a waveform that follows your voice, before it's played. It plays, and sounds clearer than before. The retried one is the same.
+
+#### VN2. A Signal voice note is a voice note everywhere
+- **Was:** Photon sent Signal voice notes as Ogg Opus, which Signal on iPhone lists as a plain file.
+- **Do:** send one in a Signal chat. Look at it on your main phone and on the other person's (an iPhone if you can). Play it in Photon too.
+- **Expect:** a voice note with its length and waveform, which plays on each.
+
+#### CN1. A chat says when its platform is offline
+- **Do:** open a WhatsApp chat, turn on airplane mode and wait 5 seconds. Turn it off. Do the same in a Signal chat.
+- **Expect:** "connecting" (or "disconnected") appears under the title after about 3 seconds, and goes once it's back. A switch between WiFi and mobile data shows nothing unless it takes longer than that. A chat with a disappearing timer shows the timer again once connected.
+
+#### CN2. WhatsApp comes back by itself, and nothing sent meanwhile is lost
+- **Was:** some errors from WhatsApp stopped reconnecting until Settings › WhatsApp › Reconnect, and a message sent while the bridge restarted was lost.
+- **Do:** use Photon normally for a few days. To force a restart on a debug build, run `adb shell "run-as app.photon pkill -f libgobridge"` and send a message within a second.
+- **Expect:** the message shows as sending, then sent, once. WhatsApp never stays disconnected while other apps are online.
+- **Logs:** `WhatsApp automatic reconnect paused for … : <reason>` (`GoBridge`), then `WhatsApp is connected` (`BridgeClient`) by itself after that time.
+
+#### SN1. Signal names stay
+- **Was:** after you messaged someone from your main phone, Photon stored your profile key as theirs, and they could show as a number.
+- **Do:** after updating, look for Signal chats titled with a number. From your main phone, message someone who isn't an LP3 contact, and look at their chat in Photon.
+- **Expect:** within a minute of connecting, chats with people on your main phone's Signal list have names. The person you messaged keeps theirs. Muted and archived chats are as they were.
+- **Logs:** `Storage manifest vN: read R chat records` (`SignalMessageReceiver`) once after the update, with R about your number of Signal contacts and groups.
 
 ### Photos just taken
 
@@ -1335,7 +1363,7 @@ Fixes from releases before v0.4.0-rc.1 that still await confirmation.
 - **Changed:** both pages show a Link Device row when unlinked, which opens the pairing screen. Both show the status as Not linked.
 - **Verify:** the next time a platform is unlinked (during A5, for example), open Settings → Connections → WhatsApp, then Signal. Each shows Status: Not linked and a Link Device row that opens pairing.
 
-##### Voice notes untested *(partial, open in README)*
+##### Voice notes untested
 - **State:** recording and sending are wired up for WhatsApp and Signal, but neither has been tested on device.
 - **Verify:**
   1. In a WhatsApp chat, with the text input empty, tap the mic and grant microphone permission. A `● 0:07`-style timer appears between cancel (✕) and send icons. With Compose: Full screen, the bottom bar shows the same.

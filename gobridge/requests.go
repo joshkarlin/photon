@@ -98,7 +98,7 @@ func (b *Bridge) handleSendMessage(ctx context.Context, raw json.RawMessage) (js
 	if err := json.Unmarshal(raw, &p); err != nil {
 		return nil, err
 	}
-	id, ts, err := b.SendTextMessage(ctx, p.JID, p.Text, p.ReplyToID)
+	id, ts, err := b.SendTextMessage(ctx, p.JID, p.Text, p.ReplyToID, p.MessageID)
 	if err != nil {
 		return nil, err
 	}

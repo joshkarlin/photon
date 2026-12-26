@@ -12,6 +12,7 @@ import app.photon.signal.db.getAciForPhone
 import app.photon.signal.db.getContact
 import app.photon.signal.db.storageManifestVersion
 import app.photon.signal.db.storageRecordIds
+import app.photon.signal.db.updateContactFromStorage
 import app.photon.signal.db.updateContactPhone
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
@@ -24,8 +25,8 @@ import org.whispersystems.signalservice.internal.storage.protos.ContactRecord
 private const val TAG = SignalMessageReceiver.TAG
 
 /**
- * Chat mutes and archive state from the primary's storage service,
- * read-only: Photon never writes a manifest or a record.
+ * Chat mutes, archive state and contacts' profiles from the primary's
+ * storage service, read-only: Photon never writes a manifest or a record.
  *
  * The storage key comes from linking (the provisioning message's account
  * entropy pool) or, for a device linked before Photon kept it, from a Keys
@@ -170,7 +171,10 @@ internal class StorageMuteSync(
         // The account was reset (or re-keyed) while this read was on the
         // network: what it read belongs to the old key.
         if (!keyBytes.contentEquals(credentials.storageKey)) return Outcome.KEY_CHANGED
-        for ((record, mute) in mutes) record.proto.contact?.let { rememberPhoneOfUnresolved(mute, it) }
+        for ((record, mute) in mutes) record.proto.contact?.let {
+            rememberPhoneOfUnresolved(mute, it)
+            rememberProfile(mute, it)
+        }
         messageDb.applyStorageManifest(manifest.version, removed, mutes.map { it.second })
         Log.i(
             TAG,
@@ -199,6 +203,16 @@ internal class StorageMuteSync(
         val phone = contact.e164.takeIf { it.isNotBlank() } ?: return
         if (mute.mutedUntil == 0L || ServiceId.ACI.parseOrNull(jid) != null) return
         messageDb.updateContactPhone(jid, phone)
+    }
+
+    /** Who the contact is, for someone whose profile Photon hasn't read itself. */
+    private fun rememberProfile(mute: StorageMute, contact: ContactRecord) {
+        val aci = mute.jid?.takeIf { ServiceId.ACI.parseOrNull(it) != null } ?: return
+        messageDb.updateContactFromStorage(
+            aci,
+            profileKey = contact.profileKey.toByteArray().takeIf { it.size == 32 },
+            profileName = profileNameOf(contact),
+        )
     }
 
     private fun badKey(what: String): Outcome {

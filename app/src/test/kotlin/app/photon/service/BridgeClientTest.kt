@@ -140,7 +140,7 @@ class BridgeClientTest {
         withTimeout(5_000) { client.isConnected.first { !it } }
         assertFalse(client.isConnected.value)
         assertEquals("connecting", client.whatsappState.value)
-        assertFailsWith<IllegalStateException> { client.request("send_message") }
+        assertFailsWith<BridgeStoppedException> { client.request("send_message") }
         Unit
     }
 

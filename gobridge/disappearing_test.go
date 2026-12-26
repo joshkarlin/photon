@@ -358,11 +358,11 @@ func TestSends_carryTheChatTimer(t *testing.T) {
 	const setAt = 1_800_000_000
 	fakeTimerChat(t, b, alice.String(), week, setAt)
 
-	textID, _, err := b.SendTextMessage(ctx, alice.String(), "hello", "")
+	textID, _, err := b.SendTextMessage(ctx, alice.String(), "hello", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := b.SendTextMessage(ctx, alice.String(), "re", "m0"); err != nil {
+	if _, _, err := b.SendTextMessage(ctx, alice.String(), "re", "m0", ""); err != nil {
 		t.Fatal(err)
 	}
 	mediaID, _ := sendMedia(t, b, SendMediaPayload{JID: alice.String(), FilePath: path, MimeType: "application/pdf", FileName: "a.pdf"})
@@ -404,7 +404,7 @@ func TestSends_findTheTimerUnderTheLID(t *testing.T) {
 	b.client.Store.LIDs.PutLIDMapping(context.Background(), lid, alice)
 	fakeTimerChat(t, b, lid.String(), week, 100)
 
-	if _, _, err := b.SendTextMessage(context.Background(), alice.String(), "hi", ""); err != nil {
+	if _, _, err := b.SendTextMessage(context.Background(), alice.String(), "hi", "", ""); err != nil {
 		t.Fatal(err)
 	}
 	if got := fake.sent[0].GetExtendedTextMessage().GetContextInfo().GetExpiration(); got != week {
@@ -415,7 +415,7 @@ func TestSends_findTheTimerUnderTheLID(t *testing.T) {
 // In a chat without a timer, sends are as before: plain text, no expiry.
 func TestSends_withoutATimer(t *testing.T) {
 	b, fake, _ := mediaBridge(t, "send_media_1.pdf")
-	id, _, err := b.SendTextMessage(context.Background(), bob.String(), "hello", "")
+	id, _, err := b.SendTextMessage(context.Background(), bob.String(), "hello", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -431,7 +431,7 @@ func TestSends_withoutATimer(t *testing.T) {
 func TestRetryMessage_carriesTheTimer(t *testing.T) {
 	b, fake, _ := mediaBridge(t, "send_media_1.pdf")
 	fake.offline = true
-	id, _, _ := b.SendTextMessage(context.Background(), alice.String(), "hello", "")
+	id, _, _ := b.SendTextMessage(context.Background(), alice.String(), "hello", "", "")
 	fakeTimerChat(t, b, alice.String(), day, 0)
 	fake.offline = false
 

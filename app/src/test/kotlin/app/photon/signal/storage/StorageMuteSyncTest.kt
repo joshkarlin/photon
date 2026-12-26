@@ -7,6 +7,8 @@ import app.photon.signal.db.keepMutedChatsArchived
 import app.photon.signal.db.storageManifestVersion
 import app.photon.signal.db.storageRecordIds
 import app.photon.signal.db.updateContactPhone
+import app.photon.signal.db.updateContactProfileKey
+import app.photon.signal.db.updateContactProfileName
 import app.photon.signal.db.upsertConversation
 import app.photon.signal.receiver.ReceiverFixture
 import okio.ByteString.Companion.toByteString
@@ -389,5 +391,30 @@ class StorageMuteSyncTest {
         storage.publish(2, contact(ContactRecord(aci = alice)), groupArchived, account)
         sync.read()
         assertEquals(false, fx.db.getConversation(alice)?.isArchived)
+    }
+
+    /**
+     * A record's key replaces a wrong one stored by an older build, and its
+     * name fills in a missing one but never replaces one Photon fetched.
+     */
+    @Test
+    fun aContactRecordGivesTheContactsProfile() {
+        giveKey()
+        val key = ByteArray(32) { 7 }
+        fx.db.updateContactProfileKey(alice, ByteArray(32) { 1 })
+        fx.db.updateContactProfileName(bob, "Bobby")
+        storage.publish(
+            1,
+            contact(ContactRecord(aci = alice, profileKey = key.toByteString(), givenName = "Alice", familyName = "Jones")),
+            contact(ContactRecord(aci = bob, givenName = "Bob")),
+            contact(ContactRecord(pni = pniUuid, e164 = phone, givenName = "Nobody")),
+        )
+
+        sync.onConnected()
+
+        assertContentEquals(key, fx.db.getContact(alice)?.profileKey)
+        assertEquals("Alice Jones", fx.db.getContact(alice)?.profileName)
+        assertEquals("Bobby", fx.db.getContact(bob)?.profileName)
+        assertNull(fx.db.getContact(pni))
     }
 }

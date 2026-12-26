@@ -123,6 +123,7 @@ class WhatsAppSession internal constructor(
             File(context.filesDir, "thumbs").deleteRecursively()
             File(context.filesDir, "stickers").deleteRecursively()
             CopiedMedia.clear(context)
+            repository.clearOutbox()
             database.invalidate()
         }
     }

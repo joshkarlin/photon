@@ -42,7 +42,7 @@ func TestKeepAliveTimedOut_replacesTheSocketOnTheSecondMiss(t *testing.T) {
 // reconnect lifts the pause.
 func TestNetworkChanged_leavesAPausedReconnectAlone(t *testing.T) {
 	b := newClientBridge(t)
-	b.pauseReconnect("stream replaced")
+	b.pauseReconnect("stream replaced", 0)
 	b.setConnectionState("disconnected", "stream replaced")
 
 	if _, err := b.handleNetworkChanged(); err != nil {

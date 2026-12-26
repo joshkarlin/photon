@@ -8,9 +8,12 @@ import app.photon.data.names.DisplayNames
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+
+private val ALWAYS_CONNECTED: StateFlow<String> = MutableStateFlow("connected")
 
 /**
  * One messaging platform as the chat screens use it. Each session wraps its
@@ -55,9 +58,12 @@ interface ChatBackend {
      */
     suspend fun sendMedia(jid: String, path: String, mime: String, replyToId: String?, fileName: String? = null)
 
-    /** A voice note recorded in Photon. */
+    /** What voice notes are recorded as here. */
+    val voiceNoteFormat: VoiceNoteFormat get() = VoiceNoteFormat.OGG_OPUS
+
+    /** A voice note recorded in Photon, as [voiceNoteFormat]. */
     suspend fun sendAudio(jid: String, path: String, replyToId: String?) =
-        sendMedia(jid, path, VOICE_NOTE_MIME, replyToId)
+        sendMedia(jid, path, voiceNoteFormat.mime, replyToId)
 
     /**
      * The user's favourite stickers to send, read again whenever they
@@ -96,6 +102,9 @@ interface ChatBackend {
 
     // ─── Platform hooks ─────────────────────────────────────────────
 
+    /** The platform's connection, in its session's words ("connected", "connecting"…). Always up for one without any. */
+    val connectionState: StateFlow<String> get() = ALWAYS_CONNECTED
+
     /** Emits when a request that failed is worth trying again, e.g. the platform reconnected. */
     val reconnects: Flow<Unit> get() = emptyFlow()
 
@@ -121,11 +130,6 @@ interface ChatBackend {
      * tappable at all. Checked as the chat composes, so it must be cheap.
      */
     fun mayHaveContactPhone(jid: String): Boolean = true
-
-    companion object {
-        /** How Photon records voice notes. */
-        const val VOICE_NOTE_MIME = "audio/ogg"
-    }
 }
 
 /** What a platform can do, for the chat screen to offer. */

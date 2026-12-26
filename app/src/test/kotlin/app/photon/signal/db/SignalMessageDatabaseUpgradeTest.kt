@@ -130,7 +130,7 @@ class SignalMessageDatabaseUpgradeTest {
 
         val db = SignalMessageDatabase(context)
         try {
-            assertEquals(10, db.readableDatabase.version)
+            assertEquals(11, db.readableDatabase.version)
             val dm = db.getConversation("aci-dm")
             assertEquals(false, dm?.isMuted)
             assertEquals(2, dm?.unreadCount)
@@ -186,7 +186,7 @@ class SignalMessageDatabaseUpgradeTest {
 
         val db = SignalMessageDatabase(context)
         try {
-            assertEquals(10, db.readableDatabase.version)
+            assertEquals(11, db.readableDatabase.version)
             assertEquals("Minutes.pdf", db.getMessage("aci-dm_1_a")?.textBody)
             assertEquals("see attached", db.getMessage("aci-dm_2_b")?.textBody)
             assertNull(db.getMessage("aci-dm_3_c")?.textBody)
@@ -297,7 +297,7 @@ class SignalMessageDatabaseUpgradeTest {
 
         val db = SignalMessageDatabase(context)
         try {
-            assertEquals(10, db.readableDatabase.version)
+            assertEquals(11, db.readableDatabase.version)
             assertNull(db.chatTimer("aci-dm"))
             assertFalse(db.groupStateCurrent("grp"))
             assertNull(db.chatTimer("grp"))
@@ -347,7 +347,7 @@ class SignalMessageDatabaseUpgradeTest {
 
         val db = SignalMessageDatabase(context)
         try {
-            assertEquals(10, db.readableDatabase.version)
+            assertEquals(11, db.readableDatabase.version)
             assertFalse(db.groupStateCurrent("grp"))
             assertTrue(db.groupStateCurrent("aci-dm"))
             assertEquals(listOf("grp"), db.getGroupsNeedingMetadataRefresh().map { it.first })
@@ -372,6 +372,23 @@ class SignalMessageDatabaseUpgradeTest {
             val bold = listOf(app.photon.data.model.TextStyleRange(app.photon.data.model.TextStyleKind.BOLD, 0, 2))
             db.applyEdit("aci-dm_1000", "aci-dm_2000", "aci-dm", "hi you", bold)
             assertEquals(bold, db.getMessage("aci-dm_1000_a")?.textStyles)
+        }
+    }
+
+    /** The user's own profile key was stored as contacts'; the primary's records put that right. */
+    @Test
+    fun upgradeToV11ReadsEveryStorageRecordAgain() {
+        SignalMessageDatabase(context).use { v10 ->
+            v10.upsertConversation(jid = "aci-dm", name = null, isGroup = false)
+            v10.applyStorageManifest(7, emptyList(), listOf(StorageMute("record", "aci-dm", mutedUntil = -1)))
+            v10.writableDatabase.version = 10
+        }
+
+        SignalMessageDatabase(context).use { db ->
+            assertEquals(null, db.storageManifestVersion())
+            assertEquals(emptySet(), db.storageRecordIds())
+            // Muted until the records are read again.
+            assertTrue(db.isConversationMuted("aci-dm"))
         }
     }
 }

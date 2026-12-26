@@ -5,6 +5,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"go.mau.fi/whatsmeow/types/events"
 )
 
 // fakeConn stands in for whatsmeow's socket. With dial set, Connect waits
@@ -123,7 +125,7 @@ func TestEnsureConnection_forcedIgnoresBackoffAndPause(t *testing.T) {
 	conn := &fakeConn{connectErr: errOffline}
 	b := connBridge(t, conn)
 	b.watchdogTick()
-	b.pauseReconnect("stream replaced")
+	b.pauseReconnect("stream replaced", 0)
 
 	b.watchdogTick()
 	if connects, _ := conn.counts(); connects != 1 {
@@ -297,5 +299,90 @@ func TestRedact(t *testing.T) {
 	}
 	if got := redact(ownJID); got != "…0000@s.whatsapp.net" {
 		t.Errorf("redact(JID) = %q", got)
+	}
+}
+
+// endPause makes the current pause's wait over.
+func endPause(b *Bridge) {
+	b.reconnectMu.Lock()
+	b.pausedUntil = wallClock().Add(-time.Second)
+	b.reconnectMu.Unlock()
+}
+
+// pauseLeft reads how long the current pause has to run, to the minute.
+func pauseLeft(b *Bridge) time.Duration {
+	b.reconnectMu.Lock()
+	defer b.reconnectMu.Unlock()
+	return b.pausedUntil.Sub(wallClock()).Round(time.Minute)
+}
+
+// WhatsApp ending a connection used to stop reconnecting until the user
+// tapped Reconnect.
+func TestWatchdog_reconnectsOnceAPauseIsOver(t *testing.T) {
+	conn := &fakeConn{}
+	b := connBridge(t, conn)
+	b.HandleEvent(&events.StreamReplaced{})
+	if state, _ := b.currentConnectionState(); state != "disconnected" {
+		t.Errorf("state = %q while paused, want disconnected", state)
+	}
+
+	b.watchdogTick()
+	if connects, _ := conn.counts(); connects != 0 {
+		t.Fatal("the watchdog dialed while paused")
+	}
+	endPause(b)
+	b.watchdogTick()
+	if connects, _ := conn.counts(); connects != 1 {
+		t.Errorf("dialed %d times after the pause, want 1", connects)
+	}
+}
+
+// Two clients taking the session from each other mustn't do it every minute,
+// but one takeover after a long connection starts afresh.
+func TestPauseReconnect_doublesUntilAConnectionLasts(t *testing.T) {
+	b := connBridge(t, &fakeConn{})
+	for i, want := range []time.Duration{1, 2, 4, 8, 16, 32, 60, 60} {
+		b.HandleEvent(&events.StreamReplaced{})
+		if got := pauseLeft(b); got != want*time.Minute {
+			t.Errorf("pause %d = %s, want %dm", i+1, got, want)
+		}
+		b.markConnectionConnected() // for a moment
+	}
+
+	b.reconnectMu.Lock()
+	b.connectedSince = wallClock().Add(-stableConnection)
+	b.reconnectMu.Unlock()
+	b.HandleEvent(&events.StreamReplaced{})
+	if got := pauseLeft(b); got != initialPause {
+		t.Errorf("pause after a lasting connection = %s, want %s", got, initialPause)
+	}
+}
+
+func TestPauseReconnect_waitsOutABan(t *testing.T) {
+	b := connBridge(t, &fakeConn{})
+	b.HandleEvent(&events.TemporaryBan{Expire: 6 * time.Hour})
+	if got := pauseLeft(b); got != 6*time.Hour {
+		t.Errorf("pause for a 6h ban = %s", got)
+	}
+	b.HandleEvent(&events.TemporaryBan{})
+	if got := pauseLeft(b); got != maxPause {
+		t.Errorf("pause for a ban of unknown length = %s, want %s", got, maxPause)
+	}
+}
+
+func TestLoggedOut_neverReconnectsByItself(t *testing.T) {
+	conn := &fakeConn{}
+	b := connBridge(t, conn)
+	b.HandleEvent(&events.StreamReplaced{})
+	b.HandleEvent(&events.LoggedOut{})
+	b.reconnectMu.Lock()
+	over := b.pauseOverLocked(wallClock().Add(100 * 24 * time.Hour))
+	b.reconnectMu.Unlock()
+	if over {
+		t.Error("a logout's pause ends by itself")
+	}
+	b.watchdogTick()
+	if connects, _ := conn.counts(); connects != 0 {
+		t.Error("the watchdog dialed after a logout")
 	}
 }

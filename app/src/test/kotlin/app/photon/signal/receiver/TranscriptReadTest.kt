@@ -1,8 +1,10 @@
 package app.photon.signal.receiver
 
 import app.photon.data.model.MessageStatus
+import app.photon.signal.db.getContact
 import app.photon.signal.db.getConversation
 import app.photon.signal.db.getMessages
+import kotlin.test.assertContentEquals
 import okio.ByteString.Companion.toByteString
 import org.junit.After
 import org.junit.Before
@@ -75,6 +77,17 @@ class TranscriptReadTest {
         assertEquals(1, fx.db.getConversation(alice)?.unreadCount)
         assertEquals(0, expiresAt("are you there?"))
         assertEquals(emptyList(), fx.notifier.events.filter { it.startsWith("cancel") })
+    }
+
+    /** A transcript carries the user's own profile key, which can't read the recipient's name. */
+    @Test
+    fun aTranscriptsProfileKeyIsntTheRecipients() {
+        val theirs = ByteArray(32) { 7 }
+        h.data.processDataMessage(DataMessage(body = "hi", timestamp = t0, profileKey = theirs.toByteString()), h.from(alice))
+
+        transcript(DataMessage(body = "hello", timestamp = t0 + 1_000, profileKey = ByteArray(32) { 1 }.toByteString()))
+
+        assertContentEquals(theirs, fx.db.getContact(alice)?.profileKey)
     }
 
     /** A message that arrived after the one the user sent is still unread, and its notification stays. */

@@ -33,6 +33,9 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
 
+/** There's no WhatsApp bridge to answer a request: it isn't running, or stopped before it answered. */
+class BridgeStoppedException(message: String, cause: Throwable? = null) : IOException(message, cause)
+
 /**
  * Connection to the WhatsApp bridge over its process's stdin/stdout: one JSON
  * envelope per line each way (the bridge logs to stderr). Only Photon holds
@@ -148,7 +151,7 @@ class BridgeClient(private val bridge: GoBridge) {
             _isConnected.value = false
             // The bridge reports the real state again once it's back.
             _whatsappState.value = "connecting"
-            val failure = IOException("WhatsApp bridge stopped")
+            val failure = BridgeStoppedException("WhatsApp bridge stopped")
             pendingRequests.values.forEach { it.completeExceptionally(failure) }
             pendingRequests.clear()
         }
@@ -228,10 +231,14 @@ class BridgeClient(private val bridge: GoBridge) {
 
     private fun send(line: String) {
         synchronized(writeLock) {
-            val w = attached?.stdin ?: throw IllegalStateException("WhatsApp bridge not running")
-            w.write(line)
-            w.write("\n")
-            w.flush()
+            val w = attached?.stdin ?: throw BridgeStoppedException("WhatsApp bridge not running")
+            try {
+                w.write(line)
+                w.write("\n")
+                w.flush()
+            } catch (e: IOException) {
+                throw BridgeStoppedException("WhatsApp bridge stopped", e)
+            }
         }
     }
 
@@ -257,9 +264,11 @@ class BridgeClient(private val bridge: GoBridge) {
 
     // Convenience methods for common requests
 
-    suspend fun sendMessage(jid: String, text: String, replyToId: String? = null): BridgeEvent {
+    // A send's messageId is the id to send it under (Outbox).
+    suspend fun sendMessage(jid: String, text: String, replyToId: String? = null, messageId: String? = null): BridgeEvent {
         return request("send_message", buildJsonObject {
             put("jid", jid)
+            if (messageId != null) put("message_id", messageId)
             put("text", text)
             if (replyToId != null) put("reply_to_id", replyToId)
         })
@@ -315,9 +324,11 @@ class BridgeClient(private val bridge: GoBridge) {
         caption: String?,
         replyToId: String?,
         fileName: String? = null,
+        messageId: String? = null,
     ): BridgeEvent {
         return request("send_media", buildJsonObject {
             put("jid", jid)
+            if (messageId != null) put("message_id", messageId)
             put("file_path", filePath)
             put("mime_type", mimeType)
             if (caption != null) put("caption", caption)
@@ -330,9 +341,10 @@ class BridgeClient(private val bridge: GoBridge) {
     suspend fun favouriteStickers(): BridgeEvent = request("favourite_stickers")
 
     /** Send the favourite sticker [stickerId]. */
-    suspend fun sendSticker(jid: String, stickerId: String, replyToId: String?): BridgeEvent =
+    suspend fun sendSticker(jid: String, stickerId: String, replyToId: String?, messageId: String? = null): BridgeEvent =
         request("send_sticker", buildJsonObject {
             put("jid", jid)
+            if (messageId != null) put("message_id", messageId)
             put("sticker_id", stickerId)
             if (replyToId != null) put("reply_to_id", replyToId)
         }, MEDIA_REQUEST_TIMEOUT_MS)
@@ -392,7 +404,7 @@ class BridgeClient(private val bridge: GoBridge) {
         )
         try {
             send(line)
-        } catch (_: IllegalStateException) {
+        } catch (_: BridgeStoppedException) {
         } catch (_: IOException) {
         }
     }

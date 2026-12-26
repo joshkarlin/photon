@@ -123,6 +123,19 @@ class ChatBackendTest {
         return WhatsAppBackend(ChatRepository(PhotonDatabase(context), client, scope, contacts), client, scope)
     }
 
+    /** Each platform's own format, or its other apps show a voice note as a plain file. */
+    @Test
+    fun voiceNotesGoInThePlatformsOwnFormat() = runBlocking<Unit> {
+        val backend = whatsApp { """{"message_id":"id1","timestamp":1}""" }
+        backend.sendAudio("a@s.whatsapp.net", "/files/voice_1.ogg", null)
+
+        val (type, payload) = bridgeRequests.single()
+        assertEquals("send_media", type)
+        assertTrue("\"mime_type\":\"audio/ogg\"" in payload, payload)
+        assertTrue(Regex("\"message_id\":\"3EB0[0-9A-F]{18}\"").containsMatchIn(payload), payload)
+        assertEquals(VoiceNoteFormat.AAC, signal().voiceNoteFormat)
+    }
+
     @Test
     fun whatsAppBridgeErrorsBecomeBackendExceptions() = runBlocking<Unit> {
         val backend = whatsApp { type ->

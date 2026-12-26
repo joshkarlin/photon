@@ -27,6 +27,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import app.photon.chat.VoiceNoteFormat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -45,6 +46,7 @@ import java.io.File
 class MediaInput internal constructor(
     private val context: Context,
     private val scope: CoroutineScope,
+    private val voiceNoteFormat: VoiceNoteFormat,
     private val sendAudio: State<((path: String) -> Unit)?>,
     private val sendMedia: State<((path: String, mime: String, fileName: String?) -> Unit)?>,
 ) {
@@ -126,9 +128,9 @@ class MediaInput internal constructor(
 
     /** Starts a new recording into a fresh file (permission already granted). */
     internal fun beginRecording() {
-        val path = File(context.filesDir, "voice_${System.currentTimeMillis()}.ogg").absolutePath
+        val path = File(context.filesDir, "voice_${System.currentTimeMillis()}${voiceNoteFormat.extension}").absolutePath
         recordingPath = path
-        recorder = startRecording(context, path)
+        recorder = startRecording(context, path, voiceNoteFormat)
         if (recorder != null) {
             isRecording = true
         } else {
@@ -237,6 +239,7 @@ internal data class StagedMedia(val file: File, val mime: String, val name: Stri
  */
 @Composable
 fun rememberMediaInput(
+    voiceNoteFormat: VoiceNoteFormat,
     onSendAudio: ((path: String) -> Unit)?,
     onSendMedia: ((path: String, mime: String, fileName: String?) -> Unit)?,
 ): MediaInput {
@@ -244,8 +247,8 @@ fun rememberMediaInput(
     val scope = rememberCoroutineScope()
     val sendAudio = rememberUpdatedState(onSendAudio)
     val sendMedia = rememberUpdatedState(onSendMedia)
-    val media = remember(context, scope) {
-        MediaInput(context, scope, sendAudio, sendMedia)
+    val media = remember(context, scope, voiceNoteFormat) {
+        MediaInput(context, scope, voiceNoteFormat, sendAudio, sendMedia)
     }
     // Remembered launchers: the same instances on every composition.
     media.micPermission = rememberLauncherForActivityResult(
@@ -346,7 +349,7 @@ private fun truncateKeepingExtension(name: String, max: Int): String {
     return stem + keep
 }
 
-private fun startRecording(context: Context, path: String): MediaRecorder? {
+private fun startRecording(context: Context, path: String, format: VoiceNoteFormat): MediaRecorder? {
     if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
         != PackageManager.PERMISSION_GRANTED
     ) return null
@@ -355,8 +358,11 @@ private fun startRecording(context: Context, path: String): MediaRecorder? {
         @Suppress("DEPRECATION")
         MediaRecorder().apply {
             setAudioSource(MediaRecorder.AudioSource.MIC)
-            setOutputFormat(MediaRecorder.OutputFormat.OGG)
-            setAudioEncoder(MediaRecorder.AudioEncoder.OPUS)
+            setOutputFormat(format.outputFormat)
+            setAudioEncoder(format.encoder)
+            setAudioChannels(1)
+            setAudioSamplingRate(format.sampleRate)
+            setAudioEncodingBitRate(VoiceNoteFormat.BIT_RATE)
             setOutputFile(path)
             prepare()
             start()

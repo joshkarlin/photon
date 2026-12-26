@@ -64,7 +64,7 @@ func TestFirstMessage_sentToAFreshJID(t *testing.T) {
 	b := newFKClientBridge(t)
 	jid := "447700900123@s.whatsapp.net"
 
-	id, _, err := b.SendTextMessage(context.Background(), jid, "Hello", "")
+	id, _, err := b.SendTextMessage(context.Background(), jid, "Hello", "", "")
 	if err == nil {
 		t.Fatal("the offline client sent")
 	}

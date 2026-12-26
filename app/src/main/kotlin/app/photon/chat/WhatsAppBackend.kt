@@ -72,6 +72,9 @@ class WhatsAppBackend(
         request("Send") { repository.sendMedia(jid, path, mime, null, replyToId, fileName) }
     }
 
+    // Where each favourite last read has its image.
+    @Volatile private var stickerPaths = emptyMap<String, String>()
+
     // Read as the page opens, and again as the bridge says they changed or it
     // restarts. A read that fails leaves what was shown.
     override fun favouriteStickers(): Flow<FavouriteStickers> = merge(
@@ -81,6 +84,7 @@ class WhatsAppBackend(
     ).conflate().mapNotNull {
         try {
             request("Read stickers") { bridge.favouriteStickers() }.payload.let(::favouriteStickersOf)
+                .also { read -> stickerPaths = read.stickers.associate { it.id to it.path } }
         } catch (e: ChatBackendException) {
             Log.w("Stickers", "Couldn't read the favourites: ${e.message}")
             null
@@ -88,7 +92,7 @@ class WhatsAppBackend(
     }
 
     override suspend fun sendSticker(jid: String, stickerId: String, replyToId: String?) {
-        request("Send") { bridge.sendSticker(jid, stickerId, replyToId) }
+        request("Send") { repository.sendSticker(jid, stickerId, stickerPaths[stickerId], replyToId) }
     }
 
     override suspend fun react(jid: String, messageId: String, senderJid: String, emoji: String) {
@@ -162,6 +166,8 @@ class WhatsAppBackend(
             else repository.names.person(member, bridgeName)
         }
     }
+
+    override val connectionState: StateFlow<String> get() = bridge.whatsappState
 
     // A mark-read whose receipt failed goes out again once WhatsApp is back.
     override val reconnects: Flow<Unit> = bridge.whatsappState.filter { it == "connected" }.map { }

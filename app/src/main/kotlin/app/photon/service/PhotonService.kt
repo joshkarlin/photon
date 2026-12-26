@@ -97,7 +97,7 @@ class PhotonService : Service() {
 
     /**
      * Outgoing media staged by MessageInput (voice notes, picked files) lands
-     * in filesDir as voice_*.ogg / send_media_* and was never cleaned up by
+     * in filesDir as voice_* / send_media_* and was never cleaned up by
      * either platform. A 24h TTL (vs the 5min viewed-media TTL) keeps
      * retry-from-file working for recent failed sends.
      */

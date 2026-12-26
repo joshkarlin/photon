@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -62,6 +63,12 @@ type Bridge struct {
 	dialing           bool
 	redial            bool
 	loginPendingSince time.Time
+	// pausedUntil: when a pause (reconnectPaused) ends by itself (zero = only
+	// the user ends it). pauseDelay: the last pause's length, doubled for the
+	// next. connectedSince: zero while not connected. All under reconnectMu.
+	pausedUntil    time.Time
+	pauseDelay     time.Duration
+	connectedSince time.Time
 	// connOverride stands in for the client's connection in tests.
 	connOverride waConnection
 
@@ -322,6 +329,20 @@ func (b *Bridge) markMessageSent(jid, id string, ts int64, timer uint32) {
 	})
 }
 
+// appMessageID matches the IDs the app gives messages it asks for: shaped as
+// WhatsApp Web's (whatsmeow's GenerateMessageID).
+var appMessageID = regexp.MustCompile(`^3EB0[0-9A-F]{18}$`)
+
+// outgoingID is the ID to send a message under: the one the app asked for,
+// so that it can tell whether a bridge that stopped had stored the message,
+// and ask the next one to send it without the chat getting it twice.
+func (b *Bridge) outgoingID(requested string) string {
+	if appMessageID.MatchString(requested) {
+		return requested
+	}
+	return b.client.GenerateMessageID()
+}
+
 // SendTextMessage sends a text message to the given JID.
 //
 // The message is written to the local DB BEFORE the network send with
@@ -331,7 +352,8 @@ func (b *Bridge) markMessageSent(jid, id string, ts int64, timer uint32) {
 // being discarded — the UI then offers retry via RetryMessage(id), which
 // reuses the same stanza ID so WhatsApp's server deduplicates if the
 // original happened to reach the server before the error propagated.
-func (b *Bridge) SendTextMessage(ctx context.Context, jid string, text string, replyToID string) (string, int64, error) {
+// messageID is the ID the app gave the message (outgoingID), or empty.
+func (b *Bridge) SendTextMessage(ctx context.Context, jid, text, replyToID, messageID string) (string, int64, error) {
 	targetJID, err := types.ParseJID(jid)
 	if err != nil {
 		return "", 0, err
@@ -341,7 +363,7 @@ func (b *Bridge) SendTextMessage(ctx context.Context, jid string, text string, r
 	targetJID = b.resolveLIDJID(targetJID)
 	jid = targetJID.String()
 
-	id := b.client.GenerateMessageID()
+	id := b.outgoingID(messageID)
 	ts := time.Now().Unix()
 
 	b.InsertMessage(&MessageRow{

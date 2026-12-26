@@ -7,11 +7,7 @@ Out of scope on purpose: setting a chat's disappearing-messages timer (Photon fo
 ## Next
 
 - **BrightMarket.** Confirm 0.8.1's first setup in [`VERIFY.md`](VERIFY.md), then list Photon.
-- **Connection, the rest (S–M).**
-  - Say in a chat when its platform is reconnecting.
-  - Store a WhatsApp send made while the bridge restarts, so it can be retried.
-  - Use the phone's own DNS for WhatsApp, not 8.8.8.8.
-  - Don't let a replaced WhatsApp stream stop reconnecting until Settings › Reconnect.
+- **WhatsApp's DNS (S).** Use the phone's own DNS, not 8.8.8.8.
 - **Old WhatsApp media (S–M).** Ask the phone to re-upload media whose copy on WhatsApp's servers has expired.
 - **WhatsApp calls, the rest.** Android's calling framework (ConnectionService) for Bluetooth headsets, video calls, group calls.
 - **Signal calls (research).** Whether RingRTC can run in Photon, and what it costs.
@@ -21,7 +17,6 @@ Out of scope on purpose: setting a chat's disappearing-messages timer (Photon fo
 - **Signal and WhatsApp loose ends (S each).**
   - Download a long Signal message's full text.
   - Follow WhatsApp's "disappear after read" timers.
-  - Stop storing a sent transcript's profile key (yours) as the recipient's.
   - Check each device's result when a sent message is synced to your other devices. A failure that doesn't throw goes unnoticed, so the message can be missing there.
   - Test that a group transcript with no rows reads nothing, and that one leaves an unknown timer unknown. Test version 0 on media sends and retries.
   - Compare the transcript read cutoff against receive time, as Signal-Android does, not the sender's timestamp.

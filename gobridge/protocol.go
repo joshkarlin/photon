@@ -16,6 +16,8 @@ type SendMessagePayload struct {
 	JID       string `json:"jid"`
 	Text      string `json:"text"`
 	ReplyToID string `json:"reply_to_id,omitempty"`
+	// MessageID is the ID to send it under (outgoingID).
+	MessageID string `json:"message_id,omitempty"`
 }
 
 type SendMediaPayload struct {
@@ -26,7 +28,8 @@ type SendMediaPayload struct {
 	ReplyToID string `json:"reply_to_id,omitempty"`
 	// FileName is the name the user's file had (FilePath is a staged copy).
 	// A document is sent under it; other media ignore it.
-	FileName string `json:"file_name,omitempty"`
+	FileName  string `json:"file_name,omitempty"`
+	MessageID string `json:"message_id,omitempty"`
 }
 
 type SendReactionPayload struct {
@@ -97,6 +100,7 @@ type SendStickerPayload struct {
 	JID       string `json:"jid"`
 	StickerID string `json:"sticker_id"`
 	ReplyToID string `json:"reply_to_id,omitempty"`
+	MessageID string `json:"message_id,omitempty"`
 }
 
 // FavouriteStickersResponse lists the favourites ready to send, the latest

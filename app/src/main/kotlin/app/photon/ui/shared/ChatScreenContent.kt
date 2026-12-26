@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.style.TextOverflow
 import app.photon.chat.FavouriteStickers
+import app.photon.chat.VoiceNoteFormat
 import app.photon.data.ComposeStyle
 import app.photon.data.KeyboardStyle
 import app.photon.data.PhotonPreferences
@@ -112,6 +113,7 @@ fun ChatScreenContent(
     participantNames: Map<String, String> = emptyMap(),
     onSendText: (text: String, replyToId: String?) -> Unit,
     onSendAudio: ((path: String, replyToId: String?) -> Unit)? = null,
+    voiceNoteFormat: VoiceNoteFormat = VoiceNoteFormat.OGG_OPUS,
     onSendMedia: ((path: String, mime: String, fileName: String?, replyToId: String?) -> Unit)? = null,
     onBack: () -> Unit,
     onMediaTap: ((Message) -> Unit)? = null,
@@ -130,6 +132,7 @@ fun ChatScreenContent(
     headerContent: (@Composable () -> Unit)? = null,
     conversationKey: String? = null,
     disappearingSeconds: Long = 0,
+    connection: String? = null,
 ) {
     val messages by messagesFlow.collectAsState(initial = emptyList())
     val context = LocalContext.current
@@ -145,6 +148,7 @@ fun ChatScreenContent(
         participantNames = participantNames,
         onSendText = onSendText,
         onSendAudio = onSendAudio,
+        voiceNoteFormat = voiceNoteFormat,
         onSendMedia = onSendMedia,
         onBack = onBack,
         onMediaTap = onMediaTap,
@@ -165,6 +169,7 @@ fun ChatScreenContent(
         keyboardStyle = keyboardStyle,
         conversationKey = conversationKey,
         disappearingSeconds = disappearingSeconds,
+        connection = connection,
     )
 }
 
@@ -177,6 +182,7 @@ internal fun ChatThread(
     participantNames: Map<String, String>,
     onSendText: (text: String, replyToId: String?) -> Unit,
     onSendAudio: ((path: String, replyToId: String?) -> Unit)?,
+    voiceNoteFormat: VoiceNoteFormat = VoiceNoteFormat.OGG_OPUS,
     onSendMedia: ((path: String, mime: String, fileName: String?, replyToId: String?) -> Unit)?,
     onBack: () -> Unit,
     onMediaTap: ((Message) -> Unit)?,
@@ -197,6 +203,7 @@ internal fun ChatThread(
     keyboardStyle: KeyboardStyle? = KeyboardStyle.SYSTEM,
     conversationKey: String? = null,
     disappearingSeconds: Long = 0,
+    connection: String? = null,
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
@@ -233,6 +240,7 @@ internal fun ChatThread(
 
     // Every send path consumes and clears the active reply target.
     val media = rememberMediaInput(
+        voiceNoteFormat = voiceNoteFormat,
         onSendAudio = onSendAudio?.let { handler ->
             { path ->
                 handler(path, replyingTo?.id)
@@ -307,7 +315,7 @@ internal fun ChatThread(
         ) {
             LightTopBar(
                 leftButton = backButton(onBack),
-                center = chatTitle(title, disappearingSeconds, onTitleClick),
+                center = chatTitle(title, disappearingSeconds, onTitleClick, connection),
                 rightButton = onCall?.let { call ->
                     LightBarButton.LightIcon(LightIcons.CALL, onClick = call, contentDescription = "Call")
                 },

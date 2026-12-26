@@ -68,7 +68,7 @@ func (b *Bridge) refreshWAVersion() bool {
 // refusals (StartQRPairing).
 func (b *Bridge) handleClientOutdated() {
 	b.log.Errorf("WhatsApp refused client version %s as outdated", store.GetWAVersion())
-	b.pauseReconnect("client outdated")
+	b.pauseReconnect("client outdated", outdatedPause)
 	if b.client.Store.ID == nil {
 		return
 	}

@@ -14,7 +14,6 @@ import app.photon.signal.db.markConversationRead
 import app.photon.signal.db.markIncomingReadByPrefix
 import app.photon.signal.db.resolveMessagePrefix
 import app.photon.signal.db.updateContactPhone
-import app.photon.signal.db.updateContactProfileKey
 import app.photon.signal.db.updateDmTimer
 import app.photon.signal.db.upsertConversation
 import app.photon.signal.plannedRows
@@ -212,12 +211,10 @@ internal class SyncMessageHandler(
         // join, a poll vote, a pin), and those must not read anything.
         if (rows.isEmpty() && !data.isExpirationUpdate) return
         if (!alreadyStored) {
-            // Capture destination phone and profile key so profile fetch can find names.
+            // The transcript's profile key is the user's own, as every
+            // message carries its sender's. It mustn't be stored as the
+            // recipient's: their name can't be read with it.
             sent.destinationE164?.let { messageDb.updateContactPhone(destinationAci, it) }
-            val syncProfileKey = data.profileKey?.toByteArray()
-            if (syncProfileKey != null && syncProfileKey.size == 32) {
-                messageDb.updateContactProfileKey(destinationAci, syncProfileKey)
-            }
 
             // The title is resolved when read (SignalNames), from the
             // ACI's contact row: the phone contact sync mapped to it

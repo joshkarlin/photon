@@ -23,6 +23,7 @@ Threads follow the LightOS look: no bubbles, received messages on the left, your
 - **One-to-one chats** have a time above the first message of each run (a change of sender, or a gap of more than 15 minutes). Tap any other message to see its time and whether it was delivered or read.
 - **Groups** have a "Name  12:36" line above each run of incoming messages.
 - **Calls and timer changes** are one centred line, such as "Missed voice call · 14:02" or "Disappearing messages · 1 week". While a chat's messages disappear, its title has "disappearing · 1 week" under it.
+- **When a platform is offline** for more than a few seconds, its chats have "connecting" or "disconnected" under the title.
 - **Formatting**: bold, italic, strikethrough, code and quotes are drawn as such. On WhatsApp, type `*bold*` or `_italic_` yourself. Tap a message with a covered spoiler to read it.
 - **View-once media** reads "[ view-once photo · open on your phone ]". A WhatsApp message your main phone hasn't passed on yet reads "[ waiting for this message · open on your phone ]" until it arrives.
 - **Locations** (WhatsApp) show the place's name or address with its coordinates beneath. Tap one to open it in a map app (Organic Maps on the LP3).
@@ -46,6 +47,7 @@ SMS messages offer only Copy and Retry.
 
 - **Attach (+)** opens Photos and Files. On WhatsApp it also has Stickers: the ones you've starred on your main phone. Tap one to send it.
 - **Voice notes**: the microphone beside the text field records one.
+- **A message that doesn't go** says "Send failed" and stays in the chat: long-press it for Retry.
 - **Paste** is a button under the Light keyboard, shown when there's something to paste. In the full-screen editor it's at the top right of an empty message. With the system keyboard, long-press the text field. A pasted photo or video is shown before you send it.
 - **The keyboard** shows when you tap the text field, and hides when you tap the thread or turn the dial.
 

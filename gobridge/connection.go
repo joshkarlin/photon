@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"go.mau.fi/whatsmeow"
+	"go.mau.fi/whatsmeow/types/events"
 )
 
 const (
@@ -24,6 +25,21 @@ const (
 	// minutes; a socket left half-dead by a network switch looks connected
 	// all that time, and every send on it hangs.
 	keepAliveFailuresBeforeReset = 2
+
+	// initialPause and maxPause bound how long reconnecting pauses after
+	// WhatsApp ends a connection for good (another client took it over, a
+	// refusal): it doubles each time that happens again.
+	initialPause = time.Minute
+	maxPause     = time.Hour
+
+	// outdatedPause is how long until WhatsApp is asked again about a client
+	// version it refused. A newer version number may have been published.
+	outdatedPause = 24 * time.Hour
+
+	// stableConnection is how long a connection must last for the next pause
+	// to start from initialPause again. Two clients taking the session from
+	// each other each connect for a moment.
+	stableConnection = 10 * time.Minute
 
 	// sendTimeout bounds one text send or retry, a reaction, an edit or a
 	// delete for everyone, so the row is marked failed
@@ -89,6 +105,9 @@ func (b *Bridge) markConnectionConnected() {
 	b.resetReconnectStateLocked()
 	b.reconnectPaused = false
 	b.loginPendingSince = time.Time{}
+	if b.connectedSince.IsZero() {
+		b.connectedSince = wallClock()
+	}
 	b.reconnectMu.Unlock()
 	b.setConnectionState("connected", "")
 }
@@ -98,11 +117,72 @@ func (b *Bridge) resetReconnectStateLocked() {
 	b.reconnectNext = time.Time{}
 }
 
-func (b *Bridge) pauseReconnect(reason string) {
+// wallClock is the time without Go's monotonic reading, which stops while
+// the phone sleeps: a pause counted by it could last for days.
+func wallClock() time.Time { return time.Now().Round(0) }
+
+// stopReconnecting ends automatic reconnects until the user links or
+// reconnects: the session is gone.
+func (b *Bridge) stopReconnecting(reason string) {
 	b.reconnectMu.Lock()
 	b.reconnectPaused = true
+	b.pausedUntil = time.Time{}
+	b.connectionEndedLocked(wallClock())
 	b.reconnectMu.Unlock()
-	b.log.Warnf("WhatsApp automatic reconnect paused: %s", reason)
+	b.log.Warnf("WhatsApp automatic reconnect stopped: %s", reason)
+}
+
+// pauseReconnect holds automatic reconnects back for a while, at least
+// atLeast. WhatsApp ended the connection, so trying again at once is no use
+// (or makes it worse), but none of the reasons lasts for ever.
+func (b *Bridge) pauseReconnect(reason string, atLeast time.Duration) {
+	now := wallClock()
+	b.reconnectMu.Lock()
+	b.connectionEndedLocked(now)
+	if b.pauseDelay == 0 {
+		b.pauseDelay = initialPause
+	} else {
+		b.pauseDelay = min(b.pauseDelay*2, maxPause)
+	}
+	wait := max(b.pauseDelay, atLeast)
+	b.reconnectPaused = true
+	b.pausedUntil = now.Add(wait)
+	b.reconnectMu.Unlock()
+	b.log.Warnf("WhatsApp automatic reconnect paused for %s: %s", wait.Round(time.Second), reason)
+}
+
+// pauseOverLocked reports whether a pause has run its course.
+func (b *Bridge) pauseOverLocked(now time.Time) bool {
+	return !b.pausedUntil.IsZero() && !now.Before(b.pausedUntil)
+}
+
+// connectionEndedLocked notes that WhatsApp is no longer connected. A
+// connection that had lasted clears the next pause's doubling.
+func (b *Bridge) connectionEndedLocked(now time.Time) {
+	if !b.connectedSince.IsZero() && now.Sub(b.connectedSince) >= stableConnection {
+		b.pauseDelay = 0
+	}
+	b.connectedSince = time.Time{}
+}
+
+// connectionEnded is connectionEndedLocked for a dropped socket, which also
+// ends any login it was in.
+func (b *Bridge) connectionEnded() {
+	b.reconnectMu.Lock()
+	b.loginPendingSince = time.Time{}
+	b.connectionEndedLocked(wallClock())
+	b.reconnectMu.Unlock()
+}
+
+// pauseFor is the least time to stay away after d.
+func pauseFor(d events.PermanentDisconnect) time.Duration {
+	if ban, ok := d.(*events.TemporaryBan); ok {
+		if ban.Expire > 0 {
+			return ban.Expire
+		}
+		return maxPause
+	}
+	return 0
 }
 
 // clearLoginPending forgets how long a socket has been logging in: the
@@ -177,6 +257,10 @@ func (b *Bridge) ensureConnection(force bool, reason string) error {
 	if force {
 		// A user-requested refresh is an explicit request to try again after a
 		// permanent/retryable state, but it still does not erase credentials.
+		b.reconnectPaused = false
+		b.pauseDelay = 0
+		b.resetReconnectStateLocked()
+	} else if b.reconnectPaused && b.pauseOverLocked(wallClock()) {
 		b.reconnectPaused = false
 		b.resetReconnectStateLocked()
 	} else if b.reconnectPaused || time.Now().Before(b.reconnectNext) {
@@ -279,7 +363,8 @@ func (b *Bridge) handleReconnect() (json.RawMessage, error) {
 // network changed (WiFi to mobile data, or back). The old socket is bound to
 // the old network and can look connected for minutes without carrying
 // anything, so it isn't trusted. Unlike a manual reconnect this respects a
-// pause: a replaced stream or a ban isn't cured by a new network.
+// pause: a replaced stream or a ban isn't cured by a new network, and the
+// watchdog lifts the pause when it's over.
 //
 // It answers at once and reconnects in the background, as asking whatsmeow
 // about its socket waits for any dial whatsmeow has under way.

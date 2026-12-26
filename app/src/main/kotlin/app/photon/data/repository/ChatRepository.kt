@@ -3,9 +3,11 @@ package app.photon.data.repository
 import app.photon.data.db.PhotonDatabase
 import app.photon.data.model.Conversation
 import app.photon.data.model.Message
+import app.photon.data.model.MessageStatus
 import app.photon.data.model.BridgeEvent
 import app.photon.data.names.LocalContacts
 import app.photon.service.BridgeClient
+import app.photon.signal.receiver.contentTypeForMime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -44,6 +46,8 @@ class ChatRepository(
     // response doesn't flow through bridge.events.
     private val localChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
+    private val outbox = Outbox(bridge.isConnected, stored = { db.getMessage(it) != null }, onChange = ::nudge)
+
     private val changes: Flow<Unit> = merge(
         bridge.events.filter { it.type in REFRESH_EVENTS }.map { },
         // Events emitted while the bridge was down are gone — re-query
@@ -61,7 +65,7 @@ class ChatRepository(
     fun messages(conversationJid: String, limit: Int = 50): Flow<List<Message>> =
         messagesFlow(
             changes = changes,
-            load = { db.getMessages(conversationJid, limit) },
+            load = { outbox.messages(conversationJid) + db.getMessages(conversationJid, limit) },
             loadReactions = { db.getReactions(it) },
             lookupReply = { db.getMessage(it) },
         )
@@ -92,16 +96,22 @@ class ChatRepository(
     }
 
     suspend fun sendMessage(jid: String, text: String, replyToId: String? = null): BridgeEvent {
-        return bridge.sendMessage(jid, text, replyToId).also { nudge() }
+        val message = outgoing(jid, "text", text, replyToId)
+        return outbox.send(message) { id -> bridge.sendMessage(jid, text, replyToId, id) }.also { nudge() }
     }
 
     suspend fun retryMessage(messageId: String): BridgeEvent {
-        return bridge.retryMessage(messageId).also { nudge() }
+        return (outbox.retry(messageId) ?: bridge.retryMessage(messageId)).also { nudge() }
     }
 
     suspend fun deleteMessage(jid: String, messageId: String, forEveryone: Boolean): BridgeEvent {
+        // One that never reached the bridge isn't in its database either.
+        if (outbox.delete(messageId)) return BridgeEvent(type = "delete_message_response")
         return bridge.deleteMessage(jid, messageId, forEveryone).also { nudge() }
     }
+
+    /** Forget messages still on their way to the bridge: the account was unlinked. */
+    fun clearOutbox() = outbox.clear()
 
     suspend fun sendMedia(
         jid: String,
@@ -111,8 +121,38 @@ class ChatRepository(
         replyToId: String?,
         fileName: String? = null,
     ): BridgeEvent {
-        return bridge.sendMedia(jid, filePath, mimeType, caption, replyToId, fileName).also { nudge() }
+        val contentType = contentTypeForMime(mimeType)
+        val message = outgoing(jid, contentType, if (contentType == "document") fileName else caption, replyToId)
+            .copy(mediaUrl = filePath, mediaMime = mimeType)
+        return outbox.send(message) { id ->
+            bridge.sendMedia(jid, filePath, mimeType, caption, replyToId, fileName, id)
+        }.also { nudge() }
     }
+
+    /** Send the favourite sticker [stickerId], whose image is at [path]. */
+    suspend fun sendSticker(jid: String, stickerId: String, path: String?, replyToId: String?): BridgeEvent {
+        val message = outgoing(jid, "sticker", null, replyToId).copy(mediaUrl = path, mediaMime = "image/webp")
+        return outbox.send(message) { id -> bridge.sendSticker(jid, stickerId, replyToId, id) }.also { nudge() }
+    }
+
+    /** A message of the user's as it shows until the bridge stores it. */
+    private fun outgoing(jid: String, contentType: String, text: String?, replyToId: String?) = Message(
+        id = Outbox.newMessageId(),
+        conversationJid = jid,
+        senderJid = "me",
+        timestamp = System.currentTimeMillis() / 1000,
+        contentType = contentType,
+        textBody = text?.takeIf { it.isNotBlank() },
+        mediaUrl = null,
+        mediaMime = null,
+        mediaSize = null,
+        thumbnailPath = null,
+        stickerPackId = null,
+        replyToId = replyToId,
+        editVersion = 0,
+        isFromMe = true,
+        status = MessageStatus.SENDING,
+    )
 
     suspend fun sendReaction(jid: String, messageId: String, senderJid: String, emoji: String): BridgeEvent {
         return bridge.sendReaction(jid, messageId, senderJid, emoji).also { nudge() }

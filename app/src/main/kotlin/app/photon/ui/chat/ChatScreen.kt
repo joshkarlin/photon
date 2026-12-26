@@ -21,6 +21,7 @@ import app.photon.data.names.DisplayNames
 import app.photon.service.Sessions
 import app.photon.ui.shared.COPIED
 import app.photon.ui.shared.ChatScreenContent
+import app.photon.ui.shared.connectionLines
 import app.photon.ui.shared.VisibleConversationEffect
 import app.photon.ui.shared.components.CopiedMedia
 import app.photon.ui.shared.components.MediaViewer
@@ -74,6 +75,7 @@ internal fun ChatScreen(
         if (conversation == null && !isGroup) backend.newChatTitle(jid) else null
     }
     val title = newChatTitle ?: DisplayNames.title(jid, conversation?.name, isGroup, backend.platform)
+    val connection by remember(backend) { connectionLines(backend.connectionState) }.collectAsState(initial = null)
     var viewingMedia by remember { mutableStateOf<Message?>(null) }
 
     // Group sender names, resolved again as names are learned or LP3 contacts change.
@@ -126,6 +128,7 @@ internal fun ChatScreen(
         onSendAudio = if (capabilities.audio) {
             { path, replyToId -> act("Voice note") { backend.sendAudio(jid, path, replyToId) } }
         } else null,
+        voiceNoteFormat = backend.voiceNoteFormat,
         onSendMedia = if (capabilities.media) {
             { path, mime, fileName, replyToId -> act("Media send") { backend.sendMedia(jid, path, mime, replyToId, fileName) } }
         } else null,
@@ -153,6 +156,7 @@ internal fun ChatScreen(
         supportsReply = capabilities.reply,
         onCall = if (!isGroup && capabilities.voiceCalls) onCall else null,
         disappearingSeconds = conversation?.disappearingSeconds ?: 0,
+        connection = connection,
     )
 
     viewingMedia?.let { media ->

@@ -21,7 +21,7 @@ import org.whispersystems.signalservice.internal.push.AttachmentPointer
  * SignalStorageMutes, SignalTimers and SignalEdits.
  */
 class SignalMessageDatabase(context: Context) : SQLiteOpenHelper(
-    context, DATABASE_NAME, null, 10,
+    context, DATABASE_NAME, null, 11,
 ) {
     companion object {
         const val DATABASE_NAME = "signal_messages.db"
@@ -192,6 +192,14 @@ class SignalMessageDatabase(context: Context) : SQLiteOpenHelper(
             // How parts of a message's text are drawn (encodeTextStyles).
             // Styles weren't kept until now, so stored messages stay plain.
             db.execSQL("ALTER TABLE messages ADD COLUMN text_styles TEXT")
+        }
+        if (oldVersion < 11) {
+            // Older builds stored the user's own profile key as the contact's
+            // after a message sent from the primary, which cost some their
+            // names. The primary's contact records have the right keys and
+            // names, so the next connect reads every record again.
+            db.execSQL("DELETE FROM storage_records")
+            db.execSQL("DELETE FROM storage_manifest")
         }
     }
 

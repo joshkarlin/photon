@@ -11,7 +11,7 @@ import org.whispersystems.signalservice.internal.storage.protos.ManifestRecord
 import java.util.Base64
 
 // What Photon takes from the storage service: each chat's mute and archive
-// state, and the account's "keep muted chats archived". Pure mapping, so it
+// state, each contact's profile key and name, and the account's "keep muted chats archived". Pure mapping, so it
 // can be tested without a network or the library's crypto.
 
 /**
@@ -73,6 +73,11 @@ internal fun contactConversationJid(
     phone?.let(aciForPhone)?.let { return it }
     return pni ?: e164
 }
+
+/** The contact's own Signal profile name, or null when the primary hasn't read it. */
+internal fun profileNameOf(contact: ContactRecord): String? =
+    listOf(contact.givenName, contact.familyName).map { it.trim() }.filter { it.isNotEmpty() }
+        .joinToString(" ").takeIf { it.isNotEmpty() }
 
 /** A service id from a record's binary field, or else its string field; null when neither is a known id. */
 private fun serviceId(string: String, binary: ByteString, pni: Boolean = false): ServiceId? {

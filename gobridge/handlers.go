@@ -51,7 +51,7 @@ func (b *Bridge) HandleEvent(evt interface{}) {
 		}
 	case *events.Disconnected:
 		b.log.Infof("Disconnected from WhatsApp")
-		b.clearLoginPending()
+		b.connectionEnded()
 		state, _ := b.currentConnectionState()
 		if state != "logged_out" {
 			b.setConnectionState("connecting", "WhatsApp socket disconnected; reconnecting")
@@ -59,7 +59,7 @@ func (b *Bridge) HandleEvent(evt interface{}) {
 	case *events.LoggedOut:
 		reason := v.PermanentDisconnectDescription()
 		b.log.Infof("Logged out: %s", reason)
-		b.pauseReconnect(reason)
+		b.stopReconnecting(reason)
 		b.setConnectionState("logged_out", reason)
 	case *events.KeepAliveTimeout:
 		b.log.Warnf("WhatsApp keepalive timeout (errors=%d)", v.ErrorCount)
@@ -72,8 +72,8 @@ func (b *Bridge) HandleEvent(evt interface{}) {
 		b.handleClientOutdated()
 	case events.PermanentDisconnect:
 		reason := v.PermanentDisconnectDescription()
-		b.log.Errorf("WhatsApp connection requires attention: %s", reason)
-		b.pauseReconnect(reason)
+		b.log.Errorf("WhatsApp ended the connection: %s", reason)
+		b.pauseReconnect(reason, pauseFor(v))
 		b.setConnectionState("disconnected", reason)
 	case *events.PairSuccess:
 		b.log.Infof("Pair success on %s", v.Platform)
