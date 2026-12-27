@@ -2,7 +2,7 @@
 
 What changed in each release of Photon, newest first, with anything to do after updating. Release candidates aren't listed; each version's entry covers them. The APKs are on the [Releases](https://github.com/joshkarlin/photon/releases) page.
 
-## 0.8.1 (unreleased)
+## 0.8.1 (27 December 2026)
 
 No re-pair is needed. This version upgrades Signal's message database, so you can't go back to 0.8.0 afterwards without clearing Photon's data.
 

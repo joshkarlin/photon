@@ -30,55 +30,22 @@ sqlite3 /tmp/photon/app.db
 
 ## Start here (v0.8.1)
 
-VN1, VN2, PH1, CN1, CN2, SN1, SK4, SK5, PC1, SK3, SK1 and SK2. CP1 to CP3 (rc.2). SU1, then LK1 to LK7, on a copy of Photon that has never been set up. Then UP1.
+VN2, CN2, SK4, SK5, PC1, SK3, SK1 and SK2. CP1 to CP3 (rc.2). SU1, then LK1 to LK7, on a copy of Photon that has never been set up. Then UP1.
 
 ## v0.8.1
 
-### Voice notes, connection and Signal names (rc.6)
-
-#### VN1. A WhatsApp voice note shows its length and waveform
-- **Was:** other devices showed a voice note from Photon as 0B, with no waveform.
-- **Do:** in a WhatsApp chat, record about 5 seconds, part quiet and part loud, and send it. Look at it on your main phone, on WhatsApp Web if you use it, and on the other person's phone. Then send one offline, reconnect and Retry it.
-- **Expect:** its length (0:05) and a waveform that follows your voice, before it's played. It plays, and sounds clearer than before. The retried one is the same.
-- **Logs:** `Sending a voice note: 5s, … bytes, 64-bar waveform` (`GoBridge`).
+### Voice notes and connection (rc.6)
 
 #### VN2. A Signal voice note is a voice note everywhere
 - **Was:** Photon sent Signal voice notes as Ogg Opus, which Signal on iPhone lists as a plain file.
 - **Do:** send one in a Signal chat. Look at it on your main phone and on the other person's (an iPhone if you can). Play it in Photon too.
 - **Expect:** a voice note with its length and waveform, which plays on each.
 
-#### CN1. A chat says when its platform is offline
-- **Do:** open a WhatsApp chat, turn on airplane mode and wait 5 seconds. Turn it off. Do the same in a Signal chat.
-- **Expect:** "connecting" (or "disconnected") appears under the title after about 3 seconds, and goes once it's back. A switch between WiFi and mobile data shows nothing unless it takes longer than that. A chat with a disappearing timer shows the timer again once connected.
-
 #### CN2. WhatsApp comes back by itself, and nothing sent meanwhile is lost
 - **Was:** some errors from WhatsApp stopped reconnecting until Settings › WhatsApp › Reconnect, and a message sent while the bridge restarted was lost.
 - **Do:** use Photon normally for a few days. To force a restart on a debug build, run `adb shell "run-as app.photon pkill -f libgobridge"` and send a message within a second.
 - **Expect:** the message shows as sending, then sent, once. WhatsApp never stays disconnected while other apps are online.
 - **Logs:** `WhatsApp automatic reconnect paused for … : <reason>` (`GoBridge`), then `WhatsApp is connected` (`BridgeClient`) by itself after that time.
-
-#### SN1. Signal names stay
-- **Was:** after you messaged someone from your main phone, Photon stored your profile key as theirs, and they could show as a number.
-- **Do:** after updating, look for Signal chats titled with a number. From your main phone, message someone who isn't an LP3 contact, and look at their chat in Photon.
-- **Expect:** within a minute of connecting, chats with people on your main phone's Signal list have names. The person you messaged keeps theirs. Muted and archived chats are as they were.
-- **Logs:** `Storage manifest vN: read R chat records` (`SignalMessageReceiver`) once after the update, with R about your number of Signal contacts and groups.
-
-### Photos just taken
-
-#### PH1. A photo just taken is in Photos
-- **Was:** Photos could leave out photos just taken with Light's Camera, though Album and Files showed them.
-- **Do:** take a photo with Light's Camera tool, go straight to a WhatsApp or Signal chat, then Attach (+) › Photos. Send it. Do it again with a video, with two photos taken in a row, and a few more times over a day without restarting the phone. If the phone already had photos missing from Photos, look for those too.
-- **Expect:** the new photo is first in the picker each time, and older missing ones are back. The picker opens after a short pause at most, never more than about 2 seconds. No permission is asked for.
-- **Logs:** `Opening Photos before the camera folders were reread` (`MediaInput`) means Android took over 2 seconds; closing the picker and tapping Photos again should then show the photo.
-- **If one is still missing:** before restarting the phone (a restart repairs the entry), run these. They change nothing, and print no names or places:
-
-  ```sh
-  adb shell "content query --uri 'content://media/external/images/media?includePending=1' --projection _id:_size:is_pending:width:owner_package_name:date_added:date_modified:generation_added:generation_modified --sort '_id DESC'" | head -5
-  adb shell 'cd /sdcard/Pictures/Light && ls -t | head -3 | while read -r f; do stat -c "%s bytes, written %Y" "$f"; done'
-  adb shell "logcat -d -s PickerDbFacade:V MediaProvider:I" | grep -E "CHECK constraint|Scanned external" | cut -c1-140 | tail -5
-  ```
-
-  `_size=0` or `_size=NULL` beside a file with bytes in it means the entry was never updated, and `CHECK constraint failed: size_bytes > 0` is the picker refusing it. `Scanned external_primary due to REASON_DEMAND` is Photon's rescan. A normal `_size` means the cause is something else.
 
 ### Calls placed from Photon (rc.4)
 
