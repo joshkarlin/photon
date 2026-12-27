@@ -357,6 +357,37 @@ class SignalMessageDatabaseUpgradeTest {
         }
     }
 
+    /** v11 → v12: polls can be stored, and storage is read again for what read receipts need. */
+    @Test
+    fun upgradeToV12AddsPollsAndRereadsStorage() {
+        val chat = "00000000-0000-4000-8000-00000000a11c"
+        SignalMessageDatabase(context).use { v11 ->
+            v11.upsertConversation(jid = chat, name = null, isGroup = false)
+            v11.insertIncomingMessage("${chat}_1000_r", chat, chat, 1, "text", "hello")
+            v11.applyStorageManifest(5, emptyList(), listOf(StorageMute("s", chat, -1)))
+            with(v11.writableDatabase) {
+                execSQL("DROP TABLE polls")
+                execSQL("DROP TABLE poll_votes")
+                execSQL("ALTER TABLE messages RENAME COLUMN long_text TO before_v12")
+                for (col in listOf("accepted", "blocked", "read_receipts")) {
+                    execSQL("ALTER TABLE storage_records RENAME COLUMN $col TO ${col}_before")
+                }
+                version = 11
+            }
+        }
+
+        SignalMessageDatabase(context).use { db ->
+            assertEquals(12, db.readableDatabase.version)
+            assertEquals("hello", db.getMessages(chat).single().textBody)
+            assertEquals(true, db.getConversation(chat)?.isMuted, "the mute stays until storage is read again")
+            assertNull(db.storageManifestVersion())
+            assertEquals(emptyMap(), db.getPolls(listOf("${chat}_1000_r")))
+            assertEquals(emptyList(), db.pendingLongTexts())
+            db.applyStorageManifest(5, emptyList(), listOf(StorageMute("me", "me", 0, readReceipts = true)))
+            assertEquals(setOf("me"), db.storageRecordIds())
+        }
+    }
+
     /** v9 → v10: messages can hold styles; the ones stored before have none. */
     @Test
     fun upgradeToV10AddsStyles() {

@@ -37,7 +37,6 @@ Start with ED1, PO1 and RR1. This build upgrades Signal's database: an older Pho
 #### ED1. Edit a sent message
 - **Do:** on WhatsApp and on Signal, in a DM and a group, send a text with a typo, then long-press it › Edit, fix it and send. Edit it once more. Look on the other phone and on your main phone. Do it with something half-typed in the field first, and with Compose: Full screen.
 - **Expect:** the message changes in place everywhere, once. The half-typed text comes back after sending or tapping the cross. Tapping the message shows "edited · delivered".
-- **Logs:** `Sent edit of …` (`SignalMessageSender`).
 
 #### ED2. When it's not offered
 - **Do:** long-press a WhatsApp text sent over 15 minutes ago, a Signal one over a day ago, a photo, a failed message and someone else's message.
@@ -48,7 +47,7 @@ Start with ED1, PO1 and RR1. This build upgrades Signal's database: an older Pho
 #### PO1. Vote
 - **Do:** have someone send a poll that takes one answer and one that takes several, on WhatsApp and Signal, in a group and a DM. Vote in each from Photon, change the vote, then remove it. Vote from the other phones too.
 - **Expect:** each phone shows the same votes. The page names who voted for what. A vote made on your main phone shows as yours in Photon.
-- **Logs:** `Sent vote on …`; `Vote on … not counted` means one was ignored.
+- **Logs:** on Signal, `Vote on … not counted` (`SignalMessageReceiver`) means one was ignored.
 
 #### PO2. Ended and hidden polls
 - **Do:** end a Signal poll from the phone that sent it. On WhatsApp, open one with an end time that's passed, and one that hides voters.
