@@ -28,6 +28,27 @@ sqlite3 /tmp/photon/app.db
 
 "Other phone" means your primary phone or a contact's phone, whichever the step needs.
 
+## Unreleased
+
+### Locations
+
+#### LO1. Sending where you are
+- **Do:** in a WhatsApp, a Signal and an SMS chat, tap Attach (+) › Location. Allow the location the first time, wait for "within … m", check the coordinates, and tap Send. Look at each on the other phone.
+- **Expect:** nothing goes before Send. WhatsApp shows a pin in the right place, and Signal and SMS a Google Maps link that opens there. In Photon each reads "Location" with its coordinates. In SMS, Attach has only Location.
+- **Caveats:** note how long the first fix takes, indoors and out.
+
+#### LO2. Without permission, or with location off
+- **Do:** refuse the permission, then open Location again. Allow it in Settings › About › Permissions, turn the phone's location off, and open it again.
+- **Expect:** the page says why each time, has no Send, and finds you once both are put right.
+
+#### LO3. A pin sent offline can be retried
+- **Do:** open Location, wait for the fix, turn on airplane mode and tap Send. Turn it off, then long-press the message › Retry.
+- **Expect:** it shows as failed, then goes as the same pin, once.
+
+#### LO4. Opening places
+- **Do:** from the other phone, share a place and your current location on WhatsApp, a location on Signal, and as text a Google Maps link copied from a computer's address bar. Tap each.
+- **Expect:** each opens at the right point in the map app. With two installed, "Open In" lists both first. A Signal location that came as a picture opens from its long-press menu, Open Map. A maps.app.goo.gl link stays plain text.
+
 ## Start here (v0.8.1)
 
 VN2, CN2, SK4, SK5, PC1, SK3, SK1 and SK2. CP1 to CP3 (rc.2). SU1, then LK1 to LK7, on a copy of Photon that has never been set up. Then UP1.

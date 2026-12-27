@@ -2,6 +2,13 @@
 
 What changed in each release of Photon, newest first, with anything to do after updating. Release candidates aren't listed; each version's entry covers them. The APKs are on the [Releases](https://github.com/joshkarlin/photon/releases) page.
 
+## Unreleased
+
+**Locations**
+- Send where you are: Attach (+) › Location, on WhatsApp, Signal and SMS. It shows how close it is before you send it. WhatsApp gets a pin, Signal and SMS a Google Maps link.
+- Map links with coordinates in them open in a map app when tapped, as WhatsApp's pins do.
+- With more than one map app installed, Photon asks which to open.
+
 ## 0.8.1 (27 December 2026)
 
 No re-pair is needed. This version upgrades Signal's message database, so you can't go back to 0.8.0 afterwards without clearing Photon's data.

@@ -77,13 +77,14 @@ There are no known bugs open. These are the limits you're likely to meet; where 
 Everywhere:
 
 - **A new message doesn't appear on screen by itself**: LightOS doesn't show other apps' notifications. Photon can sound or vibrate, and you open it to read the message.
-- **Not yet built**: editing a sent message, searching messages, voting in polls (a poll shows as text) and sending your location.
+- **Not yet built**: editing a sent message, searching messages, and voting in polls (a poll shows as text).
 - **Groups can't be created or managed**: Photon sends and receives in the groups you're already in.
 - **Mutes, archives and disappearing-message timers can't be changed in Photon**: it follows what you set on your main phone.
 - **Delete removes a message from Photon only**: your main phone keeps it. Delete for Everyone removes it for everyone.
 - **View-once photos, videos and voice notes can't be opened**: Photon shows that one arrived, and you open it on your main phone.
 - **Old photos and files can stop opening**: Photon deletes media five minutes after you view it and downloads it again on a tap, which fails once WhatsApp or Signal has dropped its copy (after some weeks). Save what you want to keep.
 - **Photon can't take photos**: take one with the LP3's Camera, then attach it.
+- **Short Google Maps links (maps.app.goo.gl) don't open a map**: only Google can say where one points, and Photon doesn't ask it. Links with the coordinates in them do.
 - **Animated stickers don't move**, and some WhatsApp ones show only as "[ sticker ]".
 - **Dictation is English only**, and isn't available with Compose: Inline and Keyboard: System together.
 - **Signal videos are lightly tested**: sending one hasn't been checked thoroughly on a phone.
@@ -94,7 +95,7 @@ WhatsApp:
 - **History arrives only while linking**: if older chats are missing afterwards, unlink and link again.
 - **Only starred stickers can be sent**: WhatsApp tells linked devices which stickers you've starred, not which packs you have.
 - **A chat's disappearing-message timer can be unknown at first**: until a message in that chat carries it, what you send there from Photon doesn't disappear. "Disappear after read" timers aren't followed.
-- **Live locations show only their starting point.**
+- **Live locations show only their starting point**, and can't be sent: WhatsApp doesn't give linked devices the updates.
 - **It needs Google's DNS**: WhatsApp can't connect on a network that blocks 8.8.8.8.
 
 Signal:

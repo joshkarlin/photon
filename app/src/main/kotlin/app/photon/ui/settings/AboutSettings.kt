@@ -132,6 +132,7 @@ internal val PRIVACY_TEXT = listOf(
         "voice notes are downloaded as they arrive, and a sticker is kept as long as its message. " +
         "The stickers you've starred in WhatsApp are kept until you unstar them.",
     "A photo or video you copy is kept for the clipboard until you copy something else, for a day at most.",
+    "Your location is read only while the page for sending it is open, and goes only to the chat you send it to.",
     "Dictation runs on the phone. Nothing you say leaves it.",
 )
 

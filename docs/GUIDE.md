@@ -26,7 +26,8 @@ Threads follow the LightOS look: no bubbles, received messages on the left, your
 - **When a platform is offline** for more than a few seconds, its chats have "connecting" or "disconnected" under the title.
 - **Formatting**: bold, italic, strikethrough, code and quotes are drawn as such. On WhatsApp, type `*bold*` or `_italic_` yourself. Tap a message with a covered spoiler to read it.
 - **View-once media** reads "[ view-once photo · open on your phone ]". A WhatsApp message your main phone hasn't passed on yet reads "[ waiting for this message · open on your phone ]" until it arrives.
-- **Locations** (WhatsApp) show the place's name or address with its coordinates beneath. Tap one to open it in a map app (Organic Maps on the LP3).
+- **Locations** show the place's name or address with its coordinates beneath. Tap one to open it in a map app. With more than one installed, Photon asks which.
+- **Map links** from Google Maps, Apple Maps and OpenStreetMap open the same way when the link has its coordinates in it. Short ones (maps.app.goo.gl) don't have them. On a photo or video, long-press for Open Map.
 - **Stickers** show in colour and don't move. Tap one to see it larger.
 - **Photos, videos and files** open full screen when tapped. Save is at the top right: photos go to Pictures/Photon, videos to Movies/Photon and everything else to Download/Photon.
 
@@ -37,6 +38,7 @@ Long-press a message for its actions. Only the ones that apply are listed:
 - **Reply**. Swiping the message does the same.
 - **React**, on other people's messages.
 - **Retry**, on a message that failed to send.
+- **Open Map**, on a photo or video with a map link in its caption.
 - **Copy**. A photo or video has Copy Photo or Copy Video, and Copy Text for its caption.
 - **Delete** removes the message from Photon only.
 - **Delete for Everyone**, on your own messages, asks first.
@@ -45,13 +47,14 @@ SMS messages offer only Copy and Retry.
 
 ### Writing and sending
 
-- **Attach (+)** opens Photos and Files. On WhatsApp it also has Stickers: the ones you've starred on your main phone. Tap one to send it.
+- **Attach (+)** opens Photos, Files and Location. On WhatsApp it also has Stickers: the ones you've starred on your main phone. Tap one to send it.
+- **Location** finds where you are and says how close it is ("within 12 m"). Nothing goes until you tap Send. WhatsApp gets a pin; Signal and SMS get a Google Maps link, which any phone can open. It needs the phone's location turned on, and can take a minute indoors.
 - **Voice notes**: the microphone beside the text field records one.
 - **A message that doesn't go** says "Send failed" and stays in the chat: long-press it for Retry.
 - **Paste** is a button under the Light keyboard, shown when there's something to paste. In the full-screen editor it's at the top right of an empty message. With the system keyboard, long-press the text field. A pasted photo or video is shown before you send it.
 - **The keyboard** shows when you tap the text field, and hides when you tap the thread or turn the dial.
 
-SMS chats send text only, so they have no Attach and no voice notes.
+SMS chats send text only: Attach has just Location, and there are no voice notes.
 
 ### A chat's title
 

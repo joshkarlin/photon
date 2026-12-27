@@ -7,6 +7,7 @@ Photon is a messaging app that runs entirely on your Light Phone III. This page 
 - It has no servers and no account of its own. Nobody runs a relay between you and WhatsApp or Signal.
 - No analytics, no ads, no crash reports, no telemetry of any kind.
 - It never uploads your contacts. WhatsApp is asked about one number at a time, only when you start a new chat with it.
+- It doesn't follow where you are. Your location is read only while the page for sending it is open, and goes only to the chat you send it to.
 - Dictation runs on the phone. Nothing you say leaves it.
 
 ## What Photon connects to
@@ -17,6 +18,8 @@ Photon is a messaging app that runs entirely on your Light Phone III. This page 
 | Signal's servers | While Signal is linked | Sending and receiving, as a linked device of your account |
 | Google's DNS (8.8.8.8) | While WhatsApp is linked | The WhatsApp bridge looks up WhatsApp's server names there |
 | GitHub (github.com) | Once, if you turn on Dictation | Downloading the speech model (108 MB) |
+
+A location you send on Signal or by SMS is a Google Maps link. Writing the link contacts nobody; whoever opens it in a browser contacts Google. Photon shows no maps itself: a place you tap is handed to the map app you choose.
 
 SMS goes through the phone's own radio, as in any SMS app.
 
@@ -50,10 +53,11 @@ Each is asked for when first needed, and Photon works without any you refuse.
 | Notifications | Message and call notifications |
 | Contacts | Showing your LP3 contacts' names, New message, and saving a contact |
 | SMS (read and send) | The SMS chats |
+| Location | Sending your location, from its page in Attach |
 | Microphone | Voice notes, WhatsApp calls and dictation |
 | Display over other apps, full-screen notifications | Showing a ringing call (Settings › Notifications › Call Screen) |
 
-Photon doesn't ask for the camera, your location or your files. Attachments come through Android's own pickers, which hand over only what you choose.
+Photon doesn't ask for the camera or your files. Attachments come through Android's own pickers, which hand over only what you choose.
 
 ## Removing your data
 
