@@ -45,6 +45,7 @@ import app.photon.ui.shared.components.AttachSheet
 import app.photon.ui.shared.components.CallRow
 import app.photon.ui.shared.components.ComposeEditor
 import app.photon.ui.shared.components.LocationPage
+import app.photon.ui.shared.components.MapApp
 import app.photon.ui.shared.components.MapAppPage
 import app.photon.ui.shared.components.MessageAction
 import app.photon.ui.shared.components.MessageActionSupport
@@ -271,11 +272,12 @@ internal fun ChatThread(
     val paste = rememberPaste(draft, media)
     val attach = openAttach.takeIf { media.canAttach || onSendLocation != null }
     // A place opens in the map app, or with several asks which.
-    var openingPlace by remember { mutableStateOf<Place?>(null) }
+    var openingPlace by remember { mutableStateOf<Pair<Place, List<MapApp>>?>(null) }
     val openPlace = { place: Place ->
-        if (mapApps(context, place).size > 1) {
+        val apps = mapApps(context, place)
+        if (apps.size > 1) {
             dismissKeyboard()
-            openingPlace = place
+            openingPlace = place to apps
         } else {
             openInMaps(context, place)
         }
@@ -464,9 +466,9 @@ internal fun ChatThread(
                 onClose = { locating = false },
             )
         }
-        openingPlace?.let { place ->
+        openingPlace?.let { (place, apps) ->
             MapAppPage(
-                apps = remember(place) { mapApps(context, place) },
+                apps = apps,
                 onPick = { openInMaps(context, place, it) },
                 onClose = { openingPlace = null },
             )

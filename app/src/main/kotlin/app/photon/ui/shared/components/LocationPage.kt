@@ -80,13 +80,30 @@ internal fun LocationPage(title: String, onSend: (GeoPoint) -> Unit, onClose: ()
 
     var on by remember { mutableStateOf(true) }
     var fix by remember { mutableStateOf<Location?>(null) }
+    LifecycleResumeEffect(Unit) {
+        // It may have been allowed in Android's settings since.
+        if (allowed == false) allowed = context.mayLocate()
+        onPauseOrDispose {}
+    }
     if (allowed == true) {
         LifecycleResumeEffect(Unit) {
             val manager = context.getSystemService(LocationManager::class.java)
             on = manager.isLocationEnabled
             // Back after a while, the phone may be somewhere else.
             fix = null
-            val listener = LocationListener { fix = betterFix(fix, it) }
+            val listener = object : LocationListener {
+                override fun onLocationChanged(location: Location) {
+                    fix = betterFix(fix, location)
+                }
+
+                override fun onProviderEnabled(provider: String) {
+                    on = manager.isLocationEnabled
+                }
+
+                override fun onProviderDisabled(provider: String) {
+                    on = manager.isLocationEnabled
+                }
+            }
             manager.listen(context, listener)
             onPauseOrDispose { manager.removeUpdates(listener) }
         }
@@ -169,11 +186,12 @@ internal fun accuracyText(metres: Float?): String = when {
 }
 
 /**
- * Which of two fixes to keep: the closer one, unless it's getting old and the
- * phone may have moved on.
+ * Which of two fixes to keep: the closer one, unless the phone has moved on
+ * (the two are too far apart for both to be right) or it's getting old.
  */
 internal fun betterFix(current: Location?, new: Location): Location = when {
     current == null || new.within() <= current.within() -> new
+    current.distanceTo(new) > current.within() + new.within() -> new
     new.elapsedRealtimeNanos - current.elapsedRealtimeNanos > FIX_GOES_STALE_NS -> new
     else -> current
 }
@@ -181,9 +199,9 @@ internal fun betterFix(current: Location?, new: Location): Location = when {
 private fun Location.within(): Float = if (hasAccuracy()) accuracy else Float.MAX_VALUE
 
 /** To six decimals, about 10cm: what every platform is sent. */
-private fun pointOf(location: Location) = GeoPoint(sixDecimals(location.latitude), sixDecimals(location.longitude))
+private fun pointOf(location: Location) = GeoPoint(roundedToSixDecimals(location.latitude), roundedToSixDecimals(location.longitude))
 
-private fun sixDecimals(degrees: Double): Double = (degrees * 1e6).roundToLong() / 1e6
+private fun roundedToSixDecimals(degrees: Double): Double = (degrees * 1e6).roundToLong() / 1e6
 
 /** Approximate location will do: the page says how close it is. */
 private fun Context.mayLocate(): Boolean =

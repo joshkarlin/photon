@@ -127,12 +127,13 @@ class MessageActionRulesTest {
         )
     }
 
-    /** Tapping the photo opens the photo, so its map is here. A text's opens on a tap. */
+    /** A tap opens the photo, or shows the text's details, so the map is here. A place alone opens on a tap. */
     @Test
-    fun aPhotoWithAMapLinkOpensTheMap() {
+    fun aMapLinkWithAnythingElseOpensFromTheMenu() {
         val link = "https://maps.google.com/maps?q=51.5,-0.12"
         val photo = message(fromMe = false, contentType = "image", body = link)
         assertEquals(listOf(REPLY, REACT, OPEN_MAP, COPY_PHOTO, COPY_TEXT, DELETE), messageActions(photo, full))
+        assertEquals(listOf(REPLY, REACT, OPEN_MAP, COPY, DELETE), messageActions(message(fromMe = false, body = "Here: $link"), full))
         assertEquals(listOf(REPLY, REACT, COPY, DELETE), messageActions(message(fromMe = false, body = link), full))
     }
 

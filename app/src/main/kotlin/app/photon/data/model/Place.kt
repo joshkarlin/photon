@@ -58,8 +58,8 @@ private const val MAX_LINK_LENGTH = 4_096
 
 private const val NUMBER = """([+-]?\d{1,3}(?:\.\d+)?)"""
 
-/** "51.5,-0.12", maybe after "loc:" and before a sentence's punctuation. */
-private val POINT = Regex("""(?:loc:)?\s*$NUMBER\s*,\s*$NUMBER[\s.,;:!)\]>"']*""")
+/** "51.5,-0.12", maybe after "loc:", and before a name in brackets or a sentence's punctuation. */
+private val POINT = Regex("""(?:loc:)?\s*$NUMBER\s*,\s*$NUMBER(?:\s*\([^)]*\))?[\s.,;:!)\]>"']*""")
 
 /** Where the pin is, in a Google link's `data=`; the `@` before it is only the map's centre. */
 private val GOOGLE_PIN = Regex("""!3d$NUMBER!4d$NUMBER""")
@@ -77,23 +77,37 @@ private fun placeOfLink(link: String): Place? {
     val path = decoded(beforeFragment.substringBefore('?'))
     val query = beforeFragment.substringAfter('?', "").split('&')
         .associate { decoded(it.substringBefore('=')) to decoded(it.substringAfter('=', "")) }
+    val google = GOOGLE_HOST.matches(host) && (host.startsWith("maps.") || path.startsWith("/maps"))
+    val apple = host == "maps.apple.com"
+    val openStreetMap = host == "openstreetmap.org" || host == "osm.org"
     return when {
-        GOOGLE_HOST.matches(host) && (host.startsWith("maps.") || path.startsWith("/maps")) -> google(path, query)
-        host == "maps.apple.com" -> place(query, points = listOf("ll", "coordinate", "q", "daddr"), names = listOf("q", "name"))
-        host == "openstreetmap.org" || host == "osm.org" -> {
-            val point = geoPoint(query["mlat"], query["mlon"]) ?: OSM_CENTRE.find(address.substringAfter('#', ""))?.point()
+        !google && !apple && !openStreetMap -> null
+        isDirections(path, query) -> destination(path, query)?.let { Place(null, it) }
+        google -> google(path, query)
+        apple -> place(query, points = listOf("ll", "coordinate", "q"), names = listOf("q", "name"))
+        else -> {
+            val point = pointIn("${query["mlat"]},${query["mlon"]}") ?: OSM_CENTRE.find(address.substringAfter('#', ""))?.point()
             point?.let { Place(null, it) }
         }
-        else -> null
     }
 }
 
+private fun isDirections(path: String, query: Map<String, String>): Boolean =
+    path.startsWith("/maps/dir") || path.startsWith("/directions") || listOf("daddr", "destination").any { it in query }
+
+/**
+ * Where a link's directions end; null when it only names that. Its other
+ * points are where they start and the middle of the map, which would be the
+ * wrong place to open. Google's path lists the stops, then the map ("/@…").
+ */
+private fun destination(path: String, query: Map<String, String>): GeoPoint? =
+    pointIn(path.substringBefore("/@").substringBefore("/data=").substringAfterLast('/'))
+        ?: pointIn(query["destination"])
+        ?: pointIn(query["daddr"])
+
 private fun google(path: String, query: Map<String, String>): Place? {
-    // Directions list where they start first and where they go last.
-    val segments = path.split('/').asReversed()
-    val inPath = GOOGLE_PIN.find(path)?.point()
-        ?: segments.firstNotNullOfOrNull(::pointIn)
-    val named = place(query, points = listOf("q", "query", "destination", "daddr", "ll"), names = listOf("q", "query"))
+    val inPath = GOOGLE_PIN.find(path)?.point() ?: path.split('/').firstNotNullOfOrNull(::pointIn)
+    val named = place(query, points = listOf("q", "query", "ll"), names = listOf("q", "query"))
     val point = inPath ?: named?.point ?: GOOGLE_CENTRE.find(path)?.point() ?: return null
     return Place(label(path.substringAfter("/maps/place/", "").substringBefore('/')) ?: named?.label, point)
 }

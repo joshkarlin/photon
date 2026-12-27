@@ -228,6 +228,7 @@ class AttachSheetTest {
         rule.waitForIdle()
         assertEquals(listOf(GeoPoint(51.501364, -0.14189)), sentLocations)
         assertEquals(0, count("Send location"))
+        assertEquals(0, gps.locationUpdateListeners.size)
     }
 
     @Test

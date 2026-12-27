@@ -1,7 +1,15 @@
 package app.photon.ui.shared.components
 
+import android.Manifest
 import android.location.Location
+import android.location.LocationManager
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -12,6 +20,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.core.app.ActivityOptionsCompat
+import androidx.lifecycle.Lifecycle
 import app.photon.data.model.GeoPoint
 import app.photon.ui.RegisterComposeHostActivity
 import app.photon.ui.theme.PhotonTheme
@@ -20,10 +30,12 @@ import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -92,5 +104,121 @@ class LocationPageTest {
         assertSame(good, betterFix(good, rough))
         assertSame(good, betterFix(good, fix(null, 105)))
         assertSame(later, betterFix(good, later))
+    }
+
+    /** In a car, the closest fix is soon somewhere else. */
+    @Test
+    fun aPhoneThatHasMovedOnTakesTheNewFix() {
+        fun fix(latitude: Double, accuracy: Float, seconds: Long) = Location("gps").apply {
+            this.latitude = latitude
+            longitude = -0.1246
+            this.accuracy = accuracy
+            elapsedRealtimeNanos = seconds * 1_000_000_000
+        }
+        val before = fix(51.5000, 5f, 100)
+        val wobble = fix(51.50005, 6f, 101) // about 6 m away
+        val moved = fix(51.5003, 6f, 101) // about 33 m away
+        assertSame(before, betterFix(before, wobble))
+        assertSame(moved, betterFix(before, moved))
+    }
+
+    private val manager get() = shadowOf(rule.activity.getSystemService(LocationManager::class.java))
+
+    private fun allow(vararg permissions: String) = shadowOf(rule.activity.application).grantPermissions(*permissions)
+
+    /** The page itself, with Android's permission dialog answered at once. */
+    private fun showPage(onAsk: () -> Unit = {}) {
+        val registry = object : ActivityResultRegistry() {
+            override fun <I, O> onLaunch(
+                requestCode: Int,
+                contract: ActivityResultContract<I, O>,
+                input: I,
+                options: ActivityOptionsCompat?,
+            ) {
+                onAsk()
+                dispatchResult(requestCode, emptyMap<String, Boolean>())
+            }
+        }
+        val owner = object : ActivityResultRegistryOwner {
+            override val activityResultRegistry = registry
+        }
+        rule.setContent {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides owner) {
+                PhotonTheme { LocationPage("Mum", onSend = {}, onClose = {}) }
+            }
+        }
+        rule.waitForIdle()
+    }
+
+    private fun leaveAndReturn(meanwhile: () -> Unit = {}) {
+        rule.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        meanwhile()
+        rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun aRefusalSaysSoUntilItsAllowedInAndroidsSettings() {
+        manager.setProviderEnabled(LocationManager.GPS_PROVIDER, true)
+        var asked = 0
+        showPage { asked++ }
+        assertEquals(1, asked)
+        rule.onNodeWithText(LOCATION_NOT_ALLOWED).assertExists()
+        assertEquals(0, manager.locationUpdateListeners.size)
+
+        leaveAndReturn()
+        rule.onNodeWithText(LOCATION_NOT_ALLOWED).assertExists()
+
+        leaveAndReturn { allow(Manifest.permission.ACCESS_FINE_LOCATION) }
+        rule.onNodeWithText(FINDING_LOCATION).assertExists()
+        assertEquals(1, asked)
+    }
+
+    @Test
+    fun anApproximateLocationWillDo() {
+        manager.setProviderEnabled(LocationManager.GPS_PROVIDER, true)
+        showPage { allow(Manifest.permission.ACCESS_COARSE_LOCATION) }
+        rule.onNodeWithText(FINDING_LOCATION).assertExists()
+    }
+
+    @Test
+    fun locationTurnedOnWhileThePageIsOpenIsNoticed() {
+        allow(Manifest.permission.ACCESS_FINE_LOCATION)
+        manager.setProviderEnabled(LocationManager.GPS_PROVIDER, false)
+        manager.setLocationEnabled(false)
+        showPage()
+        rule.onNodeWithText(LOCATION_OFF).assertExists()
+
+        rule.runOnUiThread {
+            manager.setLocationEnabled(true)
+            manager.setProviderEnabled(LocationManager.GPS_PROVIDER, true)
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText(FINDING_LOCATION).assertExists()
+    }
+
+    /** Photon reads where the phone is only while the page is on screen, and afresh each time. */
+    @Test
+    fun leavingThePageStopsFindingThePhone() {
+        allow(Manifest.permission.ACCESS_FINE_LOCATION)
+        manager.setProviderEnabled(LocationManager.GPS_PROVIDER, true)
+        showPage()
+        assertTrue(manager.locationUpdateListeners.isNotEmpty())
+        rule.runOnUiThread {
+            manager.simulateLocation(
+                Location(LocationManager.GPS_PROVIDER).apply {
+                    latitude = 51.5007
+                    longitude = -0.1246
+                    accuracy = 8f
+                    time = System.currentTimeMillis()
+                    elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+                },
+            )
+        }
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("within 8 m").fetchSemanticsNodes().isNotEmpty() }
+
+        leaveAndReturn { assertEquals(0, manager.locationUpdateListeners.size) }
+        assertTrue(manager.locationUpdateListeners.isNotEmpty())
+        rule.onNodeWithText(FINDING_LOCATION).assertExists()
     }
 }

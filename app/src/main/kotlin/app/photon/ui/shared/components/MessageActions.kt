@@ -35,7 +35,7 @@ internal enum class MessageAction(val label: String) {
     REACT("React"),
     RETRY("Retry"),
 
-    /** A photo's or video's place: tapping it opens the photo. */
+    /** The place in a message a tap doesn't open it from ([isPlaceAlone]). */
     OPEN_MAP("Open Map"),
     COPY("Copy"),
     COPY_PHOTO("Copy Photo"),
@@ -66,10 +66,9 @@ internal data class MessageActionSupport(
  * the user's still unsent, and not one already deleted. Reactions go on
  * other people's messages only, on every platform. Copy is on anything with
  * words to copy ([copyableText]), and a photo or video can be copied itself,
- * its caption apart. One with a map link in its caption opens the map from
- * here. A system line offers
- * nothing, and a message only the phone has ([isPhoneOnly]) can only be
- * deleted here.
+ * its caption apart. A map link among other words, or in a caption, opens
+ * from here. A system line offers nothing, and a message only the phone has
+ * ([isPhoneOnly]) can only be deleted here.
  */
 internal fun messageActions(msg: Message, support: MessageActionSupport): List<MessageAction> = when {
     isSystem(msg) -> emptyList()
@@ -83,7 +82,7 @@ private fun contentActions(msg: Message, support: MessageActionSupport): List<Me
     if (support.reply && delivered) add(MessageAction.REPLY)
     if (support.react && delivered && !msg.isFromMe) add(MessageAction.REACT)
     if (support.retry && !call && msg.isFromMe && msg.status == MessageStatus.FAILED) add(MessageAction.RETRY)
-    if (isMedia(msg) && placeOf(msg) != null) add(MessageAction.OPEN_MAP)
+    if (placeOf(msg) != null && !isPlaceAlone(msg)) add(MessageAction.OPEN_MAP)
     val media = support.copyMedia && hasCopyableMedia(msg)
     if (media) add(if (msg.contentType == "video") MessageAction.COPY_VIDEO else MessageAction.COPY_PHOTO)
     if (copyableText(msg) != null) add(if (media) MessageAction.COPY_TEXT else MessageAction.COPY)

@@ -209,6 +209,13 @@ class MessageLayoutsTest {
         assertEquals(place, placeOf(message(contentType = "image", body = link)))
         assertNull(placeOf(message(contentType = "document", body = link)))
         assertNull(placeOf(message(body = "no link")))
+
+        // A tap opens a place on its own, and shows the details of anything more.
+        assertTrue(isPlaceAlone(message(body = link)))
+        assertFalse(isPlaceAlone(message(body = "Here: $link")))
+        assertFalse(isPlaceAlone(message(contentType = "image", body = link)))
+        assertTrue(isPlaceAlone(message(contentType = ContentTypes.LOCATION, body = null, mediaUrl = "geo:51.5,-0.12")))
+        assertFalse(isPlaceAlone(message(contentType = ContentTypes.LOCATION, body = null)))
     }
 
     @Test

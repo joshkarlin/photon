@@ -94,8 +94,6 @@ type PairingCodeResponse struct {
 	Code string `json:"code"`
 }
 
-// SendStickerPayload sends a favourite sticker, by its ID in
-// FavouriteStickersResponse.
 // SendLocationPayload shares a point as a pin, without a name.
 type SendLocationPayload struct {
 	JID       string  `json:"jid"`
@@ -105,6 +103,8 @@ type SendLocationPayload struct {
 	MessageID string  `json:"message_id,omitempty"`
 }
 
+// SendStickerPayload sends a favourite sticker, by its ID in
+// FavouriteStickersResponse.
 type SendStickerPayload struct {
 	JID       string `json:"jid"`
 	StickerID string `json:"sticker_id"`

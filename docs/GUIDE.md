@@ -27,7 +27,7 @@ Threads follow the LightOS look: no bubbles, received messages on the left, your
 - **Formatting**: bold, italic, strikethrough, code and quotes are drawn as such. On WhatsApp, type `*bold*` or `_italic_` yourself. Tap a message with a covered spoiler to read it.
 - **View-once media** reads "[ view-once photo · open on your phone ]". A WhatsApp message your main phone hasn't passed on yet reads "[ waiting for this message · open on your phone ]" until it arrives.
 - **Locations** show the place's name or address with its coordinates beneath. Tap one to open it in a map app. With more than one installed, Photon asks which.
-- **Map links** from Google Maps, Apple Maps and OpenStreetMap open the same way when the link has its coordinates in it. Short ones (maps.app.goo.gl) don't have them. On a photo or video, long-press for Open Map.
+- **Map links** from Google Maps, Apple Maps and OpenStreetMap are places too, when the link has its coordinates in it. Tap a message that's only a link. With other words, or on a photo or video, long-press for Open Map. Short links (maps.app.goo.gl) don't have the coordinates, nor do directions to a place by name.
 - **Stickers** show in colour and don't move. Tap one to see it larger.
 - **Photos, videos and files** open full screen when tapped. Save is at the top right: photos go to Pictures/Photon, videos to Movies/Photon and everything else to Download/Photon.
 
@@ -38,7 +38,7 @@ Long-press a message for its actions. Only the ones that apply are listed:
 - **Reply**. Swiping the message does the same.
 - **React**, on other people's messages.
 - **Retry**, on a message that failed to send.
-- **Open Map**, on a photo or video with a map link in its caption.
+- **Open Map**, on a message with a map link among its words, or in a photo's or video's caption.
 - **Copy**. A photo or video has Copy Photo or Copy Video, and Copy Text for its caption.
 - **Delete** removes the message from Photon only.
 - **Delete for Everyone**, on your own messages, asks first.
@@ -142,11 +142,12 @@ The chats you've archived on your main phone, from every platform. Archive and u
 
 ## Permissions
 
-Photon asks for each permission once, when it's first needed:
+Photon asks for each permission when it's first needed:
 
 - **Notifications and contacts**: when the chat list first shows with a platform linked.
 - **SMS**: when you first choose SMS.
 - **Microphone**: when you record a voice note, call or dictate.
+- **Location**: when you open Attach › Location. Approximate will do, but the page then finds you only roughly.
 - **Contact editing**: when you save a contact.
 
 Photon works without any you refuse. Grant one later from Settings › About › Permissions.
