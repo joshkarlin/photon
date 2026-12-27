@@ -208,6 +208,7 @@ func (b *Bridge) CanonicalizeSenderJIDs() {
 					AND (COALESCE(participants.display_name, '') = '' OR l.name_rank > participants.name_rank)`,
 				`UPDATE messages SET sender_jid = ? WHERE sender_jid = ?`,
 				`UPDATE OR IGNORE reactions SET sender_jid = ? WHERE sender_jid = ?`,
+				`UPDATE OR IGNORE poll_votes SET voter_jid = ? WHERE voter_jid = ?`,
 				`UPDATE OR IGNORE participants SET jid = ? WHERE jid = ?`,
 			} {
 				if _, err := tx.Exec(q, pn, lid); err != nil {
@@ -216,6 +217,7 @@ func (b *Bridge) CanonicalizeSenderJIDs() {
 			}
 			for _, q := range []string{
 				`DELETE FROM reactions WHERE sender_jid = ?`,
+				`DELETE FROM poll_votes WHERE voter_jid = ?`,
 				`DELETE FROM participants WHERE jid = ?`,
 			} {
 				if _, err := tx.Exec(q, lid); err != nil {

@@ -183,6 +183,7 @@ func TestClassifyMessageEvent(t *testing.T) {
 		{"reaction", &waE2E.Message{ReactionMessage: &waE2E.ReactionMessage{Key: key, Text: s("👍")}}, kindReaction, "target"},
 		{"revoke", &waE2E.Message{ProtocolMessage: &waE2E.ProtocolMessage{Type: waE2E.ProtocolMessage_REVOKE.Enum(), Key: key}}, kindRevoke, "target"},
 		{"edit", &waE2E.Message{ProtocolMessage: &waE2E.ProtocolMessage{Type: waE2E.ProtocolMessage_MESSAGE_EDIT.Enum(), Key: key}}, kindEdit, "target"},
+		{"poll vote", &waE2E.Message{PollUpdateMessage: &waE2E.PollUpdateMessage{PollCreationMessageKey: key}}, kindPollVote, "target"},
 		// A protocol message without a key is not a revoke (REVOKE is the
 		// zero enum value, so an unset type must not be read as one).
 		{"keyless protocol message", &waE2E.Message{ProtocolMessage: &waE2E.ProtocolMessage{}}, kindDrop, ""},

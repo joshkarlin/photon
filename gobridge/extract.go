@@ -19,8 +19,8 @@ const (
 const maxWrapDepth = 8
 
 // contentFreeFields are waE2E.Message fields that carry nothing to show on
-// their own: key distribution, protocol/app-state traffic, poll votes,
-// reactions (handled separately), pins and other metadata. A message made only
+// their own: key distribution, protocol/app-state traffic, poll votes
+// and reactions (handled separately), pins and other metadata. A message made only
 // of these is dropped; any other field Photon doesn't understand gets a
 // placeholder instead of silently vanishing.
 var contentFreeFields = map[protoreflect.Name]bool{
@@ -62,6 +62,7 @@ const (
 	kindRevoke                      // "delete for everyone" of targetID
 	kindEdit                        // an edit of targetID
 	kindTimer                       // a chat's disappearing timer was set
+	kindPollVote                    // a vote on the poll targetID
 )
 
 // classifyMessageEvent decides what a (UnwrapRaw-ed) message does. Shared by
@@ -69,6 +70,9 @@ const (
 func classifyMessageEvent(msg *waE2E.Message) (kind messageKind, targetID string) {
 	if r := msg.GetReactionMessage(); r != nil {
 		return kindReaction, r.GetKey().GetID()
+	}
+	if v := msg.GetPollUpdateMessage(); v != nil {
+		return kindPollVote, v.GetPollCreationMessageKey().GetID()
 	}
 	if msg.GetProtocolMessage().GetType() == waE2E.ProtocolMessage_EPHEMERAL_SETTING {
 		return kindTimer, ""

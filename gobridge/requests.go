@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"go.mau.fi/whatsmeow/types"
@@ -50,6 +51,10 @@ func (b *Bridge) handleRequest(ctx context.Context, msg Envelope) Envelope {
 	case "edit_message":
 		sendCtx, cancel := context.WithTimeout(ctx, sendTimeout)
 		payload, err = b.handleEditMessage(sendCtx, msg.Payload)
+		cancel()
+	case "vote_poll":
+		sendCtx, cancel := context.WithTimeout(ctx, sendTimeout)
+		payload, err = b.handleVotePoll(sendCtx, msg.Payload)
 		cancel()
 	case "download_media":
 		payload, err = b.handleDownloadMedia(ctx, msg.Payload)
@@ -241,9 +246,18 @@ func (b *Bridge) handleEditMessage(ctx context.Context, raw json.RawMessage) (js
 	// is keyed by the resolved JID.
 	targetJID := b.resolveLIDJID(parsedJID)
 
-	// The new text carries the chat's timer, as every message Photon sends.
+	replyToID, err := b.checkEditable(ctx, p.MessageID)
+	if err != nil {
+		return nil, err
+	}
+	if p.NewText == "" {
+		return nil, errors.New("an edit needs some text")
+	}
+
+	// The new text carries what the message replies to and the chat's timer,
+	// as every message Photon sends.
 	b.refreshGroupTimer(ctx, targetJID)
-	ctxInfo, _ := b.outgoingContext(targetJID.String(), "")
+	ctxInfo, _ := b.outgoingContext(targetJID.String(), replyToID)
 	editMsg := b.client.BuildEdit(targetJID, p.MessageID, buildTextMessage(p.NewText, ctxInfo))
 	if _, err = b.sendMessage(ctx, targetJID, editMsg); err != nil {
 		return nil, err
