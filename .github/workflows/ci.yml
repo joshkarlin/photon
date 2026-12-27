@@ -54,9 +54,43 @@ jobs:
       - name: Kotlin unit tests
         run: ./gradlew testReleaseUnitTest
 
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The Light SDK is built from the third_party/light-sdk submodule.
+          submodules: recursive
+
+      - name: Set up JDK
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+
       # Fails on lint errors (an unused permission, a restricted API); warnings only report.
       - name: Android Lint
         run: ./gradlew lintRelease
+
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The Light SDK is built from the third_party/light-sdk submodule.
+          submodules: recursive
+
+      - name: Set up JDK
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
 
       # TEMP: does RingRTC package cleanly, what does it add, and does it ask for a camera?
       - name: Look at the APK
@@ -67,5 +101,5 @@ jobs:
           ls -l "$APK"
           unzip -lv "$APK" | grep -E '\.so$|acknowledg'
           "$AAPT" dump permissions "$APK"
-          ! "$AAPT" dump permissions "$APK" | grep -E 'CAMERA|EXTERNAL_STORAGE|READ_MEDIA'
+          if "$AAPT" dump permissions "$APK" | grep -E 'CAMERA|EXTERNAL_STORAGE|READ_MEDIA'; then exit 1; fi
           "$AAPT" dump badging "$APK" | grep -i feature
