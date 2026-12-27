@@ -15,23 +15,17 @@ Out of scope on purpose: setting a chat's disappearing-messages timer (Photon fo
 ## Later
 
 - **Signal and WhatsApp loose ends (S each).**
-  - Download a long Signal message's full text.
   - Follow WhatsApp's "disappear after read" timers.
   - Check each device's result when a sent message is synced to your other devices. A failure that doesn't throw goes unnoticed, so the message can be missing there.
   - Test that a group transcript with no rows reads nothing, and that one leaves an unknown timer unknown. Test version 0 on media sends and retries.
   - Compare the transcript read cutoff against receive time, as Signal-Android does, not the sender's timestamp.
-- **Polls (M per platform).** Both libraries support them. Both platforms show a poll as text for now.
-  - WhatsApp: `DecryptPollVote` / `BuildPollVote`. Options are SHA-256 hashes; the latest vote per voter counts.
-  - Signal: `pollCreate` / `pollVote` / `pollTerminate`, at protocol version 8.
-  - In the chat: the question and options with counts. Tap to vote from a LightOS pick-list.
-  - Risks: building a WhatsApp vote needs the poll sender's original JID (LID), and Signal's `voteCount` must go up across devices.
+- **Starting a poll (S–M).** Voting is in. Both libraries can send one; it needs a page to write it on.
 - **Notification batching (M).** A Delivery setting: Immediate / Hourly / 3 a day.
   - Use an alarm from the foreground service, not WorkManager.
   - Count unread at delivery time: "5 messages in 3 chats", one line per chat.
   - Calls always come through immediately.
   - Open: fixed or chosen times? Do mentions break through?
 - **Short map links (S).** Ask Google where a maps.app.goo.gl link points, only when it's tapped and only after saying so, as it tells Google your IP address.
-- **Editing your own messages (S–M).** The WhatsApp bridge already has `edit_message`. Signal has `sendEditMessage`.
 - **Signal stickers (M).** Sending from the packs installed on the primary.
 - **Contact cards (S):** show the numbers, with Save. **GIFs (S):** label them.
 - **Mute and archive from Photon.** WhatsApp is straightforward (app-state mute and archive). Signal needs a Storage Service write, which is riskier.

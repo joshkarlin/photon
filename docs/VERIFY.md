@@ -28,6 +28,47 @@ sqlite3 /tmp/photon/app.db
 
 "Other phone" means your primary phone or a contact's phone, whichever the step needs.
 
+## v0.9.0-rc.2
+
+Start with ED1, PO1 and RR1. This build upgrades Signal's database: an older Photon can't open it afterwards.
+
+### Editing
+
+#### ED1. Edit a sent message
+- **Do:** on WhatsApp and on Signal, in a DM and a group, send a text with a typo, then long-press it › Edit, fix it and send. Edit it once more. Look on the other phone and on your main phone. Do it with something half-typed in the field first, and with Compose: Full screen.
+- **Expect:** the message changes in place everywhere, once. The half-typed text comes back after sending or tapping the cross. Tapping the message shows "edited · delivered".
+- **Logs:** `Sent edit of …` (`SignalMessageSender`).
+
+#### ED2. When it's not offered
+- **Do:** long-press a WhatsApp text sent over 15 minutes ago, a Signal one over a day ago, a photo, a failed message and someone else's message.
+- **Expect:** no Edit on any. An edit sent in airplane mode says "Edit failed" and leaves the message as it was.
+
+### Polls
+
+#### PO1. Vote
+- **Do:** have someone send a poll that takes one answer and one that takes several, on WhatsApp and Signal, in a group and a DM. Vote in each from Photon, change the vote, then remove it. Vote from the other phones too.
+- **Expect:** each phone shows the same votes. The page names who voted for what. A vote made on your main phone shows as yours in Photon.
+- **Logs:** `Sent vote on …`; `Vote on … not counted` means one was ignored.
+
+#### PO2. Ended and hidden polls
+- **Do:** end a Signal poll from the phone that sent it. On WhatsApp, open one with an end time that's passed, and one that hides voters.
+- **Expect:** an ended poll reads "ended" and takes no taps. A hidden one shows counts and "You", no other names.
+
+### Signal reading
+
+#### RR1. Read receipts follow the main phone
+- **Do:** with Read receipts on in Signal on your main phone (Settings › Privacy), have someone message you and open the chat in Photon. Turn the setting off, wait a minute, and repeat. Turn it back on. Try a group too.
+- **Expect:** the sender sees "read" the first time and not the second. Your main phone's unread badge clears both times.
+- **Caveats:** after updating, the setting is known once Photon has read Signal's storage: look for `Storage manifest v…`.
+
+#### RR2. Message requests aren't answered
+- **Do:** open a chat with someone whose message request you haven't accepted on your main phone.
+- **Expect:** they don't see "read".
+
+#### LT1. Long messages
+- **Do:** have someone send over 2,000 characters on Signal, with a mention and some bold near the end. Send one that long from Photon, and edit one to be that long.
+- **Expect:** the whole text shows within seconds, name and bold included, and arrives whole on the other phone. In airplane mode only the start shows, and the rest follows once back online.
+
 ## v0.9.0-rc.1
 
 ### Locations

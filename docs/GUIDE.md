@@ -28,6 +28,7 @@ Threads follow the LightOS look: no bubbles, received messages on the left, your
 - **View-once media** reads "[ view-once photo · open on your phone ]". A WhatsApp message your main phone hasn't passed on yet reads "[ waiting for this message · open on your phone ]" until it arrives.
 - **Locations** show the place's name or address with its coordinates beneath. Tap one to open it in a map app. With more than one installed, Photon asks which.
 - **Map links** from Google Maps, Apple Maps and OpenStreetMap are places too, when the link has its coordinates in it. Tap a message that's only a link. With other words, or on a photo or video, long-press for Open Map. Short links (maps.app.goo.gl) don't have the coordinates, nor do directions to a place by name.
+- **Polls** show the options with their votes. Tap one to open it, pick, and tap VOTE. Opening it again shows who voted for what, unless whoever sent it hid that, and lets you change or remove your vote. The results count the votes Photon has seen: ones from before you linked are missing.
 - **Stickers** show in colour and don't move. Tap one to see it larger.
 - **Photos, videos and files** open full screen when tapped. Save is at the top right: photos go to Pictures/Photon, videos to Movies/Photon and everything else to Download/Photon.
 
@@ -37,6 +38,7 @@ Long-press a message for its actions. Only the ones that apply are listed:
 
 - **Reply**. Swiping the message does the same.
 - **React**, on other people's messages.
+- **Edit**, on a text you've sent: for 15 minutes on WhatsApp, and a day on Signal. Your message goes in the text field; send it to change it for everyone, or tap the cross to stop. What you were writing comes back afterwards. An edited message says "edited" when you tap it.
 - **Retry**, on a message that failed to send.
 - **Open Map**, on a message with a map link among its words, or in a photo's or video's caption.
 - **Copy**. A photo or video has Copy Photo or Copy Video, and Copy Text for its caption.
@@ -55,6 +57,10 @@ SMS messages offer only Copy and Retry.
 - **The keyboard** shows when you tap the text field, and hides when you tap the thread or turn the dial.
 
 SMS chats send text only: Attach has just Location, and there are no voice notes.
+
+### Read receipts
+
+Opening a chat marks it read on your other devices. Whether the people you're talking to are told follows your main phone's Read receipts setting, on WhatsApp and Signal. On Signal, someone whose message request you haven't accepted is never told.
 
 ### A chat's title
 

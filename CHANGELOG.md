@@ -4,6 +4,18 @@ What changed in each release of Photon, newest first, with anything to do after 
 
 ## Unreleased
 
+No re-pair is needed. This version upgrades Signal's message database, so you can't go back to 0.8.1 afterwards without clearing Photon's data.
+
+**Edit messages**
+- Long-press a text you've sent for Edit, for 15 minutes on WhatsApp and a day on Signal. Messages that were edited say so when you tap them.
+
+**Polls**
+- Polls show their options and votes on WhatsApp and Signal. Tap one to vote, change your vote, or see who voted for what. Polls received before this version stay as text.
+
+**Signal**
+- People see that you've read their messages, if read receipts are on in Signal on your main phone.
+- Long messages show in full, and you can send them. Ones received before this version stay cut short.
+
 **Locations**
 - Send where you are: Attach (+) › Location, on WhatsApp, Signal and SMS. It shows how close it is before you send it. WhatsApp gets a pin, Signal and SMS a Google Maps link.
 - A Google, Apple or OpenStreetMap link with coordinates in it opens in a map app when tapped, as WhatsApp's pins do. If the message has other words, long-press it for Open Map.

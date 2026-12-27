@@ -227,6 +227,21 @@ class SignalSendTimerTest {
     }
 
     @Test
+    fun anEditsTranscriptCarriesTheEdit() {
+        val message = outgoingDataMessage(
+            OutgoingContent.Edit(OutgoingContent.Message("fixed", null, timer = ChatTimer(week, 3)), targetSentTimestamp = 5),
+            6, group = null,
+        ) { null }
+        assertEquals("fixed", message.body.get())
+        assertEquals(week, message.expiresInSeconds)
+
+        val transcript = sentTranscript(Optional.empty(), 6, message, emptyList(), editOf = 5)
+        assertFalse(transcript.dataMessage.isPresent)
+        assertEquals(5, transcript.editMessage.get().targetSentTimestamp)
+        assertEquals("fixed", transcript.editMessage.get().dataMessage.body.get())
+    }
+
+    @Test
     fun aGroupTranscriptCarriesTheGroupsTimer() {
         val groupContext = SignalServiceGroupV2.newBuilder(GroupMasterKey(masterKey)).withRevision(4).build()
         val message = outgoingDataMessage(
