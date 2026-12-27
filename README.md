@@ -38,7 +38,7 @@ Photon opens on a page listing WhatsApp, Signal and SMS. Tap the ones you want, 
 4. **SMS**: tap SMS and allow the permission to see this phone's text messages in Photon. The LP3's own Messages tool keeps working as before.
 5. **Call Screen**: LightOS doesn't show other apps' notifications, so a WhatsApp call rings on a page of Photon's own. That needs two Android permissions. The Call Screen row, on the setup page and in Settings › Notifications, names the one that's missing and opens Android's page for it.
 
-Photon asks for notifications, contacts and the microphone when it first needs them. It works without any you refuse.
+Photon asks for notifications, contacts, the microphone and your location when it first needs them. It works without any you refuse.
 
 ## Using Photon
 
@@ -53,7 +53,7 @@ Photon asks for notifications, contacts and the microphone when it first needs t
 - **New message**: type a name or a number. If the person is on more than one platform, Photon asks which to send by.
 - **In a chat**, received messages are on the left and yours on the right. Tap a message to see its time and whether it was delivered or read.
 - **Long-press a message** for Reply, React, Copy, Retry, Delete (from Photon only) or Delete for Everyone, whichever apply. Swiping a message also replies.
-- **Attach (+)** has Photos, Files and, on WhatsApp, the stickers you've starred on your main phone. The microphone beside the text field records a voice note.
+- **Attach (+)** has Photos, Files, Location (where you are) and, on WhatsApp, the stickers you've starred on your main phone. The microphone beside the text field records a voice note.
 - **Photos, videos and files** open full screen when tapped, with Save at the top right.
 - **Tap a chat's title** for the person or group: Call (WhatsApp), Call by Phone, Add or Edit Contact, and a group's members.
 - **Calls**: a banner at the top of every page takes you back to a call that's ringing or under way.

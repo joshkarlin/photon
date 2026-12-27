@@ -28,17 +28,17 @@ sqlite3 /tmp/photon/app.db
 
 "Other phone" means your primary phone or a contact's phone, whichever the step needs.
 
-## Unreleased
+## v0.9.0-rc.1
 
 ### Locations
 
 #### LO1. Sending where you are
 - **Do:** in a WhatsApp, a Signal and an SMS chat, tap Attach (+) › Location. Allow the location the first time, wait for "within … m", check the coordinates, and tap Send. Look at each on the other phone.
-- **Expect:** nothing goes before Send. WhatsApp shows a pin in the right place, and Signal and SMS a Google Maps link that opens there. In Photon each reads "Location" with its coordinates. In SMS, Attach has only Location.
+- **Expect:** nothing goes before Send. WhatsApp shows a pin in the right place, and Signal and SMS a Google Maps link that opens there. In Photon each reads "Location" with its coordinates. In SMS, Attach has only Location. The time and "sent", "delivered" or "read" always show with it.
 - **Caveats:** note how long the first fix takes, indoors and out.
 
 #### LO2. Without permission, or with location off
-- **Do:** refuse the permission, then open Location again. Allow it in Settings › About › Permissions, turn the phone's location off, and open it again.
+- **Do:** refuse the permission, then open Location again. Allow it in Settings › About › Permissions, turn the phone's location off, and open it again. Also: refuse, press Home, allow it in Android's settings, and return to Photon by its icon.
 - **Expect:** the page says why each time, has no Send, and finds you once both are put right.
 
 #### LO3. A pin sent offline can be retried
@@ -46,8 +46,8 @@ sqlite3 /tmp/photon/app.db
 - **Expect:** it shows as failed, then goes as the same pin, once.
 
 #### LO4. Opening places
-- **Do:** from the other phone, share a place and your current location on WhatsApp, a location on Signal, and as text a Google Maps link copied from a computer's address bar. Tap each.
-- **Expect:** each opens at the right point in the map app. With two installed, "Open In" lists both first. A Signal location that came as a picture opens from its long-press menu, Open Map. A maps.app.goo.gl link stays plain text.
+- **Do:** from the other phone, share a place and your current location on WhatsApp, a location on Signal, and as text a Google Maps link copied from a computer's address bar, once alone and once with other words. Tap each; long-press the one with words for Open Map.
+- **Expect:** each opens with a pin at the right point in the map app. Tapping the one with words shows its time instead. With two installed, "Open In" lists both first. A Signal location that came as a picture opens from its long-press menu, Open Map. A maps.app.goo.gl link stays plain text.
 
 ## Start here (v0.8.1)
 
@@ -816,7 +816,7 @@ These cover the riskiest changes in v0.4.0-rc.1. Run them after the rc.2 list, i
   1. Every chat opens with its messages, and Back returns to the list you came from.
   2. A platform's list shows only that platform's chats. Only All Chats shows platform icons. Settings (bottom left) opens, and Back returns to the list.
   3. Each action works. The delete for everyone also goes from the other phone.
-  4. SMS chats offer no attach, voice note, reply, reaction or delete, and sent or received SMS have no long-press. An alphanumeric sender's title isn't tappable.
+  4. SMS chats have only Location in Attach, and offer no voice note, reply, reaction or delete, and sent or received SMS have no long-press. An alphanumeric sender's title isn't tappable.
 
 ##### A4. Pairing only when unlinked
 - **Do:**
@@ -1333,8 +1333,8 @@ Fixes from releases before v0.4.0-rc.1 that still await confirmation.
 
 ##### Voice-note button did nothing
 - **Was:** SMS chats showed a mic button, but SMS can't send audio, so recordings were thrown away.
-- **Changed:** the chat only offers what the platform supports, so SMS chats have no mic and no attach button.
-- **Verify:** with the text input empty, an SMS chat shows neither a mic nor an attach (+) icon with Compose: Inline, and only compose with Full screen. WhatsApp and Signal chats still show both.
+- **Changed:** the chat only offers what the platform supports, so SMS chats have no mic, and Attach has only Location.
+- **Verify:** with the text input empty, an SMS chat shows attach (+) but no mic, with Compose: Inline and Full screen. WhatsApp and Signal chats still show both.
 
 #### App
 

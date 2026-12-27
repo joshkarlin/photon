@@ -19,15 +19,15 @@ import app.photon.data.model.sixDecimals
 internal data class MapApp(val name: String, val packageName: String, val activity: String)
 
 /**
- * What opens [place] in a map app: its point, pinned with its name where it
- * has one (`geo:lat,lng?q=lat,lng(name)`, which map apps such as Organic
- * Maps read).
+ * What opens [place] in a map app: its point, pinned with its name, or
+ * "Location" without one (`geo:lat,lng?q=lat,lng(name)`, which map apps such
+ * as Organic Maps read). A bare `geo:lat,lng` only asks for the map there,
+ * with no pin.
  */
 internal fun mapIntent(place: Place): Intent {
     val at = sixDecimals(place.point)
-    val name = place.label?.trim()?.takeIf { it.isNotEmpty() }
-    val uri = if (name == null) "geo:$at" else "geo:$at?q=$at(${Uri.encode(name)})"
-    return Intent(Intent.ACTION_VIEW, Uri.parse(uri))
+    val name = place.label?.trim()?.takeIf { it.isNotEmpty() } ?: LOCATION
+    return Intent(Intent.ACTION_VIEW, Uri.parse("geo:$at?q=$at(${Uri.encode(name)})"))
 }
 
 /** The installed apps that open [place], by name (the manifest's `queries` lets Photon see them). */

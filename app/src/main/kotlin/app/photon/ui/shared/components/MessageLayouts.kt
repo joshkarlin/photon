@@ -183,6 +183,14 @@ internal fun placeOf(msg: Message): Place? = when {
     else -> null
 }
 
+/**
+ * Whether [msg] is a place and nothing more: a location, or a text that's
+ * only a map link. A tap opens it. With other words or a photo, a tap does
+ * what it does to them, and the long-press menu has Open Map.
+ */
+internal fun isPlaceAlone(msg: Message): Boolean = placeOf(msg) != null &&
+    (isLocation(msg) || (msg.contentType == "text" && placeOfLinkAlone(msg.textBody) != null))
+
 internal fun isMedia(msg: Message): Boolean =
     msg.contentType in listOf("image", "video", "audio", "document", "sticker")
 
@@ -303,7 +311,7 @@ private fun MessageText(msg: Message, align: TextAlign, modifier: Modifier = Mod
 /**
  * The line under a message: reactions, then delivery status. Sending and
  * failed always show (a failed send must be noticed and retried); sent /
- * delivered / read only when the user has revealed the message's details.
+ * delivered / read only when the message's details are [revealed].
  */
 @Composable
 fun MessageMeta(
@@ -411,9 +419,9 @@ fun CallRow(msg: Message, onClick: (() -> Unit)? = null, onLongPress: (() -> Uni
  * received messages on the left, sent on the right. The first message of a
  * burst carries its timestamp above it; tapping any other message reveals its
  * timestamp in the same place (and delivery status below). A message with a
- * spoiler uncovers it on the first tap. Tapping media
- * opens it ([onMediaTap]), and tapping a place opens it in a map app
- * ([onPlaceTap]).
+ * spoiler uncovers it on the first tap. Tapping media opens it
+ * ([onMediaTap]), and tapping a place sent alone ([isPlaceAlone]) opens it in
+ * a map app ([onPlaceTap]), so that always shows its timestamp and status.
  *
  * Groups pass [senderName], which puts the sender before the timestamp on
  * incoming bursts, as the LP2 group thread does ("Name  12:36"). DMs pass null.
@@ -438,7 +446,8 @@ fun MessageRow(
     // An edit can bring a new spoiler, so it covers them again.
     var spoilersShown by remember(msg.id, msg.textBody, msg.textStyles) { mutableStateOf(false) }
     // A location without a usable point taps like text.
-    val place = remember(msg) { placeOf(msg) }
+    val place = remember(msg) { placeOf(msg).takeIf { isPlaceAlone(msg) } }
+    val opensMap = place != null && onPlaceTap != null
     val fromMe = msg.isFromMe
     val showName = senderName != null && !fromMe && startsBurst
 
@@ -458,7 +467,7 @@ fun MessageRow(
             ),
         horizontalAlignment = if (fromMe) Alignment.End else Alignment.Start,
     ) {
-        if (startsBurst || revealed) {
+        if (startsBurst || revealed || opensMap) {
             BurstHeader(msg, senderName, showName)
         }
         msg.replyToPreview?.let { quoted ->
@@ -479,7 +488,7 @@ fun MessageRow(
                 modifier = Modifier.widthIn(max = PhotonGrid.MESSAGE_MAX_WIDTH.gridUnitsAsDp()),
             )
         }
-        MessageMeta(msg, revealed = revealed, onRetry = onRetry)
+        MessageMeta(msg, revealed = revealed || opensMap, onRetry = onRetry)
     }
 }
 

@@ -6,7 +6,7 @@ What changed in each release of Photon, newest first, with anything to do after 
 
 **Locations**
 - Send where you are: Attach (+) › Location, on WhatsApp, Signal and SMS. It shows how close it is before you send it. WhatsApp gets a pin, Signal and SMS a Google Maps link.
-- Map links with coordinates in them open in a map app when tapped, as WhatsApp's pins do.
+- A Google, Apple or OpenStreetMap link with coordinates in it opens in a map app when tapped, as WhatsApp's pins do. If the message has other words, long-press it for Open Map.
 - With more than one map app installed, Photon asks which to open.
 
 ## 0.8.1 (27 December 2026)

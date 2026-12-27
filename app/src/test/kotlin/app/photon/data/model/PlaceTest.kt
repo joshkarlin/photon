@@ -32,8 +32,27 @@ class PlaceTest {
         assertPlace("https://www.google.com/maps/search/51.5007,+-0.1246?entry=tts")
         assertPlace("https://www.google.com/maps/@51.5007,-0.1246,15z")
         assertPlace("https://maps.google.com/?q=Big+Ben&ll=51.5007,-0.1246", label = "Big Ben")
-        // Directions go to the last place, not the first.
+        assertPlace("https://maps.google.com/maps?q=51.5007,-0.1246(Big+Ben)")
+        assertPlace("https://maps.google.com/maps?q=loc:51.5007,-0.1246+(Big+Ben)")
+    }
+
+    /** Directions go to where they end, never to the start or the middle of the map. */
+    @Test
+    fun directionsAreTheirDestinationOrNothing() {
         assertPlace("https://www.google.com/maps/dir/52.1,-1.2/51.5007,-0.1246/@51.8,-0.6,9z")
+        assertPlace("https://www.google.com/maps/dir/Oxford/51.5007,-0.1246/@51.8,-0.6,9z/data=!3m1!4b1")
+        assertPlace("https://www.google.com/maps/dir/?api=1&origin=52.1,-1.2&destination=51.5007,-0.1246")
+        assertPlace("https://maps.google.com/maps?saddr=52.1,-1.2&daddr=51.5007,-0.1246&ll=51.8,-0.6")
+        assertPlace("https://maps.apple.com/?saddr=52.1,-1.2&daddr=51.5007,-0.1246")
+        listOf(
+            "https://www.google.com/maps/dir/51.5007,-0.1246/Heathrow+Airport,+Longford/@51.49,-0.45,12z/data=!3m1!4b1",
+            "https://www.google.com/maps/dir/London/Oxford/@51.6,-0.75,10z",
+            "https://www.google.com/maps/dir/51.5007,-0.1246//@51.6,-0.75,10z",
+            "https://www.google.com/maps/dir//Big+Ben/@51.4,-0.2,12z",
+            "https://maps.google.com/maps?saddr=51.5007,-0.1246&daddr=Heathrow&ll=51.49,-0.45",
+            "https://maps.apple.com/?saddr=51.5007,-0.1246&daddr=Heathrow&ll=51.49,-0.45",
+            "https://www.openstreetmap.org/directions?route=51.5,-0.1;51.7,-1.2#map=10/51.6/-0.7",
+        ).forEach { assertNull(placeInText(it), it) }
     }
 
     /** The map's centre comes first in a place's link; its pin is further on. */
@@ -53,6 +72,7 @@ class PlaceTest {
         assertPlace("https://maps.apple.com/place?coordinate=51.5007,-0.1246&name=Big%20Ben", label = "Big Ben")
         assertPlace("https://www.openstreetmap.org/?mlat=51.5007&mlon=-0.1246#map=17/51.6/-0.2")
         assertPlace("https://www.openstreetmap.org/#map=17/51.5007/-0.1246")
+        assertPlace("https://www.openstreetmap.org/?mlat=51.5007&mlon=-0.1246.")
     }
 
     @Test
@@ -89,6 +109,7 @@ class PlaceTest {
         placeInText("https://maps.google.com/maps?q=" + "+".repeat(60_000))
         placeInText("https://maps.google.com/maps?q=1".repeat(2_000))
         placeInText("https://maps.google.com/maps?q=1 ".repeat(2_000))
+        placeInText("https://maps.google.com/maps?q=51.5,-0.12" + "+".repeat(2_000) + "(" + "+".repeat(2_000))
         placeOfLinkAlone(" ".repeat(60_000) + "x")
     }
 }
