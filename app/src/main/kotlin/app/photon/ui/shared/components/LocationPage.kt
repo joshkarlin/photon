@@ -84,6 +84,8 @@ internal fun LocationPage(title: String, onSend: (GeoPoint) -> Unit, onClose: ()
         LifecycleResumeEffect(Unit) {
             val manager = context.getSystemService(LocationManager::class.java)
             on = manager.isLocationEnabled
+            // Back after a while, the phone may be somewhere else.
+            fix = null
             val listener = LocationListener { fix = betterFix(fix, it) }
             manager.listen(context, listener)
             onPauseOrDispose { manager.removeUpdates(listener) }
