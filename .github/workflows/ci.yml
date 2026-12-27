@@ -4,7 +4,7 @@ name: CI
 # caught before a release tag is cut.
 on:
   push:
-    branches: [main]
+    branches: [main, claude/signal-calls-7a5006]
   pull_request:
 
 jobs:
@@ -57,3 +57,15 @@ jobs:
       # Fails on lint errors (an unused permission, a restricted API); warnings only report.
       - name: Android Lint
         run: ./gradlew lintRelease
+
+      # TEMP: does RingRTC package cleanly, what does it add, and does it ask for a camera?
+      - name: Look at the APK
+        run: |
+          ./gradlew assembleDebug
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          ls -l "$APK"
+          unzip -lv "$APK" | grep -E '\.so$|acknowledg'
+          "$AAPT" dump permissions "$APK"
+          ! "$AAPT" dump permissions "$APK" | grep -E 'CAMERA|EXTERNAL_STORAGE|READ_MEDIA'
+          "$AAPT" dump badging "$APK" | grep -i feature
