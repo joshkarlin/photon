@@ -4,18 +4,23 @@ import org.signal.core.models.ServiceId
 import org.whispersystems.signalservice.internal.push.CallMessage
 
 /**
- * Call log model. Photon has no RingRTC, so it can't answer a Signal call;
- * it only reports calls as rows in the conversation (content_type "call",
- * outcome text in text_body) plus ringing / missed notifications.
+ * Call log model: calls as rows in the conversation (content_type "call",
+ * outcome text in text_body) plus ringing / missed notifications. The call
+ * itself, when Photon takes part, is calls/SignalVoice's.
  *
  * The row's text is the single source of truth for its state: every text is
  * produced here and parsed back by [parse].
  */
-internal enum class CallOutcome { RINGING, MISSED, ANSWERED, DECLINED }
+internal enum class CallOutcome {
+    RINGING, MISSED, ANSWERED, DECLINED,
+
+    /** Placed from Photon, and never picked up. */
+    UNANSWERED,
+}
 
 internal data class CallState(val outcome: CallOutcome, val isVideo: Boolean)
 
-/** What an incoming call message or call-event sync says happened. */
+/** What a call message, a call-event sync or Photon's own call says happened. */
 internal enum class CallSignal {
     /** A fresh offer: the call is ringing now. */
     OFFER,
@@ -27,6 +32,14 @@ internal enum class CallSignal {
     ANSWERED_ELSEWHERE,
     /** Another of the user's devices declined (Hangup DECLINED / sync NOT_ACCEPTED). */
     DECLINED_ELSEWHERE,
+    /** Answered in Photon. */
+    ANSWERED_HERE,
+    /** Declined in Photon. */
+    DECLINED_HERE,
+    /** A call placed from Photon that was picked up. */
+    PLACED_ANSWERED,
+    /** A call placed from Photon that ended before anyone picked up. */
+    PLACED_UNANSWERED,
     /** Still ringing after [SignalCalls.RING_TIMEOUT_MS]: no hangup or call-event sync reached this device. */
     RING_EXPIRED,
 }
@@ -60,6 +73,7 @@ internal object SignalCalls {
             CallOutcome.MISSED -> "Missed $kind"
             CallOutcome.ANSWERED -> kind.replaceFirstChar { it.uppercase() }
             CallOutcome.DECLINED -> "Declined $kind"
+            CallOutcome.UNANSWERED -> "Unanswered $kind"
         }
     }
 
@@ -82,8 +96,9 @@ internal object SignalCalls {
 
     /**
      * Next outcome for a row, or null when the signal changes nothing. Only
-     * an offer creates a row; later signals only move an existing one, and
-     * never back to ringing or from answered/declined to missed.
+     * an offer, or a call placed here ([startsRow]), creates a row; later
+     * signals only move an existing one, and never back to ringing or from
+     * answered/declined to missed.
      */
     fun next(current: CallOutcome?, signal: CallSignal): CallOutcome? = when (signal) {
         CallSignal.OFFER -> if (current == null) CallOutcome.RINGING else null
@@ -92,13 +107,25 @@ internal object SignalCalls {
         CallSignal.ANSWERED_ELSEWHERE ->
             if (current == CallOutcome.RINGING || current == CallOutcome.MISSED) CallOutcome.ANSWERED else null
         CallSignal.DECLINED_ELSEWHERE -> if (current == CallOutcome.RINGING) CallOutcome.DECLINED else null
+        CallSignal.ANSWERED_HERE -> if (current == CallOutcome.RINGING) CallOutcome.ANSWERED else null
+        CallSignal.DECLINED_HERE -> if (current == CallOutcome.RINGING) CallOutcome.DECLINED else null
+        CallSignal.PLACED_ANSWERED -> if (current == null) CallOutcome.ANSWERED else null
+        CallSignal.PLACED_UNANSWERED -> if (current == null) CallOutcome.UNANSWERED else null
         CallSignal.RING_EXPIRED -> if (current == CallOutcome.RINGING) CallOutcome.MISSED else null
     }
 
+    /** Whether [signal] can be the first Photon knows of a call. */
+    fun startsRow(signal: CallSignal): Boolean =
+        signal == CallSignal.OFFER || signal == CallSignal.STALE_OFFER || isPlaced(signal)
+
+    /** Whether [signal] is about a call placed from Photon. */
+    fun isPlaced(signal: CallSignal): Boolean =
+        signal == CallSignal.PLACED_ANSWERED || signal == CallSignal.PLACED_UNANSWERED
+
     /**
      * Map a Hangup to a signal. ACCEPTED/DECLINED/BUSY/NEED_PERMISSION carry
-     * the callee device that ended the ringing; Photon never answers, so its
-     * own device id there is ignored.
+     * the callee device that ended the ringing. When that's this one, Photon
+     * has already recorded it, so it's ignored.
      */
     fun signalForHangup(type: CallMessage.Hangup.Type?, deviceId: Int?, localDeviceId: Int): CallSignal? {
         val byOtherDevice = deviceId != null && deviceId != localDeviceId

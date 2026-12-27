@@ -218,6 +218,9 @@ dependencies {
         exclude(group = "org.signal", module = "libsignal-client")
     }
     implementation("org.signal:libsignal-android:0.92.1")
+    // Signal voice calls (signal/calls). 2.78.2 is what Signal-Android ships and
+    // the newest with a public source tag. Its AAR asks for no permissions.
+    implementation("org.signal:ringrtc-android:2.78.2")
 
     testImplementation(composeBom)
     testImplementation("androidx.compose.ui:ui-test-junit4")

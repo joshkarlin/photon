@@ -28,8 +28,12 @@ internal class RecordingNotifier : SignalNotifier {
         events += "${if (update) "update" else "message"}:$conversationJid:$title:$body"
     }
 
-    override fun showIncomingCall(callerName: String, conversationJid: String, isVideo: Boolean) {
+    /** The calls shown ringing with an Answer. */
+    val answerable = mutableListOf<String>()
+
+    override fun showIncomingCall(callerName: String, conversationJid: String, isVideo: Boolean, answerCallId: String?) {
         events += "ringing:$conversationJid"
+        answerCallId?.let { answerable += it }
         callers += callerName
     }
 

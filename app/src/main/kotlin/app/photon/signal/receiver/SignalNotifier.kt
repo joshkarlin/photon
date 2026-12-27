@@ -3,6 +3,7 @@ package app.photon.signal.receiver
 import android.content.Context
 import app.photon.data.model.Platform
 import app.photon.service.NotificationHelper
+import app.photon.ui.call.CallActivity
 
 /**
  * The notifications the Signal receiver posts and clears. An interface so
@@ -14,7 +15,9 @@ internal interface SignalNotifier {
 
     /** Whether the conversation's message notification is still showing (not dismissed). */
     fun isShowingMessage(conversationJid: String): Boolean
-    fun showIncomingCall(callerName: String, conversationJid: String, isVideo: Boolean)
+
+    /** [answerCallId]: the call, when Photon can answer it. */
+    fun showIncomingCall(callerName: String, conversationJid: String, isVideo: Boolean, answerCallId: String? = null)
 
     /** Replaces the conversation's ringing notification, if any. */
     fun showMissedCall(callerName: String, conversationJid: String, isVideo: Boolean)
@@ -35,8 +38,11 @@ internal class AndroidSignalNotifier(private val context: Context) : SignalNotif
     override fun isShowingMessage(conversationJid: String): Boolean =
         NotificationHelper.isShowingMessage(context, conversationJid, ifUnknown = true)
 
-    override fun showIncomingCall(callerName: String, conversationJid: String, isVideo: Boolean) =
-        NotificationHelper.showIncomingCall(context, callerName, Platform.SIGNAL, conversationJid, isVideo)
+    override fun showIncomingCall(callerName: String, conversationJid: String, isVideo: Boolean, answerCallId: String?) {
+        NotificationHelper.showIncomingCall(context, callerName, Platform.SIGNAL, conversationJid, isVideo, answerCallId)
+        // LightOS shows no other app's notifications, so the page opens itself.
+        if (answerCallId != null) CallActivity.openRinging(context, conversationJid, answerCallId)
+    }
 
     override fun showMissedCall(callerName: String, conversationJid: String, isVideo: Boolean) =
         NotificationHelper.showMissedCall(context, callerName, Platform.SIGNAL, conversationJid, isVideo)

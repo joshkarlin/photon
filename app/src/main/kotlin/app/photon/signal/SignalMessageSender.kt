@@ -22,7 +22,9 @@ import java.util.Optional
 import java.util.UUID
 import org.signal.core.models.ServiceId
 import org.signal.libsignal.protocol.message.DecryptionErrorMessage
+import org.whispersystems.signalservice.api.crypto.UntrustedIdentityException
 import org.whispersystems.signalservice.api.messages.SignalServiceDataMessage
+import org.whispersystems.signalservice.api.messages.calls.SignalServiceCallMessage
 import org.whispersystems.signalservice.api.messages.multidevice.ReadMessage
 import org.whispersystems.signalservice.api.messages.multidevice.RequestMessage
 import org.whispersystems.signalservice.api.messages.multidevice.SignalServiceSyncMessage
@@ -467,6 +469,33 @@ class SignalMessageSender internal constructor(
             invalidate()
             false
         }
+    }
+
+    /**
+     * Send part of a call's set-up or end to [aci]. Not kept or retried:
+     * RingRTC ends the call when one can't be sent. Returns whether it went.
+     */
+    fun sendCallMessage(aci: String, message: SignalServiceCallMessage): Boolean = try {
+        val address = SignalServiceAddress(ServiceId.ACI.parseOrThrow(aci))
+        val result = connection.getOrCreateSender().sendCallMessage(address, null, message)
+        result.identityFailure?.let { identityStore.recordSendIdentityFailure(aci, it.identityKey) }
+        if (!result.isSuccess) Log.w(TAG, "Call message to $aci wasn't delivered")
+        result.isSuccess
+    } catch (e: Exception) {
+        Log.w(TAG, "Call message to $aci failed", e)
+        if (e is UntrustedIdentityException) identityStore.recordSendIdentityFailure(aci, e.identityKey)
+        invalidate()
+        onSendFailed()
+        false
+    }
+
+    /** Tell the user's other devices how a call went. Best effort: only their call logs miss it. */
+    fun sendCallEvent(event: SyncMessage.CallEvent): Boolean = try {
+        connection.getOrCreateSender().sendSyncMessage(SignalServiceSyncMessage.forCallEvent(event)).isSuccess
+    } catch (e: Exception) {
+        Log.w(TAG, "Call event sync failed: ${e.message}")
+        invalidate()
+        false
     }
 
     /**

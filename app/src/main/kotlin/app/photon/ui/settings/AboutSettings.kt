@@ -125,7 +125,7 @@ private fun appDetailsIntent(context: Context): Intent =
 internal val PRIVACY_TEXT = listOf(
     "Photon has no servers and no account of its own. There are no analytics, ads or crash reports.",
     "It connects to WhatsApp and Signal, as their own apps do, to Google's DNS (8.8.8.8) to look up WhatsApp's " +
-        "servers, and to GitHub once if you turn on Dictation, to download the speech model. Nothing else.",
+        "servers, and to GitHub once if you turn on Dictation, to download the speech model. A Signal call goes through the relays Signal names. Nothing else.",
     "Messages and keys stay in Photon's private storage on this phone, outside Android's backups. History is " +
         "pruned by Settings › History. Unlinking a platform deletes its data; uninstalling removes everything.",
     "Photos, videos and files are downloaded when you open them and deleted a few minutes later. Stickers and " +
@@ -141,6 +141,7 @@ internal val THIRD_PARTY_LICENCES = listOf(
     "whatsmeow · MPL-2.0",
     "meowcaller · MIT",
     "libsignal · AGPL-3.0",
+    "RingRTC · AGPL-3.0, with WebRTC · BSD-3-Clause",
     "signal-service-java (Turasa) · GPL-3.0",
     "Light SDK and keyboard · MIT",
     "sherpa-onnx · Apache-2.0",

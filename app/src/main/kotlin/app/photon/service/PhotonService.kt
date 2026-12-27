@@ -12,12 +12,15 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import app.photon.MainActivity
 import app.photon.PhotonApp
+import app.photon.data.model.Platform
 import app.photon.ui.shared.components.CopiedMedia
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlin.concurrent.thread
@@ -53,7 +56,9 @@ class PhotonService : Service() {
         // During a call the service also holds the mic, so it keeps working
         // with the screen off, and its notification becomes the call's.
         scope.launch {
-            whatsapp.voice.call.collect { call -> showCall(call?.takeIf { it.phase != CallPhase.ENDED }) }
+            combine(whatsapp.voice.call, signal.voice.call) { wa, sig -> listOf(wa, sig).firstOrNull { it?.isLive == true } }
+                .distinctUntilChanged()
+                .collect { call -> showCall(call) }
         }
 
         // Reflect connection state in the (hidden by default) service notification.
@@ -127,12 +132,10 @@ class PhotonService : Service() {
             getSystemService(NotificationManager::class.java).cancel(CALL_NOTIFICATION_ID)
             return
         }
-        val name = whatsapp.repository.names.title(
-            call.conversationJid, isGroup = false,
-            storedName = whatsapp.repository.storedConversation(call.conversationJid)?.name,
-        )
+        val platform = if (isSignalPerson(call.conversationJid)) Platform.SIGNAL else Platform.WHATSAPP
+        val name = Sessions.callerName(call.conversationJid) ?: "Call"
         val notification = NotificationCompat.Builder(this, PhotonApp.CHANNEL_CALLS_SILENT)
-            .setContentTitle("$name · WhatsApp")
+            .setContentTitle("$name · ${platform.label}")
             .setContentText(
                 when (call.phase) {
                     CallPhase.CALLING -> "Calling…"

@@ -62,12 +62,24 @@ class SignalCallsTest {
         )
     }
 
-    /** Photon never answers, so a hangup naming its own device id is noise. */
+    /** Photon records its own answers and declines, so a hangup naming its own device id is noise. */
     @Test
     fun hangupNamingThisDeviceIsIgnored() {
         assertNull(SignalCalls.signalForHangup(Hangup.Type.HANGUP_ACCEPTED, local, local))
         assertNull(SignalCalls.signalForHangup(Hangup.Type.HANGUP_DECLINED, local, local))
         assertNull(SignalCalls.signalForHangup(Hangup.Type.HANGUP_ACCEPTED, null, local))
+    }
+
+    @Test
+    fun aCallTakenOrPlacedHereSettlesItsRow() {
+        assertEquals(CallOutcome.ANSWERED, SignalCalls.next(CallOutcome.RINGING, CallSignal.ANSWERED_HERE))
+        assertEquals(CallOutcome.DECLINED, SignalCalls.next(CallOutcome.RINGING, CallSignal.DECLINED_HERE))
+        // The hangup that ends an answered call doesn't make it missed.
+        assertNull(SignalCalls.next(CallOutcome.ANSWERED, CallSignal.ENDED_UNANSWERED))
+        assertEquals(CallOutcome.ANSWERED, SignalCalls.next(null, CallSignal.PLACED_ANSWERED))
+        assertEquals(CallOutcome.UNANSWERED, SignalCalls.next(null, CallSignal.PLACED_UNANSWERED))
+        assertFalse(SignalCalls.isUnread(CallOutcome.UNANSWERED))
+        assertEquals("Unanswered voice call", SignalCalls.text(CallState(CallOutcome.UNANSWERED, false)))
     }
 
     @Test

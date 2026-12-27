@@ -15,6 +15,7 @@ import app.photon.data.model.formatTimerDuration
 import app.photon.data.names.DisplayNames
 import app.photon.data.names.LocalContacts
 import app.photon.service.Sessions
+import app.photon.service.isSignalPerson
 import app.photon.ui.call.PhoneDialer
 import app.photon.ui.shared.components.MenuRow
 import app.photon.ui.shared.components.MenuScreen
@@ -144,7 +145,8 @@ private fun GroupInfo(
 
 /** Whether Photon can call [jid] on its platform: a person, where calls are supported. */
 internal fun canCall(backend: ChatBackend, jid: String): Boolean =
-    backend.capabilities.voiceCalls && (jid.endsWith("@s.whatsapp.net") || jid.endsWith("@lid"))
+    backend.capabilities.voiceCalls &&
+        (jid.endsWith("@s.whatsapp.net") || jid.endsWith("@lid") || isSignalPerson(jid))
 
 private fun callValue(platform: Platform) = "${platform.label} voice"
 

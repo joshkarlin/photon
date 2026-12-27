@@ -30,6 +30,8 @@ import androidx.core.content.ContextCompat
 import app.photon.service.CallPhase
 import app.photon.service.Sessions
 import app.photon.service.VoiceCall
+import app.photon.service.isLive
+import app.photon.service.isSignalPerson
 import app.photon.ui.shared.components.backButton
 import app.photon.ui.theme.PhotonGrid
 import com.thelightphone.sdk.ui.LightBarButton
@@ -59,7 +61,7 @@ sealed interface CallRequest {
 }
 
 /**
- * A WhatsApp voice call, LightOS style: Back and the person in the top bar,
+ * A WhatsApp or Signal voice call, LightOS style: Back and the person in the top bar,
  * the call's state or length in the middle, and MUTE, END and SPEAKER in the
  * bottom bar. It asks for the microphone before answering or calling. A
  * ringing page has no Back: LightOS shows no notification to answer from,
@@ -74,13 +76,10 @@ fun CallScreen(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
-    val session = Sessions.whatsapp
-    val voice = session?.voice
+    val voice = Sessions.voice(jid)
     val call by (voice?.call ?: remember { kotlinx.coroutines.flow.MutableStateFlow(null) }).collectAsState()
-    val title = remember(session, jid) {
-        session?.repository?.names?.title(jid, isGroup = false, storedName = session.repository.storedConversation(jid)?.name)
-            ?: "WhatsApp"
-    }
+    val platform = if (isSignalPerson(jid)) "Signal" else "WhatsApp"
+    val title = remember(voice, jid) { Sessions.callerName(jid) ?: platform }
 
     // A ringing page becomes an answering one when ANSWER is pressed.
     var action by remember { mutableStateOf(request) }
@@ -90,7 +89,12 @@ fun CallScreen(
     var problem by remember { mutableStateOf<String?>(null) }
     fun begin() {
         if (voice == null) {
-            problem = "WhatsApp isn't running"
+            problem = "$platform isn't running"
+            return
+        }
+        // Each platform refuses a second call of its own; this is for the other's.
+        if (Sessions.voices.any { it !== voice && it.call.value?.isLive == true }) {
+            problem = "Already on a call"
             return
         }
         when (val a = action) {

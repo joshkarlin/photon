@@ -17,10 +17,15 @@ import app.photon.signal.SignalGroupV2Manager
 import app.photon.signal.SignalMessageReceiver
 import app.photon.signal.SignalMessageSender
 import app.photon.signal.SignalRepository
+import app.photon.signal.calls.CallNetwork
+import app.photon.signal.calls.CallRelay
+import app.photon.signal.calls.RingRtcEngine
+import app.photon.signal.calls.SignalVoice
 import app.photon.signal.db.SignalMessageDatabase
 import app.photon.signal.expiryWaitMs
 import app.photon.signal.store.PhotonProtocolStore
 import app.photon.signal.store.SignalProtocolDatabase
+import app.photon.ui.call.CallActivity
 import app.photon.ui.shared.components.CopiedMedia
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -32,6 +37,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import org.whispersystems.signalservice.api.messages.calls.SignalServiceCallMessage
+import org.whispersystems.signalservice.internal.push.SyncMessage
 
 /**
  * Signal for as long as the service runs: the account's credentials and
@@ -62,6 +69,22 @@ class SignalSession(private val context: Context, private val scope: CoroutineSc
     )
     val receiver = SignalMessageReceiver(context, credentials, protocolStore, messageDb, sender)
     val repository = SignalRepository(messageDb, sender, scope, LocalContacts.get(context)) { credentials.aciString }
+
+    private val signalVoice = SignalVoice(
+        scope, Calls(),
+        record = receiver::recordCall,
+        otherCall = { Sessions.whatsapp?.voice?.call?.value?.isLive == true },
+        tones = CallTones(context, scope),
+        routeFactory = { CallRoute(context) },
+    ) { listener -> RingRtcEngine(context, checkNotNull(credentials.aciString), listener) }
+
+    /** One-to-one Signal voice calls. */
+    val voice: VoiceCalls get() = signalVoice
+
+    init {
+        receiver.callSink = signalVoice
+    }
+
     val backend: ChatBackend = SignalBackend(repository, receiver.state, sender.identityStore, receiver::downloadAttachment)
 
     /** The receiver's GroupV2 manager, while it's connected. */
@@ -69,6 +92,7 @@ class SignalSession(private val context: Context, private val scope: CoroutineSc
 
     private var pruneJob: Job? = null
     private var expiryJob: Job? = null
+    private var ringingJob: Job? = null
 
     /**
      * Connect if linked, keep the ephemeral window, and delete disappearing
@@ -83,11 +107,21 @@ class SignalSession(private val context: Context, private val scope: CoroutineSc
         }
         if (pruneJob?.isActive != true) pruneJob = scope.launch { pruneEvery5Minutes() }
         if (expiryJob?.isActive != true) expiryJob = scope.launch { expireOnTime() }
+        if (ringingJob?.isActive != true) {
+            ringingJob = scope.launch {
+                returnToRingingCall(context, voice.ringing, inFront = { CallActivity.inFront }) { callId, aci ->
+                    CallActivity.openRinging(context, aci, callId)
+                }
+            }
+        }
         listenForScreenOn()
     }
 
     @Synchronized
     fun stop() {
+        signalVoice.stop()
+        ringingJob?.cancel()
+        ringingJob = null
         pruneJob?.cancel()
         pruneJob = null
         expiryJob?.cancel()
@@ -115,6 +149,7 @@ class SignalSession(private val context: Context, private val scope: CoroutineSc
      * through a handle to the deleted file.
      */
     fun reset() {
+        signalVoice.stop()
         receiver.resetAccountState()
         sender.invalidate()
         accountManager.logout()
@@ -122,6 +157,24 @@ class SignalSession(private val context: Context, private val scope: CoroutineSc
         protocolDb.closeAndDelete(context)
         File(context.filesDir, "signal_media").deleteRecursively()
         CopiedMedia.clear(context)
+    }
+
+    // The account and its connection, for calls.
+    private inner class Calls : CallNetwork {
+        override fun send(aci: String, message: SignalServiceCallMessage) = sender.sendCallMessage(aci, message)
+        override fun sync(event: SyncMessage.CallEvent) = sender.sendCallEvent(event)
+        override fun relays(): List<CallRelay> = try {
+            receiver.callRelays()
+        } catch (e: Exception) {
+            Log.w(TAG, "Couldn't get Signal's call relays: ${e.message}")
+            emptyList()
+        }
+        override val selfAci get() = credentials.aciString
+        override val deviceId get() = credentials.deviceId
+        override fun identityKey(aci: String) =
+            protocolStore.identityStore.getRecord(aci)?.key?.publicKey?.publicKeyBytes
+        override fun ownIdentityKey(): ByteArray =
+            protocolStore.identityStore.identityKeyPair.publicKey.publicKey.publicKeyBytes
     }
 
     // Signal's ephemeral window: downloaded media TTL plus the message

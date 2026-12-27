@@ -2,6 +2,9 @@ package app.photon.signal
 
 import android.util.Base64
 import app.photon.data.names.LocalContacts
+import app.photon.signal.calls.CallRelay
+import app.photon.signal.calls.CallSink
+import app.photon.signal.calls.relaysFrom
 import app.photon.signal.db.SignalMessageDatabase
 import app.photon.signal.db.pruneMessages
 import app.photon.signal.receiver.AndroidSignalNotifier
@@ -41,6 +44,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.signal.libsignal.metadata.certificate.CertificateValidator
 import org.signal.libsignal.protocol.ecc.ECPublicKey
 import org.signal.libsignal.protocol.groups.GroupSessionBuilder
+import org.whispersystems.signalservice.api.calling.CallingApi
 import org.whispersystems.signalservice.api.crypto.SignalGroupSessionBuilder
 import org.whispersystems.signalservice.api.crypto.SignalServiceCipher
 import org.whispersystems.signalservice.api.push.SignalServiceAddress
@@ -105,7 +109,23 @@ class SignalMessageReceiver(
                 task()
             }
         },
+        sink = { callSink },
     )
+
+    /** Takes part in calls; set once by the session, before the receiver starts. */
+    @Volatile internal var callSink: CallSink? = null
+
+    /** Writes a call Photon took part in to its chat. */
+    internal fun recordCall(aci: String, callId: Long, signal: CallSignal, startedAtMs: Long) =
+        calls.recordHere(aci, callId, signal, startedAtMs)
+
+    /** The relays Signal lets this account's calls use, over the live connection. Blocks. */
+    internal fun callRelays(): List<CallRelay> {
+        val pair = sockets ?: return emptyList()
+        val ps = pushSocket ?: return emptyList()
+        return relaysFrom(CallingApi(pair.auth, pair.unauth, ps).getTurnServerInfo().successOrThrow())
+    }
+
     // Chat mutes from the storage service, read over the live connection.
     private val storageMutes = StorageMuteSync(
         credentials, messageDb, scope,

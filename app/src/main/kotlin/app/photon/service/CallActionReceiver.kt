@@ -12,11 +12,11 @@ import kotlinx.coroutines.launch
 /** A call notification's Decline and Hang up buttons, which act without opening Photon. */
 class CallActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val voice = Sessions.whatsapp?.voice ?: return
         when (intent.action) {
             ACTION_DECLINE -> {
                 val callId = intent.getStringExtra(EXTRA_CALL_ID) ?: return
                 val jid = intent.getStringExtra(EXTRA_JID) ?: return
+                val voice = Sessions.voice(jid) ?: return
                 val pending = goAsync()
                 scope.launch {
                     try {
@@ -26,7 +26,7 @@ class CallActionReceiver : BroadcastReceiver() {
                     }
                 }
             }
-            ACTION_HANG_UP -> voice.hangUp()
+            ACTION_HANG_UP -> Sessions.voices.forEach { it.hangUp() }
         }
     }
 

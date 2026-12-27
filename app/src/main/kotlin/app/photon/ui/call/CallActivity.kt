@@ -95,8 +95,7 @@ class CallActivity : ComponentActivity() {
          * returns to that call's page instead.
          */
         fun callOrReturn(context: Context, jid: String) {
-            val live = app.photon.service.Sessions.whatsapp?.voice?.call?.value
-                ?.takeIf { it.phase != app.photon.service.CallPhase.ENDED }
+            val live = app.photon.service.Sessions.liveCall()
             context.startActivity(
                 if (live != null) intent(context, live.conversationJid, CallRequest.Show)
                 else intent(context, jid, CallRequest.Place),

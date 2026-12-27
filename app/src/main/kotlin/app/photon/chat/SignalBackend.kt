@@ -33,7 +33,7 @@ class SignalBackend(
 
     override val capabilities = ChatCapabilities(
         reply = true, media = true, audio = true, reactions = true,
-        delete = true, deleteForEveryone = true, contactEditing = true,
+        delete = true, deleteForEveryone = true, contactEditing = true, voiceCalls = true,
     )
 
     override val conversations: StateFlow<List<Conversation>?> get() = repository.conversations

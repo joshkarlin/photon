@@ -42,7 +42,7 @@ import app.photon.ui.theme.PhotonTheme
 import com.thelightphone.sdk.ui.LightThemeTokens
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -138,8 +138,8 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 val opened = mutableSetOf<String>()
-                snapshotFlow { Sessions.whatsapp?.voice }
-                    .flatMapLatest { it?.ringing ?: flowOf(emptyMap()) }
+                snapshotFlow { Sessions.voices }
+                    .flatMapLatest { voices -> voices.map { it.ringing }.merge() }
                     .collect { ringing ->
                         for ((callId, jid) in ringing) {
                             if (opened.add(callId)) {

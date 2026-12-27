@@ -23,6 +23,7 @@ fun SignalMessageDatabase.upsertCallRow(
     timestamp: Long,
     text: String,
     unread: Boolean,
+    fromMe: Boolean = false,
 ): CallRowChange {
     val db = writableDatabase
     var existed = false
@@ -42,7 +43,7 @@ fun SignalMessageDatabase.upsertCallRow(
                     put("timestamp", timestamp)
                     put("content_type", CONTENT_CALL)
                     put("text_body", text)
-                    put("is_from_me", 0)
+                    put("is_from_me", if (fromMe) 1 else 0)
                     put("status", if (unread) STATUS_UNREAD else STATUS_READ)
                 },
             )

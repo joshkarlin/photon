@@ -1,7 +1,11 @@
 package app.photon.signal.receiver
 
 import app.photon.data.model.MessageStatus
+import app.photon.signal.CallSignal
 import app.photon.signal.SignalCalls
+import app.photon.signal.calls.CallSink
+import app.photon.signal.calls.RemoteCallMessage
+import app.photon.signal.calls.RemoteOffer
 import app.photon.signal.db.getConversation
 import app.photon.signal.db.getMessage
 import app.photon.signal.db.upsertCallRow
@@ -40,6 +44,7 @@ class CallHandlerTest {
     private lateinit var fx: ReceiverFixture
     private lateinit var calls: CallHandler
     private var now = t0
+    private var sink: FakeSink? = null
     private val scheduled = mutableListOf<Pair<Long, () -> Unit>>()
 
     @Before
@@ -49,20 +54,36 @@ class CallHandlerTest {
             fx.credentials, fx.db, fx.contactNames, fx.names, fx.notifier,
             schedule = { delayMs, task -> scheduled += delayMs to task },
             clock = { now },
+            sink = { sink },
         )
     }
 
     @After
     fun tearDown() = fx.close()
 
-    private fun deliver(call: CallMessage, serverTs: Long = now) = calls.processCallMessage(
+    /** What calls hand over, and whether they can be answered here. */
+    private class FakeSink(val answers: Boolean = true) : CallSink {
+        val offers = mutableListOf<RemoteOffer>()
+        val messages = mutableListOf<RemoteCallMessage>()
+        override fun offer(offer: RemoteOffer): Boolean { offers += offer; return answers }
+        override fun message(aci: String, deviceId: Int, message: RemoteCallMessage) { messages += message }
+    }
+
+    private fun deliver(
+        call: CallMessage,
+        serverTs: Long = now,
+        to: ServiceId = ServiceId.ACI.parseOrNull(local)!!,
+    ) = calls.processCallMessage(
         call,
-        EnvelopeMetadata(ServiceId.ACI.parseOrNull(peer)!!, null, 1, true, null, ServiceId.ACI.parseOrNull(local)!!, 0),
+        EnvelopeMetadata(ServiceId.ACI.parseOrNull(peer)!!, null, 1, true, null, to, 0),
         EnvelopeResponse(Envelope(clientTimestamp = serverTs, serverTimestamp = serverTs), now, WebSocketRequestMessage()),
     )
 
     private fun offer(callId: Long) =
         deliver(CallMessage(offer = CallMessage.Offer(id = callId, type = CallMessage.Offer.Type.OFFER_AUDIO_CALL)))
+
+    private fun fullOffer(callId: Long, type: CallMessage.Offer.Type = CallMessage.Offer.Type.OFFER_AUDIO_CALL) =
+        CallMessage(offer = CallMessage.Offer(id = callId, type = type, opaque = byteArrayOf(1).toByteString()))
 
     private fun runScheduled() {
         val tasks = scheduled.toList()
@@ -200,5 +221,65 @@ class CallHandlerTest {
         assertEquals("Voice call", fx.db.getMessage(SignalCalls.rowId(peer, 3))?.textBody)
         assertEquals(2, unread())
         assertEquals(listOf("missed:$peer", "missed:$peer"), fx.notifier.events)
+    }
+
+    @Test
+    fun aVoiceCallRingsWithAnAnswerWhenItCanBeTaken() {
+        val taker = FakeSink().also { sink = it }
+        deliver(fullOffer(42))
+        assertEquals(listOf(42L), taker.offers.map { it.callId })
+        assertEquals(listOf("42"), fx.notifier.answerable)
+
+        // Redelivered: neither offered nor rung again.
+        deliver(fullOffer(42))
+        assertEquals(1, taker.offers.size)
+        assertEquals(listOf("ringing:$peer"), fx.notifier.events)
+    }
+
+    /** Each of these still rings (or is missed), as before Photon could take calls. */
+    @Test
+    fun callsPhotonCantTakeOnlyRing() {
+        val taker = FakeSink().also { sink = it }
+        deliver(fullOffer(1, CallMessage.Offer.Type.OFFER_VIDEO_CALL))
+        deliver(fullOffer(2), serverTs = now - SignalCalls.OFFER_MAX_AGE_MS - 1)
+        deliver(fullOffer(3), to = ServiceId.PNI.parseOrNull("PNI:$local")!!)
+        assertEquals(emptyList(), taker.offers)
+
+        sink = FakeSink(answers = false)
+        deliver(fullOffer(4))
+        assertEquals(emptyList(), fx.notifier.answerable)
+        assertEquals("Incoming voice call", row(4)?.textBody)
+    }
+
+    /** Even for a call with no row, as one placed from here has none until it's over. */
+    @Test
+    fun theRestOfACallsMessagesAreHandedOver() {
+        val taker = FakeSink().also { sink = it }
+        deliver(CallMessage(answer = CallMessage.Answer(id = 7, opaque = byteArrayOf(1).toByteString())))
+        deliver(CallMessage(hangup = CallMessage.Hangup(id = 7, type = CallMessage.Hangup.Type.HANGUP_NORMAL)))
+        assertEquals(listOf(7L, 7L), taker.messages.map { it.callId })
+        assertEquals(null, row(7))
+        assertEquals(emptyList(), fx.notifier.events)
+    }
+
+    @Test
+    fun aCallAnsweredHereIsNeverMissed() {
+        offer(42)
+        calls.recordHere(peer, 42, CallSignal.ANSWERED_HERE, now)
+        deliver(CallMessage(hangup = CallMessage.Hangup(id = 42, type = CallMessage.Hangup.Type.HANGUP_NORMAL)))
+        runScheduled()
+
+        assertEquals("Voice call", row(42)?.textBody)
+        assertEquals(0, unread())
+        assertEquals(listOf("ringing:$peer", "cancelRinging:$peer"), fx.notifier.events)
+    }
+
+    @Test
+    fun aCallPlacedHereIsTheUsersOwn() {
+        calls.recordHere(peer, 42, CallSignal.PLACED_UNANSWERED, now)
+        val row = row(42)!!
+        assertEquals("Unanswered voice call", row.textBody)
+        assertEquals(true, row.isFromMe)
+        assertEquals(0, unread())
     }
 }

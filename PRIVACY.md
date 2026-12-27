@@ -16,6 +16,7 @@ Photon is a messaging app that runs entirely on your Light Phone III. This page 
 |---|---|---|
 | WhatsApp's servers | While WhatsApp is linked | Sending and receiving, as a linked device of your account |
 | Signal's servers | While Signal is linked | Sending and receiving, as a linked device of your account |
+| The call relays Signal names | During a Signal call, and while one rings | Carrying the call's sound, which is end-to-end encrypted. Always through a relay, so the other person doesn't see your IP address |
 | Google's DNS (8.8.8.8) | While WhatsApp is linked | The WhatsApp bridge looks up WhatsApp's server names there |
 | GitHub (github.com) | Once, if you turn on Dictation | Downloading the speech model (108 MB) |
 
@@ -54,7 +55,7 @@ Each is asked for when first needed, and Photon works without any you refuse.
 | Contacts | Showing your LP3 contacts' names, New message, and saving a contact |
 | SMS (read and send) | The SMS chats |
 | Location | Sending your location, from its page in Attach |
-| Microphone | Voice notes, WhatsApp calls and dictation |
+| Microphone | Voice notes, calls and dictation |
 | Display over other apps, full-screen notifications | Showing a ringing call (Settings › Notifications › Call Screen) |
 
 Photon doesn't ask for the camera or your files. Attachments come through Android's own pickers, which hand over only what you choose.

@@ -18,13 +18,13 @@ import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Where a WhatsApp call Photon is on stands. */
+/** Where a call Photon is on stands. */
 enum class CallPhase { CALLING, CONNECTING, ACTIVE, ENDED }
 
 /**
- * The WhatsApp call Photon is on: answered here or placed from here.
+ * The call Photon is on: answered here or placed from here.
  *
- * @param callId empty until the bridge has placed an outgoing call
+ * @param callId empty until an outgoing call has been placed
  * @param activeSince [SystemClock.elapsedRealtime] when audio began
  * @param endReason why it ended, fit to show, once [phase] is ENDED
  */
@@ -55,18 +55,18 @@ class WhatsAppVoice internal constructor(
     private val scope: CoroutineScope,
     private val tones: CallTonesPort = SilentCallTones,
     private val audioFactory: (onMic: (String) -> Unit) -> CallAudioPort,
-) {
+) : VoiceCalls {
     constructor(context: Context, bridge: BridgeClient, scope: CoroutineScope) :
         this(context, bridge, scope, CallTones(context, scope), { onMic -> AndroidCallAudio(CallAudio(context, onMic)) })
 
     private val _call = MutableStateFlow<VoiceCall?>(null)
-    val call: StateFlow<VoiceCall?> = _call
+    override val call: StateFlow<VoiceCall?> = _call
 
     // Calls ringing here that Photon can answer: call id to conversation. They
     // come from call_incoming, which also vibrates the phone and opens the
     // ringing page, so whatever rings can be reached from Photon's own pages.
     private val _ringing = MutableStateFlow<Map<String, String>>(emptyMap())
-    val ringing: StateFlow<Map<String, String>> = _ringing
+    override val ringing: StateFlow<Map<String, String>> = _ringing
 
     @Volatile private var audio: CallAudioPort? = null
     private var clearJob: Job? = null
@@ -100,12 +100,12 @@ class WhatsAppVoice internal constructor(
     // leaving the page mustn't drop a request WhatsApp is already acting on.
 
     /** Run [block] in the session's scope, not a page's, so leaving the page can't stop it. */
-    fun launch(block: suspend WhatsAppVoice.() -> Unit) {
+    override fun launch(block: suspend VoiceCalls.() -> Unit) {
         scope.launch { block() }
     }
 
     /** Answer a ringing call. False, with the call ended and a reason, if it can't be. */
-    suspend fun answer(callId: String, conversationJid: String): Boolean = withContext(NonCancellable) {
+    override suspend fun answer(callId: String, conversationJid: String): Boolean = withContext(NonCancellable) {
         answerNow(callId, conversationJid)
     }
 
@@ -119,7 +119,7 @@ class WhatsAppVoice internal constructor(
     }
 
     /** Decline a ringing call: WhatsApp stops ringing everywhere. */
-    suspend fun decline(callId: String, conversationJid: String): Unit = withContext(NonCancellable) {
+    override suspend fun decline(callId: String, conversationJid: String): Unit = withContext(NonCancellable) {
         NotificationHelper.cancelIncomingCall(context, conversationJid)
         stopRinging(callId)
         try {
@@ -130,10 +130,10 @@ class WhatsAppVoice internal constructor(
     }
 
     /** [callId] no longer rings here. A page that declines calls this before it closes, or the call would reopen it. */
-    fun stopRinging(callId: String) = _ringing.update { it - callId }
+    override fun stopRinging(callId: String) = _ringing.update { it - callId }
 
     /** Call a person ([jid], their phone JID). */
-    suspend fun place(jid: String): Boolean = withContext(NonCancellable) {
+    override suspend fun place(jid: String): Boolean = withContext(NonCancellable) {
         if (_call.value.let { it != null && it.phase != CallPhase.ENDED }) return@withContext false
         val placing = begin(VoiceCall("", jid, outgoing = true, phase = CallPhase.CALLING)) ?: return@withContext false
         // Until it's answered: without it, calling sounds like nothing is happening.
@@ -160,7 +160,7 @@ class WhatsAppVoice internal constructor(
         }
     }
 
-    fun hangUp() {
+    override fun hangUp() {
         val current = _call.value ?: return
         if (current.phase == CallPhase.ENDED) return
         if (current.callId.isEmpty()) {
@@ -184,12 +184,12 @@ class WhatsAppVoice internal constructor(
         }
     }
 
-    fun setMuted(muted: Boolean) {
+    override fun setMuted(muted: Boolean) {
         audio?.muted = muted
         _call.update { c -> if (c == null || c.phase == CallPhase.ENDED) c else c.copy(muted = muted) }
     }
 
-    fun setSpeaker(on: Boolean) {
+    override fun setSpeaker(on: Boolean) {
         audio?.speaker = on
         _call.update { c -> if (c == null || c.phase == CallPhase.ENDED) c else c.copy(speaker = on) }
     }
