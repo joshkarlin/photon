@@ -3,16 +3,20 @@ package app.photon.ui.shared.components
 import app.photon.data.model.ContentTypes
 import app.photon.data.model.Message
 import app.photon.data.model.MessageStatus
+import app.photon.data.model.Poll
 import app.photon.ui.shared.components.MessageAction.COPY
 import app.photon.ui.shared.components.MessageAction.COPY_PHOTO
 import app.photon.ui.shared.components.MessageAction.COPY_TEXT
 import app.photon.ui.shared.components.MessageAction.COPY_VIDEO
 import app.photon.ui.shared.components.MessageAction.DELETE
 import app.photon.ui.shared.components.MessageAction.DELETE_FOR_EVERYONE
+import app.photon.ui.shared.components.MessageAction.EDIT
 import app.photon.ui.shared.components.MessageAction.OPEN_MAP
 import app.photon.ui.shared.components.MessageAction.REACT
 import app.photon.ui.shared.components.MessageAction.REPLY
 import app.photon.ui.shared.components.MessageAction.RETRY
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -155,5 +159,24 @@ class MessageActionRulesTest {
         assertEquals("The park\n51.5000, -0.1200", copyableText(place))
         assertEquals("51.5000, -0.1200", copyableText(place.copy(textBody = null)))
         assertEquals("Sam · 555 0100", copyableText(message(fromMe = false, contentType = "contact", body = "Sam · 555 0100")))
+    }
+
+    @Test
+    fun aTextOfYoursCanBeEditedWhileItsRecentEnough() {
+        val support = full.copy(editWithinSeconds = 900)
+        fun offered(msg: Message, age: Long = 899) = EDIT in messageActions(msg, support, nowSeconds = msg.timestamp + age)
+        val own = message(fromMe = true)
+
+        assertTrue(offered(own))
+        assertFalse(offered(own, age = 900))
+        assertFalse(EDIT in messageActions(own, full, nowSeconds = own.timestamp), "a platform without editing")
+        assertFalse(offered(message(fromMe = false)))
+        assertFalse(offered(message(fromMe = true, MessageStatus.FAILED)))
+        assertFalse(offered(message(fromMe = true, MessageStatus.DELETED)))
+        assertFalse(offered(message(fromMe = true, contentType = "image")))
+        assertFalse(offered(own.copy(editVersion = 10)))
+        assertFalse(offered(own.copy(poll = Poll("Q", listOf("A"), 1))))
+        assertFalse(offered(own.copy(id = "aci_1700000000000_abcd.2")), "the words sent after a document")
+        assertFalse(offered(message(fromMe = true, body = "https://maps.google.com/maps?q=51.5,-0.14")), "a place")
     }
 }

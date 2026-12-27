@@ -2,6 +2,7 @@ package app.photon.signal.db
 
 import android.database.sqlite.SQLiteDatabase
 import app.photon.data.db.isMutedAt
+import org.signal.core.models.ServiceId
 
 // Chat mutes and archive state read from the primary's storage service (see
 // StorageMuteSync).
@@ -23,7 +24,7 @@ import app.photon.data.db.isMutedAt
  * A storage record Photon has read. [jid] is the conversation it maps to,
  * or null when it maps to none (it's kept so it isn't read again).
  * [archived]: the chat is archived on the primary. [keepMutedChatsArchived]
- * is only set by the account record (Signal's "Keep muted chats archived"),
+ * and [readReceipts] are only set by the account record (Signal's "Keep muted chats archived"),
  * whose [jid] is Note to Self.
  */
 data class StorageMute(
@@ -32,6 +33,11 @@ data class StorageMute(
     val mutedUntil: Long,
     val archived: Boolean = false,
     val keepMutedChatsArchived: Boolean = false,
+    /** The user has accepted the chat: it isn't a message request. */
+    val accepted: Boolean = false,
+    val blocked: Boolean = false,
+    /** The account record's read receipts setting. */
+    val readReceipts: Boolean = false,
 )
 
 /**
@@ -79,11 +85,12 @@ fun SignalMessageDatabase.applyStorageManifest(
         for (id in removed) db.execSQL("DELETE FROM storage_records WHERE storage_id = ?", arrayOf(id))
         for (record in added) {
             db.execSQL(
-                "INSERT OR REPLACE INTO storage_records (storage_id, jid, muted_until, archived, keep_muted_archived) " +
-                    "VALUES (?, ?, ?, ?, ?)",
+                "INSERT OR REPLACE INTO storage_records (storage_id, jid, muted_until, archived, keep_muted_archived, " +
+                    "accepted, blocked, read_receipts) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 arrayOf<Any?>(
                     record.storageId, record.jid, record.mutedUntil,
                     if (record.archived) 1 else 0, if (record.keepMutedChatsArchived) 1 else 0,
+                    if (record.accepted) 1 else 0, if (record.blocked) 1 else 0, if (record.readReceipts) 1 else 0,
                 ),
             )
             record.jid?.let { jid ->
@@ -115,6 +122,25 @@ fun SignalMessageDatabase.keepMutedChatsArchived(): Boolean = keepMutedChatsArch
 private fun keepMutedChatsArchived(db: SQLiteDatabase): Boolean =
     db.rawQuery("SELECT MAX(keep_muted_archived) FROM storage_records", null)
         .use { it.moveToFirst() && it.getInt(0) == 1 }
+
+private fun recordSays(db: SQLiteDatabase, column: String, jid: String): Boolean =
+    db.rawQuery("SELECT MAX($column) FROM storage_records WHERE jid = ?", arrayOf(jid)).use { it.moveToFirst() && it.getInt(0) == 1 }
+
+/**
+ * Who to tell that the user has read [reads] (author and sent timestamp) in
+ * [jid]: nobody unless the account has read receipts on, nor in a chat the
+ * user hasn't accepted (a message request must not learn it was read) or from
+ * someone they've blocked. As Signal-Android's SendReadReceiptJob. An edited
+ * message is named by each version, as its author's app may count either.
+ */
+internal fun SignalMessageDatabase.readReceiptsDue(jid: String, reads: List<Pair<ServiceId.ACI, Long>>): Map<ServiceId.ACI, List<Long>> {
+    val db = readableDatabase
+    val on = db.rawQuery("SELECT MAX(read_receipts) FROM storage_records", null).use { it.moveToFirst() && it.getInt(0) == 1 }
+    if (!on || !recordSays(db, "accepted", jid) || recordSays(db, "blocked", jid)) return emptyMap()
+    return reads.groupBy({ it.first }, { it.second })
+        .filterKeys { !recordSays(db, "blocked", it.toString()) }
+        .mapValues { (author, sentAt) -> sentAt.flatMap { versionsSentAt("${author}_$it") }.distinct() }
+}
 
 /**
  * Whether a new message takes its chat out of the archive. It does, as on

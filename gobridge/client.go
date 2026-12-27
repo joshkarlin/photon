@@ -209,9 +209,11 @@ func (b *Bridge) pruneMessages() {
 		}
 	}
 
-	// Reactions to messages deleted some other way.
-	if _, err := b.msgDB.Exec(`DELETE FROM reactions WHERE message_id NOT IN (SELECT id FROM messages)`); err != nil {
-		b.log.Warnf("Pruning orphaned reactions failed: %v", err)
+	// Reactions to messages deleted some other way, and polls.
+	for _, table := range attachedTables {
+		if _, err := b.msgDB.Exec(`DELETE FROM ` + table + ` WHERE message_id NOT IN (SELECT id FROM messages)`); err != nil {
+			b.log.Warnf("Pruning orphaned %s failed: %v", table, err)
+		}
 	}
 
 	// Remove empty conversations (no messages left), except those holding

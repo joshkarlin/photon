@@ -90,7 +90,7 @@ The build must be signed with the same key as the Photon on the phone. Otherwise
 
 3. Open Photon and wait until Signal shows as connected. Check that Settings › Notifications › Call Screen says On.
 
-This branch doesn't change the databases, so going back is safe.
+This branch includes everything in v0.9.0-rc.2, which upgrades the message databases. It changes nothing in them itself. So you can go back to v0.9.0-rc.2, but from there not to v0.9.0-rc.1 or older. If the phone has a newer Photon than v0.9.0-rc.2, merge `main` into this branch before building.
 
 ### Watch the log
 
@@ -130,6 +130,6 @@ In the log, `SignalVoice` should say `LOCAL_RINGING`, then `LOCAL_CONNECTED` or 
 ## Before this could be merged
 
 - Try both calls above, then a locked phone, a declined call, a missed call, and a call answered on the main phone.
-- Drop the "TEMP: run CI on this branch" commit.
+- Put `.github/workflows/ci.yml` back to what `main` has. The "TEMP" commits change only that file.
 - Update `README.md` ("Some things are missing", "No calls", "Tap a chat's title"), `docs/GUIDE.md` (Calls), `docs/ROADMAP.md`, `CHANGELOG.md` and `AGENTS.md`, which all still say Signal calls can't be answered.
 - Decide whether calls to and from people the user knows should connect directly.

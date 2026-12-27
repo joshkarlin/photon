@@ -11,8 +11,9 @@ import org.whispersystems.signalservice.internal.storage.protos.ManifestRecord
 import java.util.Base64
 
 // What Photon takes from the storage service: each chat's mute and archive
-// state, each contact's profile key and name, and the account's "keep muted chats archived". Pure mapping, so it
-// can be tested without a network or the library's crypto.
+// state and whether the user accepted or blocked it, each contact's profile
+// key and name, and the account's "keep muted chats archived" and read
+// receipts settings. Pure mapping, so it can be tested without a network or the library's crypto.
 
 /**
  * The storage service key for [accountEntropyPool] (from the provisioning
@@ -109,14 +110,18 @@ internal fun storageMuteOf(
     val account = record.proto.account
     return when {
         contact != null ->
-            StorageMute(id, contactJid(contact), muteEndSeconds(contact.mutedUntilTimestamp), archived = contact.archived)
+            StorageMute(
+                id, contactJid(contact), muteEndSeconds(contact.mutedUntilTimestamp), archived = contact.archived,
+                accepted = contact.whitelisted, blocked = contact.blocked,
+            )
         group != null -> StorageMute(
             id, group.masterKey.toByteArray().takeIf { it.size == 32 }?.let(groupJid),
             muteEndSeconds(group.mutedUntilTimestamp), archived = group.archived,
+            accepted = group.whitelisted, blocked = group.blocked,
         )
         account != null -> StorageMute(
             id, selfJid, 0, archived = account.noteToSelfArchived,
-            keepMutedChatsArchived = account.keepMutedChatsArchived,
+            keepMutedChatsArchived = account.keepMutedChatsArchived, readReceipts = account.readReceipts,
         )
         else -> StorageMute(id, null, 0)
     }

@@ -20,6 +20,10 @@ data class Message(
     val replyToPreview: Message? = null,
     /** How parts of [textBody] are drawn (bold, a spoiler and so on). */
     val textStyles: List<TextStyleRange> = emptyList(),
+    /** The text as its sender typed it, where [textBody] leaves out its markers (WhatsApp's `*bold*`). */
+    val typedText: String? = null,
+    /** The poll this message asks, whose words [textBody] has too. */
+    val poll: Poll? = null,
 ) {
     /** [textBody] for a notification or a quote: a spoiler stays covered there. */
     val previewText: String? get() = textBody?.let { hideSpoilers(it, textStyles) }

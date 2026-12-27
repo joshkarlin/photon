@@ -50,7 +50,7 @@ class WhatsAppBackend(
     override val capabilities = ChatCapabilities(
         reply = true, media = true, audio = true, reactions = true,
         delete = true, deleteForEveryone = true, contactEditing = true,
-        voiceCalls = true, favouriteStickers = true,
+        voiceCalls = true, favouriteStickers = true, editWithinSeconds = EDIT_WITHIN_SECONDS,
     )
 
     // Status broadcasts, the server's metadata chat and broadcast lists
@@ -102,6 +102,14 @@ class WhatsAppBackend(
 
     override suspend fun react(jid: String, messageId: String, senderJid: String, emoji: String) {
         request("React") { repository.sendReaction(jid, messageId, senderJid, emoji) }
+    }
+
+    override suspend fun edit(jid: String, messageId: String, text: String) {
+        request("Edit") { repository.editMessage(jid, messageId, text) }
+    }
+
+    override suspend fun vote(jid: String, messageId: String, choices: Set<Int>) {
+        request("Vote") { repository.votePoll(jid, messageId, choices.sorted()) }
     }
 
     override suspend fun retry(messageId: String) {
@@ -201,6 +209,9 @@ class WhatsAppBackend(
         const val DISCONNECTED = "WhatsApp disconnected"
         const val NOT_LINKED = "WhatsApp not linked"
         const val CHECK_FAILED = "couldn't check WhatsApp"
+
+        /** WhatsApp's apps offer Edit for 15 minutes, and take an edit a little after. */
+        const val EDIT_WITHIN_SECONDS = 15 * 60L
 
         /** The person is waiting on this; the bridge's own timeout is 30s. */
         const val REACH_TIMEOUT_MS = 10_000L

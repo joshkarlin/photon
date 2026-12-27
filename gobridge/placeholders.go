@@ -170,6 +170,11 @@ func (b *Bridge) replacePlaceholder(m *MessageRow, info types.MessageInfo, fromP
 	if n, _ := res.RowsAffected(); n == 0 {
 		return false
 	}
+	if m.Poll != nil {
+		if err := savePoll(b.msgDB, m.ID, m.Poll); err != nil {
+			b.log.Errorf("Failed to store the poll of %s: %v", m.ID, err)
+		}
+	}
 	m.ConversationJID = storedChat
 	return true
 }

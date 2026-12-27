@@ -240,4 +240,17 @@ class SignalServiceIdMergeTest {
         assertEquals(2, db.getConversation(aci)?.unreadCount)
         assertEquals("${aci}_$t", db.resolveMessagePrefix("${aci}_${t + 9}"))
     }
+
+    @Test
+    fun aPollAndItsVotesMoveToo() {
+        val poll = app.photon.data.model.Poll("Where?", listOf("Pizza", "Thai"), maxChoices = 1)
+        db.upsertConversation(jid = pni, name = null, isGroup = false)
+        db.insertIncomingRows("${pni}_${t}_r", listOf(app.photon.signal.PlannedRow("text", "Poll", poll = poll)), pni, pni, t / 1000)
+        assertTrue(db.recordPollVote("${pni}_$t", pni, pni, listOf(1), 1, t))
+
+        assertTrue(db.mergeServiceId(pni, aci))
+
+        val moved = db.getPolls(listOf("${aci}_${t}_r")).values.single()
+        assertEquals(listOf(app.photon.data.model.PollVote(aci, listOf(1))), moved.votes)
+    }
 }

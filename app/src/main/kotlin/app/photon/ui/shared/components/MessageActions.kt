@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import app.photon.data.model.Message
 import app.photon.data.model.MessageStatus
+import app.photon.signal.MessageKeys
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightThemeTokens
@@ -33,6 +34,9 @@ internal val REACTION_EMOJIS = listOf("❤️", "👍", "😂", "😮", "😢", 
 internal enum class MessageAction(val label: String) {
     REPLY("Reply"),
     REACT("React"),
+
+    /** Changes the words of a text the user sent, for everyone ([canEdit]). */
+    EDIT("Edit"),
     RETRY("Retry"),
 
     /** The place in a message a tap doesn't open it from ([isPlaceAlone]). */
@@ -58,29 +62,51 @@ internal data class MessageActionSupport(
     val deleteForEveryone: Boolean = false,
     /** Whether a photo or video can be fetched to copy it. */
     val copyMedia: Boolean = false,
+    /** How long after sending it a text can be edited, in seconds; 0 = never. */
+    val editWithinSeconds: Long = 0,
 )
 
 /**
  * The actions [msg] offers. Reply, React and Delete for Everyone need a
  * message the others have: not a call row (Photon's own record), not one of
  * the user's still unsent, and not one already deleted. Reactions go on
- * other people's messages only, on every platform. Copy is on anything with
+ * other people's messages only, on every platform, and Edit on a text the
+ * user sent recently ([canEdit]). Copy is on anything with
  * words to copy ([copyableText]), and a photo or video can be copied itself,
  * its caption apart. A map link among other words, or in a caption, opens
  * from here. A system line offers nothing, and a message only the phone has
  * ([isPhoneOnly]) can only be deleted here.
  */
-internal fun messageActions(msg: Message, support: MessageActionSupport): List<MessageAction> = when {
+internal fun messageActions(
+    msg: Message,
+    support: MessageActionSupport,
+    nowSeconds: Long = System.currentTimeMillis() / 1000,
+): List<MessageAction> = when {
     isSystem(msg) -> emptyList()
     isPhoneOnly(msg) -> if (support.delete) listOf(MessageAction.DELETE) else emptyList()
-    else -> contentActions(msg, support)
+    else -> contentActions(msg, support, nowSeconds)
 }
 
-private fun contentActions(msg: Message, support: MessageActionSupport): List<MessageAction> = buildList {
+/**
+ * Whether the user can still change [msg]'s words: a text of theirs that's
+ * been sent, within the platform's time. Not the words sent with a Signal
+ * message's documents (its later rows), a poll, a place, or a note of
+ * Photon's own, and not past [MAX_EDITS] changes, where Signal stops too.
+ */
+internal fun canEdit(msg: Message, support: MessageActionSupport, nowSeconds: Long): Boolean =
+    msg.isFromMe && msg.contentType == "text" && msg.poll == null &&
+        !msg.status.isUnsent && msg.status != MessageStatus.DELETED && !MessageKeys.isExtraPart(msg.id) &&
+        nowSeconds - msg.timestamp < support.editWithinSeconds && msg.editVersion < MAX_EDITS &&
+        copyableText(msg) != null && !isPlaceAlone(msg)
+
+private const val MAX_EDITS = 10
+
+private fun contentActions(msg: Message, support: MessageActionSupport, nowSeconds: Long): List<MessageAction> = buildList {
     val call = isCall(msg)
     val delivered = !call && !msg.status.isUnsent && msg.status != MessageStatus.DELETED
     if (support.reply && delivered) add(MessageAction.REPLY)
     if (support.react && delivered && !msg.isFromMe) add(MessageAction.REACT)
+    if (canEdit(msg, support, nowSeconds)) add(MessageAction.EDIT)
     if (support.retry && !call && msg.isFromMe && msg.status == MessageStatus.FAILED) add(MessageAction.RETRY)
     if (placeOf(msg) != null && !isPlaceAlone(msg)) add(MessageAction.OPEN_MAP)
     val media = support.copyMedia && hasCopyableMedia(msg)
@@ -105,6 +131,7 @@ internal fun MessageActions(
     actions: List<MessageAction>,
     onReply: () -> Unit,
     onReact: (emoji: String) -> Unit,
+    onEdit: () -> Unit,
     onRetry: () -> Unit,
     onOpenMap: () -> Unit,
     onCopyText: () -> Unit,
@@ -128,6 +155,7 @@ internal fun MessageActions(
                         when (action) {
                             MessageAction.REPLY -> finish(onReply)
                             MessageAction.REACT -> page = ActionPage.REACT
+                            MessageAction.EDIT -> finish(onEdit)
                             MessageAction.RETRY -> finish(onRetry)
                             MessageAction.OPEN_MAP -> finish(onOpenMap)
                             MessageAction.COPY, MessageAction.COPY_TEXT -> finish(onCopyText)

@@ -86,6 +86,8 @@ func (b *Bridge) InitMessageDB(ctx context.Context) error {
 		)`,
 	}
 
+	statements = append(statements, pollTables...)
+
 	for i, stmt := range statements {
 		if _, err := b.msgDB.ExecContext(ctx, stmt); err != nil {
 			b.log.Errorf("Schema statement %d failed: %v", i, err)

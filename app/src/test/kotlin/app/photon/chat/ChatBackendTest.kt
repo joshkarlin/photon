@@ -162,6 +162,19 @@ class ChatBackendTest {
     }
 
     @Test
+    fun whatsAppEditsAndVotesNameTheMessage() = runBlocking<Unit> {
+        val backend = whatsApp { "{}" }
+        backend.edit("a@s.whatsapp.net", "m1", "fixed")
+        backend.vote("a@s.whatsapp.net", "p1", setOf(2, 0))
+
+        fun payload(type: String) = Json.parseToJsonElement(bridgeRequests.single { it.first == type }.second).jsonObject
+        assertEquals("m1", payload("edit_message")["message_id"]?.jsonPrimitive?.content)
+        assertEquals("\"fixed\"", payload("edit_message").values.last().toString())
+        assertEquals("p1", payload("vote_poll")["message_id"]?.jsonPrimitive?.content)
+        assertEquals("[0,2]", payload("vote_poll")["choices"].toString())
+    }
+
+    @Test
     fun whatsAppDownloadWithoutAPathIsABackendException() = runBlocking<Unit> {
         val backend = whatsApp { "{}" }
         val e = assertFailsWith<ChatBackendException> { backend.downloadMedia("m1") }

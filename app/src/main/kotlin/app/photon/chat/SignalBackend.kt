@@ -34,6 +34,7 @@ class SignalBackend(
     override val capabilities = ChatCapabilities(
         reply = true, media = true, audio = true, reactions = true,
         delete = true, deleteForEveryone = true, contactEditing = true, voiceCalls = true,
+        editWithinSeconds = EDIT_WITHIN_SECONDS,
     )
 
     override val conversations: StateFlow<List<Conversation>?> get() = repository.conversations
@@ -66,6 +67,14 @@ class SignalBackend(
 
     override suspend fun react(jid: String, messageId: String, senderJid: String, emoji: String) {
         succeed("Reaction not sent") { repository.sendReaction(jid, messageId, emoji) }
+    }
+
+    override suspend fun edit(jid: String, messageId: String, text: String) {
+        succeed("Message not edited") { repository.editMessage(jid, messageId, text) }
+    }
+
+    override suspend fun vote(jid: String, messageId: String, choices: Set<Int>) {
+        succeed("Vote not sent") { repository.votePoll(jid, messageId, choices) }
     }
 
     override suspend fun retry(messageId: String) {
@@ -121,5 +130,8 @@ class SignalBackend(
 
     internal companion object {
         const val NOT_KNOWN = "not known to Signal"
+
+        /** Signal's apps offer Edit for a day. */
+        const val EDIT_WITHIN_SECONDS = 24 * 60 * 60L
     }
 }

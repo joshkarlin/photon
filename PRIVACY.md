@@ -24,7 +24,7 @@ A location you send on Signal or by SMS is a Google Maps link. Writing the link 
 
 SMS goes through the phone's own radio, as in any SMS app.
 
-WhatsApp and Signal see what they see of any linked device: your account, your IP address, who you message and when. Message contents are end-to-end encrypted by each service's own protocol. WhatsApp shows you as online only while Photon is on screen.
+WhatsApp and Signal see what they see of any linked device: your account, your IP address, who you message and when. Message contents are end-to-end encrypted by each service's own protocol. WhatsApp shows you as online only while Photon is on screen. Opening a chat tells its sender you've read it only if read receipts are on in that app on your main phone.
 
 ## What Photon stores on the phone
 

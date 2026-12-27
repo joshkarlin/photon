@@ -189,11 +189,11 @@ fun SignalMessageDatabase.markDeletedByPrefix(prefix: String): List<RemoteDelete
             .use { c -> buildList { while (c.moveToNext()) add(c.getString(0) to c.getString(1)) } }
         parts.filter { MessageKeys.isExtraPart(it.first) }.forEach { db.execSQL("DELETE FROM messages WHERE id = ?", arrayOf(it.first)) }
         db.execSQL(
-            "UPDATE messages SET text_body = '', text_styles = NULL, content_type = 'text', media_url = NULL, raw_proto = NULL, status = ? " +
+            "UPDATE messages SET text_body = '', text_styles = NULL, long_text = NULL, content_type = 'text', media_url = NULL, raw_proto = NULL, status = ? " +
                 "WHERE id >= ? AND id < ?",
             arrayOf(STATUS_DELETED, lowerBound, upperBound),
         )
-        db.execSQL("DELETE FROM reactions WHERE message_id = ?", arrayOf(prefix))
+        dropAttached(db, prefix)
         parts.map { it.second }.distinct().forEach { repairLastMessageId(db, it) }
         decrementUnread(db, unreadRemoved)
         changes = unreadRemoved.keys.map { jid ->

@@ -57,6 +57,9 @@ func (b *Bridge) handleHistorySync(evt *events.HistorySync) {
 		// they run after the insert.
 		var edits []historyEdit
 		var revokes []historyRevoke
+		// Votes are recorded once the polls are stored.
+		var votes []*events.Message
+		var polls []*waWeb.WebMessageInfo
 		// Timer settings in the payload, applied after its messages.
 		var timers []timerReport
 		// Collect each distinct group sender's best name from history push
@@ -119,6 +122,9 @@ func (b *Bridge) handleHistorySync(evt *events.HistorySync) {
 					timers = append(timers, timerReport{timerSetting: t, at: ts})
 				}
 				continue
+			case kindPollVote:
+				votes = append(votes, evt)
+				continue
 			case kindReaction, kindDrop:
 				skippedEmpty++
 				continue
@@ -144,6 +150,9 @@ func (b *Bridge) handleHistorySync(evt *events.HistorySync) {
 				continue
 			}
 			pending = append(pending, row)
+			if row.Poll != nil {
+				polls = append(polls, wm)
+			}
 			totalMsgs++
 			convMsgCount++
 		}
@@ -157,6 +166,12 @@ func (b *Bridge) handleHistorySync(evt *events.HistorySync) {
 		}
 		for _, r := range revokes {
 			b.applyRevoke(jid, r.info, r.targetID)
+		}
+		for _, wm := range polls {
+			b.applyHistoryVotes(jid, wm)
+		}
+		for _, v := range votes {
+			b.applyPollVote(jid, v)
 		}
 		b.applyHistoryTimers(jid, conv, timers)
 		if conv.Archived != nil {

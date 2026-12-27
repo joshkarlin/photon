@@ -52,7 +52,7 @@ Photon asks for notifications, contacts, the microphone and your location when i
 - **The chat list** has three buttons along the bottom: Settings, the platform filter (ALL CHATS, SMS, WHATSAPP or SIGNAL) and New message.
 - **New message**: type a name or a number. If the person is on more than one platform, Photon asks which to send by.
 - **In a chat**, received messages are on the left and yours on the right. Tap a message to see its time and whether it was delivered or read.
-- **Long-press a message** for Reply, React, Copy, Retry, Delete (from Photon only) or Delete for Everyone, whichever apply. Swiping a message also replies.
+- **Long-press a message** for Reply, React, Edit, Copy, Retry, Delete (from Photon only) or Delete for Everyone, whichever apply. Swiping a message also replies.
 - **Attach (+)** has Photos, Files, Location (where you are) and, on WhatsApp, the stickers you've starred on your main phone. The microphone beside the text field records a voice note.
 - **Photos, videos and files** open full screen when tapped, with Save at the top right.
 - **Tap a chat's title** for the person or group: Call (WhatsApp), Call by Phone, Add or Edit Contact, and a group's members.
@@ -77,7 +77,8 @@ There are no known bugs open. These are the limits you're likely to meet; where 
 Everywhere:
 
 - **A new message doesn't appear on screen by itself**: LightOS doesn't show other apps' notifications. Photon can sound or vibrate, and you open it to read the message.
-- **Not yet built**: editing a sent message, searching messages, and voting in polls (a poll shows as text).
+- **Not yet built**: searching messages, and starting a poll (you can vote in other people's).
+- **A poll counts only the votes Photon has seen**: ones cast before you linked aren't in its results, and polls from before 0.9.0 stay as text.
 - **Groups can't be created or managed**: Photon sends and receives in the groups you're already in.
 - **Mutes, archives and disappearing-message timers can't be changed in Photon**: it follows what you set on your main phone.
 - **Delete removes a message from Photon only**: your main phone keeps it. Delete for Everyone removes it for everyone.
@@ -103,9 +104,7 @@ Signal:
 - **No calls**: Signal calls can't be answered or placed. Photon tells you one is ringing and notes it in the chat, and the chat's title offers Call by Phone.
 - **No history**: only messages received after linking appear.
 - **New chats only with people Signal already knows**: someone in your main phone's Signal contacts, or who has messaged you before. Photon can't look up a new number on Signal.
-- **Senders don't get read receipts**: reading a message in Photon marks it read on your own devices, but the sender isn't told.
 - **Formatting and stickers can't be sent**: Photon shows bold, italic and spoilers from others, but what you type goes as plain text.
-- **Long messages are cut short**: only the first 2,000 characters or so are shown.
 - **A chat's disappearing-message timer can be unknown at first**, as on WhatsApp: until Photon learns it, what you send there doesn't disappear.
 - **Sends to large groups are slow**: Photon sends to each member in turn.
 

@@ -21,6 +21,7 @@ import app.photon.signal.replyPrefix
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import okio.ByteString
 import org.whispersystems.signalservice.api.crypto.EnvelopeMetadata
 import org.whispersystems.signalservice.internal.push.DataMessage
 import org.whispersystems.signalservice.internal.push.EditMessage
@@ -42,6 +43,7 @@ internal class DataMessageHandler(
     private val calls: CallHandler,
     private val remoteEdits: RemoteEdits,
     private val attachments: Attachments,
+    private val longTexts: LongTexts,
     // Read syncs that arrived before their message (see EarlyReadCache).
     private val earlyReads: EarlyReadCache,
     private val messageNotifications: MessageNotifications,
@@ -88,12 +90,14 @@ internal class DataMessageHandler(
     /**
      * @param serverReceivedMs when the server got the envelope (null: not known)
      * @param serverDeliveredMs when the server delivered it (0: not known)
+     * @param longText what fetches the rest of its text ([app.photon.signal.longTextOf])
      */
     fun processDataMessage(
         data: DataMessage,
         metadata: EnvelopeMetadata,
         serverReceivedMs: Long? = null,
         serverDeliveredMs: Long = 0,
+        longText: ByteString? = null,
     ) {
         val senderE164 = metadata.sourceE164
         val senderAci = senderOf(metadata)
@@ -140,6 +144,16 @@ internal class DataMessageHandler(
             return
         }
 
+        // A vote on a poll, or the end of one by whoever sent it.
+        data.pollVote?.let { vote ->
+            remoteEdits.applyPollVote(vote, senderAci, conversationJid, timestamp)
+            return
+        }
+        data.pollTerminate?.let { end ->
+            remoteEdits.applyPollEnd(end, senderAci, conversationJid, timestamp)
+            return
+        }
+
         // A group call started (or someone joined one). Photon can't join;
         // record it like a message so the chat shows it. Group-call update
         // messages have no body, so this must run before the empty check.
@@ -156,7 +170,7 @@ internal class DataMessageHandler(
         // Everything else that shows: one row per attachment, contact, poll
         // or body (plannedRows), or an explicit timer change, which shows as
         // its line.
-        val rows = plannedRows(data)
+        val rows = plannedRows(data, longText)
         val timerChange = data.isExpirationUpdate
         if (rows.isEmpty() && !timerChange) {
             // No displayable content (could be key update, profile key, etc.)
@@ -214,6 +228,8 @@ internal class DataMessageHandler(
             return
         }
 
+        if (rows.any { it.longText != null }) longTexts.fetch()
+
         // Voice notes (small, and the UI autoplays them on open) and
         // stickers (the chat shows them) auto-download, mirroring the
         // WhatsApp bridge's policy.
@@ -238,11 +254,11 @@ internal class DataMessageHandler(
      * naming the original by its sent timestamp; its text replaces the
      * original's in place (RemoteEdits.applyEdit). It changes no timer.
      */
-    fun processEditMessage(edit: EditMessage, metadata: EnvelopeMetadata) {
+    fun processEditMessage(edit: EditMessage, metadata: EnvelopeMetadata, longText: ByteString? = null) {
         val data = edit.dataMessage ?: return
         val targetTimestamp = edit.targetSentTimestamp ?: return
         val senderAci = senderOf(metadata)
         val (conversationJid, _) = conversationOf(data, metadata, senderAci)
-        remoteEdits.applyEdit(senderAci, targetTimestamp, data, conversationJid, notify = true)
+        remoteEdits.applyEdit(senderAci, targetTimestamp, data, conversationJid, notify = true, longText)
     }
 }

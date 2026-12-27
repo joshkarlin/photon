@@ -363,7 +363,7 @@ type removal struct {
 	newestBefore *unreadRef
 }
 
-// removeMessages deletes messages outright, with their reactions and the
+// removeMessages deletes messages outright, with their reactions, polls and the
 // media the bridge downloaded for them, takes the unread ones out of their
 // chats' counts, moves each chat's preview back to its newest message left,
 // and tells Kotlin per chat (messages_removed). With expiredBy set, only
@@ -404,10 +404,11 @@ func (b *Bridge) removeMessages(ids []string, reason string, expiredBy int64) {
 					files = append(files, p.String)
 				}
 			}
-			for _, q := range []string{`DELETE FROM messages WHERE id = ?`, `DELETE FROM reactions WHERE message_id = ?`} {
-				if _, err := tx.Exec(q, id); err != nil {
-					return err
-				}
+			if _, err := tx.Exec(`DELETE FROM messages WHERE id = ?`, id); err != nil {
+				return err
+			}
+			if err := dropAttached(tx, id); err != nil {
+				return err
 			}
 		}
 		for chat, r := range chats {

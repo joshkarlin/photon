@@ -8,9 +8,12 @@ import app.photon.signal.db.getConversation
 import app.photon.signal.db.getConversationsWithContacts
 import app.photon.signal.db.getMessage
 import app.photon.signal.db.getMessages
+import app.photon.signal.db.getPolls
 import app.photon.signal.db.getReactions
 import app.photon.signal.db.insertIncomingMessage
+import app.photon.signal.db.insertIncomingRows
 import app.photon.signal.db.insertMessage
+import app.photon.signal.db.insertOwnRows
 import app.photon.signal.db.updateContactFromSync
 import app.photon.signal.db.updateGroupMeta
 import app.photon.signal.db.upsertCallRow
@@ -461,5 +464,88 @@ class SignalMessageSenderTest {
 
         assertFalse(sender.deleteMessage("not-a-chat", "${me}_1700000000456_s", forEveryone = true))
         assertEquals("oops", db.getMessage("${me}_1700000000456_s")?.textBody)
+    }
+
+    // ── Edits ──
+
+    private fun sentText(text: String = "typo"): String {
+        sender.sendTextMessage(alice, text)
+        return db.getMessages(alice).first { it.textBody == text }.id
+    }
+
+    @Test
+    fun anEditNamesTheVersionItReplaces() {
+        val id = sentText()
+
+        assertTrue(sender.editMessage(alice, id, "fixed"))
+        assertTrue(sender.editMessage(alice, id, "fixed again"))
+
+        val (first, second) = transport.sent.drop(1).map { it.timestamp to assertIs<OutgoingContent.Edit>(it.content) }
+        assertEquals(MessageKeys.parse(id)?.second, first.second.targetSentTimestamp)
+        assertEquals(first.first, second.second.targetSentTimestamp)
+        assertEquals("fixed again", second.second.message.text)
+        val row = onlyRow(alice)
+        assertEquals(id, row.id)
+        assertEquals("fixed again", row.textBody)
+        assertEquals(2, row.editVersion)
+    }
+
+    @Test
+    fun anEditThatDoesntGoOutChangesNothing() {
+        val id = sentText()
+        transport.failSends = true
+        assertFalse(sender.editMessage(alice, id, "fixed"))
+        assertEquals("typo", onlyRow(alice).textBody)
+    }
+
+    @Test
+    fun onlyYourOwnSentTextsCanBeEdited() {
+        incoming("${alice}_1700000000000_r")
+        assertFalse(sender.editMessage(alice, "${alice}_1700000000000_r", "x"))
+        val id = sentText()
+        assertFalse(sender.editMessage(group, id, "x"), "another chat")
+        assertFalse(sender.editMessage(alice, id, " "))
+        db.insertOwnRows("${me}_5_r", listOf(PlannedRow("document", "a.pdf"), PlannedRow("text", "see this")), alice, me, 5)
+        assertFalse(sender.editMessage(alice, "${me}_5_r.2", "x"), "it would drop the document")
+        assertEquals(1, transport.sent.size)
+    }
+
+    // ── Long texts ──
+
+    @Test
+    fun aTextTooLongForAMessageGoesWholeAsAnAttachment() {
+        val text = "é".repeat(1_500) // 3,000 bytes
+        sender.sendTextMessage(alice, text)
+
+        val sent = assertIs<OutgoingContent.Message>(transport.sent.single().content)
+        assertEquals("é".repeat(1_024), sent.text)
+        assertEquals(LONG_TEXT_MIME, sent.attachments.single().contentType)
+        assertEquals(text, onlyRow(alice).textBody)
+    }
+
+    @Test
+    fun aBodyIsNeverCutInsideACharacter() {
+        assertEquals("a" + "😀".repeat(511), bodyOf("a" + "😀".repeat(600)))
+        assertEquals("a".repeat(2_048), bodyOf("a".repeat(2_048)))
+    }
+
+    // ── Votes ──
+
+    @Test
+    fun aVoteIsNumberedAfterTheLast() {
+        val id = "${alice}_1700000000000_r"
+        val poll = app.photon.data.model.Poll("Where?", listOf("Pizza", "Thai"), maxChoices = 1)
+        db.insertIncomingRows(id, listOf(PlannedRow("text", "Poll: Where?", poll = poll)), alice, alice, 1_700_000_000)
+
+        assertTrue(sender.sendPollVote(alice, id, setOf(1)))
+        assertTrue(sender.sendPollVote(alice, id, emptySet()))
+        transport.failSends = true
+        assertFalse(sender.sendPollVote(alice, id, setOf(0)))
+
+        val votes = transport.sent.map { assertIs<OutgoingContent.PollVote>(it.content).vote }
+        assertEquals(listOf(listOf(1) to 1, emptyList<Int>() to 2), votes.map { it.optionIndexes to it.voteCount })
+        assertEquals(1_700_000_000_000, votes.first().targetSentTimestamp)
+        assertEquals(alice, votes.first().targetAuthor.toString())
+        assertEquals(emptySet(), db.getPolls(listOf(id))[id]?.ownChoices)
     }
 }

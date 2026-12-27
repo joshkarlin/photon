@@ -1,15 +1,21 @@
 package app.photon.signal
 
+import app.photon.data.model.OWN_VOTER
 import app.photon.signal.db.SignalMessageDatabase
+import app.photon.signal.db.applyEdit
 import app.photon.signal.db.chatTimer
 import app.photon.signal.db.deleteMessage
 import app.photon.signal.db.deleteMessagesByPrefix
+import app.photon.signal.db.editableVersion
 import app.photon.signal.db.getConversation
 import app.photon.signal.db.getGroupMeta
 import app.photon.signal.db.getMessage
+import app.photon.signal.db.getPolls
 import app.photon.signal.db.groupStateCurrent
 import app.photon.signal.db.insertMessage
 import app.photon.signal.db.markOutgoingSent
+import app.photon.signal.db.ownVoteCount
+import app.photon.signal.db.recordPollVote
 import app.photon.signal.db.setExpiresIn
 import app.photon.signal.db.updateConversationLastMessage
 import app.photon.signal.db.updateMessageStatus
@@ -24,6 +30,7 @@ import org.signal.core.models.ServiceId
 import org.signal.libsignal.protocol.message.DecryptionErrorMessage
 import org.whispersystems.signalservice.api.crypto.UntrustedIdentityException
 import org.whispersystems.signalservice.api.messages.SignalServiceDataMessage
+import org.whispersystems.signalservice.api.messages.SignalServiceReceiptMessage
 import org.whispersystems.signalservice.api.messages.calls.SignalServiceCallMessage
 import org.whispersystems.signalservice.api.messages.multidevice.ReadMessage
 import org.whispersystems.signalservice.api.messages.multidevice.RequestMessage
@@ -56,6 +63,9 @@ class SignalMessageSender internal constructor(
 ) {
     companion object {
         private const val TAG = "SignalMessageSender"
+
+        /** As Signal-Android's SendReadReceiptJob. */
+        private const val MAX_RECEIPT_TIMESTAMPS = 500
     }
 
     private val config by lazy { SignalConfig.createConfiguration() }
@@ -161,8 +171,69 @@ class SignalMessageSender internal constructor(
             return false
         }
         return deliverRow(messageId, recipient, timestamp) {
-            OutgoingContent.Message(text, replyPrefix, timer = sendTimer(messageId, recipient))
+            textMessage(text, replyPrefix, sendTimer(messageId, recipient))
         }
+    }
+
+    /** A text, or for one longer than a message holds, its start with the whole text attached (LongText.kt). */
+    private fun textMessage(text: String, replyPrefix: String?, timer: ChatTimer): OutgoingContent.Message {
+        val body = bodyOf(text)
+        if (body.length == text.length) return OutgoingContent.Message(text, replyPrefix, timer = timer)
+        val whole = File.createTempFile("long_text_", ".txt")
+        try {
+            whole.writeText(text)
+            val pointer = transport.upload(whole, LONG_TEXT_MIME, voiceNote = false, fileName = "")
+            return OutgoingContent.Message(body, replyPrefix, listOf(pointer), timer)
+        } finally {
+            whole.delete()
+        }
+    }
+
+    /**
+     * Change the words of the user's text [messageId], for everyone. The
+     * edit is a message of its own, naming the version it replaces; it keeps
+     * the quote, and its styles and mentions become plain text. Returns
+     * whether it went out; the row changes only then.
+     */
+    fun editMessage(conversationJid: String, messageId: String, text: String): Boolean {
+        val target = messageDb.editableVersion(conversationJid, messageId)
+        val myAci = credentials.aciString
+        val recipient = recipientFor(conversationJid)
+        if (target == null || myAci == null || recipient == null || text.isBlank()) {
+            Log.w(TAG, "editMessage: $messageId can't be edited")
+            return false
+        }
+        val timestamp = System.currentTimeMillis()
+        val sent = deliver(recipient, timestamp, "edit of $messageId") {
+            val replyPrefix = messageDb.getMessage(messageId)?.replyToId
+            OutgoingContent.Edit(textMessage(text, replyPrefix, chatTimerNow(recipient)), target)
+        }
+        if (sent) {
+            messageDb.applyEdit(MessageKeys.prefixOf(messageId), "${myAci}_$timestamp", conversationJid, text, emptyList())
+        }
+        return sent
+    }
+
+    /** Vote on the poll [messageId] for the options at [choices], in place of the user's last vote. */
+    fun sendPollVote(conversationJid: String, messageId: String, choices: Set<Int>): Boolean {
+        val poll = messageDb.getPolls(listOf(messageId))[messageId]
+        val row = messageDb.getMessage(messageId)
+        val key = MessageKeys.parse(messageId)
+        val author = key?.let { ServiceId.ACI.parseOrNull(it.first) }
+        val recipient = recipientFor(conversationJid)
+        if (poll == null || poll.hasEnded() || row?.conversationJid != conversationJid || row.status.isUnsent ||
+            key == null || author == null || recipient == null
+        ) {
+            Log.w(TAG, "sendPollVote: $messageId isn't a poll open to votes")
+            return false
+        }
+        val prefix = MessageKeys.prefixOf(messageId)
+        val count = messageDb.ownVoteCount(prefix) + 1
+        val timestamp = System.currentTimeMillis()
+        val vote = SignalServiceDataMessage.PollVote(author, key.second, choices.sorted(), count)
+        if (!deliver(recipient, timestamp, "vote on $messageId") { OutgoingContent.PollVote(vote) }) return false
+        messageDb.recordPollVote(prefix, conversationJid, OWN_VOTER, choices, count, votedAtMs = timestamp)
+        return true
     }
 
     /**
@@ -182,15 +253,16 @@ class SignalMessageSender internal constructor(
      * (ChatTimer.UNKNOWN). Sends are never held back for it: the primary
      * that could tell Photon is often offline.
      */
-    private fun sendTimer(messageId: String, recipient: Recipient): ChatTimer {
+    private fun sendTimer(messageId: String, recipient: Recipient): ChatTimer =
+        chatTimerNow(recipient).also { messageDb.setExpiresIn(messageId, it.seconds) }
+
+    private fun chatTimerNow(recipient: Recipient): ChatTimer {
         if (recipient is Recipient.Group && !messageDb.groupStateCurrent(recipient.conversationJid)) {
             groupManager()?.fetchGroup(recipient.meta.masterKey)?.let { group ->
                 messageDb.applyGroupState(recipient.conversationJid, group)
             }
         }
-        val timer = timerToSend(messageDb.chatTimer(recipient.conversationJid))
-        messageDb.setExpiresIn(messageId, timer.seconds)
-        return timer
+        return timerToSend(messageDb.chatTimer(recipient.conversationJid))
     }
 
     /**
@@ -303,7 +375,8 @@ class SignalMessageSender internal constructor(
         val timestamp = MessageKeys.sentTimestampMs(messageId, row.timestamp)
         val isDocument = row.contentType == "document"
         return deliverRow(messageId, recipient, timestamp) {
-            val attachments = if (isText) emptyList() else listOf(
+            if (isText) return@deliverRow textMessage(text!!, row.replyToId, sendTimer(messageId, recipient))
+            val attachments = listOf(
                 transport.upload(
                     mediaFile!!, row.mediaMime ?: defaultMimeFor(row.contentType), voiceNote = row.contentType == "audio",
                     fileName = attachmentFileName(row.contentType, text.takeIf { isDocument }, mediaFile),
@@ -448,10 +521,7 @@ class SignalMessageSender internal constructor(
      * true only when a non-empty payload went out, so the caller marks
      * exactly those rows synced; anything else stays pending for a retry.
      *
-     * Note: this is the self-sync only. Official clients also send a READ
-     * receipt to the message author, but that's gated on the user's
-     * read-receipts privacy setting, which Photon doesn't know — so we
-     * deliberately don't.
+     * This is the self-sync only: [sendReadReceipts] tells the authors.
      */
     fun sendReadSync(reads: List<Pair<ServiceId.ACI, Long>>): Boolean {
         if (reads.isEmpty()) return false
@@ -496,6 +566,25 @@ class SignalMessageSender internal constructor(
         Log.w(TAG, "Call event sync failed: ${e.message}")
         invalidate()
         false
+    }
+
+    /**
+     * Tell people the user has read their messages: [reads], by author, the
+     * messages' sent timestamps. Best effort and sent once, as a receipt
+     * that's lost costs no more than a tick.
+     */
+    fun sendReadReceipts(reads: Map<ServiceId.ACI, List<Long>>) {
+        for ((author, timestamps) in reads) {
+            for (chunk in timestamps.chunked(MAX_RECEIPT_TIMESTAMPS)) {
+                try {
+                    val receipt = SignalServiceReceiptMessage(SignalServiceReceiptMessage.Type.READ, chunk, System.currentTimeMillis())
+                    val result = connection.getOrCreateSender().sendReceipt(SignalServiceAddress(author), null, receipt, false)
+                    if (!result.isSuccess) Log.w(TAG, "Read receipt for ${chunk.size} message(s) to $author not delivered")
+                } catch (e: Exception) {
+                    Log.w(TAG, "Read receipt for ${chunk.size} message(s) to $author failed: ${e.message}")
+                }
+            }
+        }
     }
 
     /**

@@ -40,6 +40,12 @@ internal sealed interface OutgoingContent {
      */
     data class Reaction(val reaction: SignalServiceDataMessage.Reaction) : OutgoingContent
 
+    /** [message]'s text in place of the version sent at [targetSentTimestamp]. */
+    data class Edit(val message: Message, val targetSentTimestamp: Long) : OutgoingContent
+
+    /** A vote on a poll. Like a reaction, it goes without a timer. */
+    data class PollVote(val vote: SignalServiceDataMessage.PollVote) : OutgoingContent
+
     /** Delete-for-everyone of the message sent at [targetSentTimestamp]. */
     data class RemoteDelete(val targetSentTimestamp: Long) : OutgoingContent
 }

@@ -53,8 +53,8 @@ class StorageSyncMessagesTest {
         val calls = CallHandler(fx.credentials, fx.db, fx.contactNames, fx.names, fx.notifier, schedule = { _, _ -> })
         handler = SyncMessageHandler(
             fx.credentials, PhotonIdentityKeyStore(fx.protocolDb), fx.db, fx.contactNames, fx.groupMetadata,
-            calls, RemoteEdits(fx.db, notifications), ContactsSync(fx.context, fx.db, { null }, {}),
-            EarlyReadCache(), fx.notifier, storage, fx.scope,
+            calls, RemoteEdits(fx.db, notifications, fx.longTexts), ContactsSync(fx.context, fx.db, { null }, {}),
+            fx.longTexts, EarlyReadCache(), fx.notifier, storage, fx.scope,
         )
     }
 

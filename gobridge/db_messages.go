@@ -26,6 +26,8 @@ type MessageRow struct {
 	RawProto        []byte
 	// ExpiresAt is when a disappearing message goes (unix seconds); 0 = never.
 	ExpiresAt int64
+	// Poll is the poll it creates, if it is one (kept in its own table).
+	Poll *poll
 }
 
 // SendersForMessages returns the sender_jid for each of the given message IDs,
@@ -101,7 +103,8 @@ type RevokeResult struct {
 }
 
 // RevokeMessage blanks a message deleted for everyone so it renders as
-// "[ deleted ]" (text type, no body, status "deleted"), drops its reactions,
+// "[ deleted ]" (text type, no body, status "deleted"), drops its reactions
+// and poll,
 // and takes it out of the unread count if it was still unread. Only a message
 // in chatJID sent by `by` matches (nil: any sender). found is false when no
 // such message is stored (pruned, outside the history window, or not theirs);
@@ -142,7 +145,7 @@ func (b *Bridge) RevokeMessage(id, chatJID string, by *author) (res RevokeResult
 			WHERE id = ?`, id); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(`DELETE FROM reactions WHERE message_id = ?`, id); err != nil {
+		if err := dropAttached(tx, id); err != nil {
 			return err
 		}
 		if res.WasUnread {
@@ -218,6 +221,11 @@ func (b *Bridge) InsertMessage(msg *MessageRow) (inserted bool, err error) {
 		return false, err
 	}
 	n, err := res.RowsAffected()
+	if n > 0 && msg.Poll != nil {
+		if err := savePoll(b.msgDB, msg.ID, msg.Poll); err != nil {
+			b.log.Errorf("Failed to store the poll of %s: %v", msg.ID, err)
+		}
+	}
 	return n > 0, err
 }
 
@@ -254,6 +262,9 @@ func (b *Bridge) InsertMessages(msgs []*MessageRow) error {
 	}
 	for _, m := range msgs {
 		stmt.Exec(m.insertArgs()...)
+		if m.Poll != nil {
+			savePoll(tx, m.ID, m.Poll)
+		}
 	}
 	stmt.Close()
 	return tx.Commit()
@@ -341,15 +352,15 @@ func (b *Bridge) GetMessageRawProto(msgID string) ([]byte, error) {
 	return raw, nil
 }
 
-// DeleteMessageRow removes a message and its reactions from the local DB, and
-// moves its chat's preview back to the newest message left.
+// DeleteMessageRow removes a message and what's kept beside it from the local
+// DB, and moves its chat's preview back to the newest message left.
 func (b *Bridge) DeleteMessageRow(msgID string) {
 	var jid string
 	b.msgDB.QueryRow(`SELECT conversation_jid FROM messages WHERE id = ?`, msgID).Scan(&jid)
 	if _, err := b.msgDB.Exec(`DELETE FROM messages WHERE id = ?`, msgID); err != nil {
 		b.log.Warnf("Failed to delete message %s: %v", msgID, err)
 	}
-	b.msgDB.Exec(`DELETE FROM reactions WHERE message_id = ?`, msgID)
+	dropAttached(b.msgDB, msgID)
 	movePreviewBack(b.msgDB, jid)
 }
 

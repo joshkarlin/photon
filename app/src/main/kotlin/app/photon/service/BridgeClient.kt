@@ -305,6 +305,22 @@ class BridgeClient(private val bridge: GoBridge) {
         })
     }
 
+    /** Replace the text of a message of the user's, recent enough for WhatsApp to take it. */
+    suspend fun editMessage(jid: String, messageId: String, text: String): BridgeEvent =
+        request("edit_message", buildJsonObject {
+            put("jid", jid)
+            put("message_id", messageId)
+            put("new_text", text)
+        })
+
+    /** Vote on a poll for the options at [choices], in place of any earlier vote; none withdraws it. */
+    suspend fun votePoll(jid: String, messageId: String, choices: List<Int>): BridgeEvent =
+        request("vote_poll", buildJsonObject {
+            put("jid", jid)
+            put("message_id", messageId)
+            put("choices", kotlinx.serialization.json.JsonArray(choices.map { kotlinx.serialization.json.JsonPrimitive(it) }))
+        })
+
     suspend fun markRead(jid: String, messageIds: List<String>): BridgeEvent {
         return request("mark_read", buildJsonObject {
             put("jid", jid)

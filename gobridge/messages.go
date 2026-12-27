@@ -3,9 +3,12 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"fmt"
 	"os"
 	"time"
 
+	"go.mau.fi/whatsmeow"
 	waE2E "go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
@@ -49,6 +52,9 @@ func (b *Bridge) handleMessage(evt *events.Message) {
 		return
 	case kindEdit:
 		b.applyEdit(chatJID, targetID, msg.GetProtocolMessage().GetEditedMessage(), b.authorOf(evt.Info))
+		return
+	case kindPollVote:
+		b.applyPollVote(chatJID, evt)
 		return
 	case kindTimer:
 		// Only a DM's two people set its timer this way; a group's comes
@@ -348,6 +354,7 @@ func (b *Bridge) buildMessageRow(msg *waE2E.Message, id, convJID, senderJID stri
 		Status:          status,
 		RawProto:        rawProto,
 		ExpiresAt:       messageExpiry(msg, ts),
+		Poll:            pollOf(msg),
 	}
 }
 
@@ -420,6 +427,47 @@ func (b *Bridge) applyEdit(chatJID, targetID string, edited *waE2E.Message, by a
 		ConversationJID: chatJID,
 		MessageID:       targetID,
 	})
+}
+
+// editWindow is how long after sending a text may be edited: WhatsApp's 15
+// minutes, and the few more it allows an edit begun within them.
+const editWindow = whatsmeow.EditWindow
+
+// checkEditable says why the user can't edit a message, if they can't, and
+// what the message replies to. Only their own text, sent within editWindow,
+// can be edited.
+func (b *Bridge) checkEditable(ctx context.Context, id string) (replyToID string, err error) {
+	var contentType, status string
+	var ts int64
+	var fromMe, isPoll bool
+	var raw []byte
+	err = b.msgDB.QueryRowContext(ctx, `SELECT content_type, status, timestamp, is_from_me, raw_proto, COALESCE(reply_to_id, ''),
+		EXISTS (SELECT 1 FROM polls WHERE message_id = messages.id) FROM messages WHERE id = ?`, id).
+		Scan(&contentType, &status, &ts, &fromMe, &raw, &replyToID, &isPoll)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return "", errors.New("no such message")
+	case err != nil:
+		return "", err
+	case !fromMe || contentType != "text" || isPoll || !isWrittenText(raw):
+		return "", errors.New("only your own text messages can be edited")
+	case status == "sending" || status == "failed" || status == "deleted":
+		return "", fmt.Errorf("message can't be edited: %s", status)
+	case time.Since(time.Unix(ts, 0)) > editWindow:
+		return "", errors.New("too old to edit")
+	}
+	return replyToID, nil
+}
+
+// isWrittenText reports whether a stored proto is a text someone wrote,
+// rather than something Photon shows as text (an event, an invite). A row
+// without one is a text Photon sent.
+func isWrittenText(raw []byte) bool {
+	if len(raw) == 0 {
+		return true
+	}
+	var msg waE2E.Message
+	return proto.Unmarshal(raw, &msg) == nil && (msg.GetConversation() != "" || msg.GetExtendedTextMessage() != nil)
 }
 
 // videoOf returns a message's video, including a round "video note" (PTV).

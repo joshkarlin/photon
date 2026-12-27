@@ -50,6 +50,14 @@ type EditMessagePayload struct {
 	NewText   string `json:"new_text"`
 }
 
+// VotePollPayload votes on the poll message_id with the options at choices,
+// or withdraws the user's vote when there are none.
+type VotePollPayload struct {
+	JID       string `json:"jid"`
+	MessageID string `json:"message_id"`
+	Choices   []int  `json:"choices"`
+}
+
 type PairingCodePayload struct {
 	Phone string `json:"phone"`
 }

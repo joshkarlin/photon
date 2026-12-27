@@ -198,7 +198,7 @@ func TestEditMessage_isBounded(t *testing.T) {
 	fake := &timedWhatsApp{}
 	fake.attach(b)
 	b.InsertMessage(&MessageRow{
-		ID: "mine", ConversationJID: dmJID, SenderJID: ownJID.String(), Timestamp: 1700000000,
+		ID: "mine", ConversationJID: dmJID, SenderJID: ownJID.String(), Timestamp: time.Now().Unix(),
 		ContentType: "text", TextBody: sql.NullString{String: "helo", Valid: true}, IsFromMe: true, Status: "sent",
 	})
 

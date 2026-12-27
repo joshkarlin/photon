@@ -130,7 +130,7 @@ class SignalMessageDatabaseUpgradeTest {
 
         val db = SignalMessageDatabase(context)
         try {
-            assertEquals(11, db.readableDatabase.version)
+            assertEquals(12, db.readableDatabase.version)
             val dm = db.getConversation("aci-dm")
             assertEquals(false, dm?.isMuted)
             assertEquals(2, dm?.unreadCount)
@@ -186,7 +186,7 @@ class SignalMessageDatabaseUpgradeTest {
 
         val db = SignalMessageDatabase(context)
         try {
-            assertEquals(11, db.readableDatabase.version)
+            assertEquals(12, db.readableDatabase.version)
             assertEquals("Minutes.pdf", db.getMessage("aci-dm_1_a")?.textBody)
             assertEquals("see attached", db.getMessage("aci-dm_2_b")?.textBody)
             assertNull(db.getMessage("aci-dm_3_c")?.textBody)
@@ -297,7 +297,7 @@ class SignalMessageDatabaseUpgradeTest {
 
         val db = SignalMessageDatabase(context)
         try {
-            assertEquals(11, db.readableDatabase.version)
+            assertEquals(12, db.readableDatabase.version)
             assertNull(db.chatTimer("aci-dm"))
             assertFalse(db.groupStateCurrent("grp"))
             assertNull(db.chatTimer("grp"))
@@ -347,13 +347,44 @@ class SignalMessageDatabaseUpgradeTest {
 
         val db = SignalMessageDatabase(context)
         try {
-            assertEquals(11, db.readableDatabase.version)
+            assertEquals(12, db.readableDatabase.version)
             assertFalse(db.groupStateCurrent("grp"))
             assertTrue(db.groupStateCurrent("aci-dm"))
             assertEquals(listOf("grp"), db.getGroupsNeedingMetadataRefresh().map { it.first })
             assertEquals(listOf("aci-left"), db.getGroupMembers("grp").map { it.aci })
         } finally {
             db.close()
+        }
+    }
+
+    /** v11 → v12: polls can be stored, and storage is read again for what read receipts need. */
+    @Test
+    fun upgradeToV12AddsPollsAndRereadsStorage() {
+        val chat = "00000000-0000-4000-8000-00000000a11c"
+        SignalMessageDatabase(context).use { v11 ->
+            v11.upsertConversation(jid = chat, name = null, isGroup = false)
+            v11.insertIncomingMessage("${chat}_1000_r", chat, chat, 1, "text", "hello")
+            v11.applyStorageManifest(5, emptyList(), listOf(StorageMute("s", chat, -1)))
+            with(v11.writableDatabase) {
+                execSQL("DROP TABLE polls")
+                execSQL("DROP TABLE poll_votes")
+                execSQL("ALTER TABLE messages RENAME COLUMN long_text TO before_v12")
+                for (col in listOf("accepted", "blocked", "read_receipts")) {
+                    execSQL("ALTER TABLE storage_records RENAME COLUMN $col TO ${col}_before")
+                }
+                version = 11
+            }
+        }
+
+        SignalMessageDatabase(context).use { db ->
+            assertEquals(12, db.readableDatabase.version)
+            assertEquals("hello", db.getMessages(chat).single().textBody)
+            assertEquals(true, db.getConversation(chat)?.isMuted, "the mute stays until storage is read again")
+            assertNull(db.storageManifestVersion())
+            assertEquals(emptyMap(), db.getPolls(listOf("${chat}_1000_r")))
+            assertEquals(emptyList(), db.pendingLongTexts())
+            db.applyStorageManifest(5, emptyList(), listOf(StorageMute("me", "me", 0, readReceipts = true)))
+            assertEquals(setOf("me"), db.storageRecordIds())
         }
     }
 

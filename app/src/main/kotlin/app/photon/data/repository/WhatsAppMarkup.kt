@@ -21,7 +21,7 @@ internal fun Message.withWhatsAppMarkup(): Message {
     if (contentType !in MARKED_TYPES) return this
     val marked = parseWhatsAppMarkup(body)
     if (marked.text == body && marked.styles.isEmpty()) return this
-    return copy(textBody = marked.text, textStyles = marked.styles)
+    return copy(textBody = marked.text, textStyles = marked.styles, typedText = body)
 }
 
 /** [text] of a message of [contentType] without its markers, as a notification shows it. */

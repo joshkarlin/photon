@@ -11,6 +11,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.signal.core.models.ServiceId
 
 /** Mutes from the storage service, as stored and as conversations show them. */
 @RunWith(RobolectricTestRunner::class)
@@ -170,5 +171,40 @@ class SignalStorageMutesTest {
         assertEquals(true, db.getConversation(alice)?.isMuted)
         // Moved, so the next startup merge has nothing left to do.
         assertFalse(db.mergeServiceId(pni, alice))
+    }
+
+    // ── Read receipts ──
+
+    private val aliceAci = ServiceId.ACI.parseOrNull(alice)!!
+    private val bobAci = ServiceId.ACI.parseOrNull(bob)!!
+
+    @Test
+    fun readReceiptsGoOnlyWhereTheAccountSendsThem() {
+        val reads = listOf(aliceAci to 1L, aliceAci to 2L, bobAci to 3L)
+        fun due(vararg records: StorageMute, jid: String = group): Map<ServiceId.ACI, List<Long>> {
+            db.applyStorageManifest(1, db.storageRecordIds(), records.toList())
+            return db.readReceiptsDue(jid, reads)
+        }
+        val account = StorageMute("s-me", "me", 0, readReceipts = true)
+        val chat = StorageMute("s-group", group, 0, accepted = true)
+
+        assertEquals(mapOf(aliceAci to listOf(1L, 2L), bobAci to listOf(3L)), due(account, chat))
+        assertEquals(emptyMap(), due(chat), "not known yet")
+        assertEquals(emptyMap(), due(account.copy(readReceipts = false), chat))
+        assertEquals(emptyMap(), due(account, chat.copy(accepted = false)), "a message request")
+        assertEquals(emptyMap(), due(account, chat.copy(blocked = true)))
+        assertEquals(setOf(aliceAci), due(account, chat, StorageMute("s-bob", bob, 0, blocked = true)).keys)
+    }
+
+    @Test
+    fun aReadReceiptNamesEachVersionOfAnEditedMessage() {
+        db.upsertConversation(jid = alice, name = null, isGroup = false)
+        db.insertIncomingMessage("${alice}_1000_r", alice, alice, 1, "text", "typo")
+        db.applyEdit("${alice}_1000", "${alice}_2000", alice, "fixed", emptyList())
+        db.applyStorageManifest(
+            1, emptyList(),
+            listOf(StorageMute("s-me", "me", 0, readReceipts = true), StorageMute("s-alice", alice, 0, accepted = true)),
+        )
+        assertEquals(mapOf(aliceAci to listOf(1000L, 2000L)), db.readReceiptsDue(alice, listOf(aliceAci to 1000L)))
     }
 }

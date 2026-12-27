@@ -32,7 +32,7 @@ fun SignalMessageDatabase.getResolvableNonAciIds(): List<Pair<String, String>> {
  * Move everything stored under [from] (a PNI, or a phone number used as a
  * conversation key) to the ACI [to], in one transaction:
  *
- *  - Message ids, call row ids, reply keys and reaction keys authored by
+ *  - Message ids, call row ids, and reply, reaction and poll keys authored by
  *    [from] are re-keyed to [to]. A message already stored under [to] (the
  *    same message delivered again once the ACI was known) keeps that copy;
  *    the [from] copy is dropped and stops counting as unread.
@@ -66,6 +66,13 @@ fun SignalMessageDatabase.mergeServiceId(from: String, to: String): Boolean {
         db.execSQL("DELETE FROM reactions WHERE message_id >= ? AND message_id < ?", rangeOf(from))
         db.execSQL("UPDATE OR IGNORE reactions SET sender_jid = ? WHERE sender_jid = ?", arrayOf(to, from))
         db.execSQL("DELETE FROM reactions WHERE sender_jid = ?", arrayOf(from))
+        // Polls the same way; a voter's vote under [to] wins.
+        for (table in listOf("polls", "poll_votes")) {
+            rekeyPrefixed(db, table, "message_id", from, to, orIgnore = true)
+            db.execSQL("DELETE FROM $table WHERE message_id >= ? AND message_id < ?", rangeOf(from))
+        }
+        db.execSQL("UPDATE OR IGNORE poll_votes SET voter_jid = ? WHERE voter_jid = ?", arrayOf(to, from))
+        db.execSQL("DELETE FROM poll_votes WHERE voter_jid = ?", arrayOf(from))
         // Edit aliases: both the edit's key and the row it points at.
         rekeyPrefixed(db, "message_aliases", "alias", from, to, orIgnore = true)
         db.execSQL("DELETE FROM message_aliases WHERE alias >= ? AND alias < ?", rangeOf(from))
@@ -101,6 +108,7 @@ private fun isReferenced(db: SQLiteDatabase, id: String): Boolean {
         exists(db, "SELECT 1 FROM storage_records WHERE jid = ?", arrayOf(id)) ||
         exists(db, "SELECT 1 FROM participants WHERE jid = ?", arrayOf(id)) ||
         exists(db, "SELECT 1 FROM reactions WHERE sender_jid = ? OR (message_id >= ? AND message_id < ?)", arrayOf(id, lo, hi)) ||
+        exists(db, "SELECT 1 FROM poll_votes WHERE voter_jid = ?", arrayOf(id)) ||
         exists(
             db,
             "SELECT 1 FROM messages WHERE conversation_jid = ? OR sender_jid = ? " +

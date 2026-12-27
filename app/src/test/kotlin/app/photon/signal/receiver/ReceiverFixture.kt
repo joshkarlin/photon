@@ -75,6 +75,9 @@ internal class ReceiverFixture(localAci: String, localDeviceId: Int = 3) {
     private val lp3: (String) -> String? = { addressBook[it] }
     val names = SignalNames(db, lp3) { localAci }
     val contactNames = ContactNames(db, Any(), notifier, profileFetcher = { null })
+    /** What a long message's attachment downloads as. */
+    var longText: LongTexts.Download = LongTexts.Download.Failed
+    val longTexts = LongTexts(db, names::mention, { longText }, scope)
     val groupMetadata = GroupMetadata(db, scope, { null }, SessionPings(context, credentials, db, scope) { false })
 
     fun close() {
@@ -92,15 +95,15 @@ internal class ReceiverFixture(localAci: String, localDeviceId: Int = 3) {
 internal class Handlers(val fx: ReceiverFixture, clock: () -> Long = System::currentTimeMillis) {
     val earlyReads = app.photon.signal.EarlyReadCache()
     val notifications = MessageNotifications(fx.db, fx.names, fx.notifier, clock)
-    val remoteEdits = RemoteEdits(fx.db, notifications)
+    val remoteEdits = RemoteEdits(fx.db, notifications, fx.longTexts)
     val calls = CallHandler(fx.credentials, fx.db, fx.contactNames, fx.names, fx.notifier, schedule = { _, _ -> }, clock = clock)
     val data = DataMessageHandler(
         fx.db, fx.contactNames, fx.groupMetadata, calls, remoteEdits,
-        Attachments(fx.context, fx.db) { null }, earlyReads, notifications, fx.scope,
+        Attachments(fx.context, fx.db) { null }, fx.longTexts, earlyReads, notifications, fx.scope,
     )
     val sync = SyncMessageHandler(
         fx.credentials, app.photon.signal.store.PhotonIdentityKeyStore(fx.protocolDb), fx.db, fx.contactNames,
-        fx.groupMetadata, calls, remoteEdits, ContactsSync(fx.context, fx.db, { null }, {}), earlyReads, fx.notifier,
+        fx.groupMetadata, calls, remoteEdits, ContactsSync(fx.context, fx.db, { null }, {}), fx.longTexts, earlyReads, fx.notifier,
         app.photon.signal.storage.StorageMuteSync(fx.credentials, fx.db, fx.scope, { null }, { false }),
         fx.scope,
     )

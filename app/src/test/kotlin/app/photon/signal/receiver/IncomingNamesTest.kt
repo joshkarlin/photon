@@ -44,8 +44,8 @@ class IncomingNamesTest {
         val notifications = MessageNotifications(fx.db, fx.names, fx.notifier)
         val calls = CallHandler(fx.credentials, fx.db, fx.contactNames, fx.names, fx.notifier, schedule = { _, _ -> })
         handler = DataMessageHandler(
-            fx.db, fx.contactNames, fx.groupMetadata, calls, RemoteEdits(fx.db, notifications),
-            Attachments(fx.context, fx.db) { null }, EarlyReadCache(), notifications, fx.scope,
+            fx.db, fx.contactNames, fx.groupMetadata, calls, RemoteEdits(fx.db, notifications, fx.longTexts),
+            Attachments(fx.context, fx.db) { null }, fx.longTexts, EarlyReadCache(), notifications, fx.scope,
         )
         fx.db.updateContactPhone(mum, mumPhone)
         fx.db.updateContactProfileName(mum, "Jane")
