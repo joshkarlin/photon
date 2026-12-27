@@ -77,6 +77,15 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
 
+      # Robolectric downloads Android itself from Maven Central as the tests
+      # start, and fails them all when that's refused.
+      - name: Keep Robolectric's Android between runs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
+          restore-keys: robolectric-
+
       - name: Build signed APK
         env:
           KEYSTORE_PATH: ${{ runner.temp }}/release.jks
