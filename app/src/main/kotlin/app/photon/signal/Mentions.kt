@@ -44,7 +44,7 @@ internal const val MAX_MENTIONS = 250
 /** The text from [from] up to [to] replaced by one [length] long. */
 private class Replacement(val from: Int, val to: Int, val length: Int)
 
-private fun withMentionNames(data: DataMessage, nameOf: (String) -> String): DataMessage {
+internal fun withMentionNames(data: DataMessage, nameOf: (String) -> String): DataMessage {
     val body = data.body ?: return data
     val mentions = data.bodyRanges.mapNotNull { range ->
         serviceIdString(range.mentionAci, range.mentionAciBinary)?.let { range to it }

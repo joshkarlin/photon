@@ -14,11 +14,13 @@ import app.photon.signal.db.getConversationsWithContacts
 import app.photon.signal.db.getGroupMembers
 import app.photon.signal.db.getGroupPeople
 import app.photon.signal.db.getMessages
+import app.photon.signal.db.getPolls
 import app.photon.signal.db.getReactions
 import app.photon.signal.db.getUnsyncedIncomingReads
 import app.photon.signal.db.hasMessages
 import app.photon.signal.db.markConversationSeen
 import app.photon.signal.db.markMessagesRead
+import app.photon.signal.db.readReceiptsDue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -63,6 +65,7 @@ class SignalRepository(
             load = { db.getMessages(conversationJid, limit) },
             loadReactions = { db.getReactions(it) },
             lookupReply = { db.findMessageByPrefix(it, liveOnly = true) },
+            loadPolls = { db.getPolls(it) },
         )
 
     /** The conversation, its name resolved. */
@@ -130,9 +133,20 @@ class SignalRepository(
             sender?.sendReaction(jid, messageId, emoji) ?: false
         }
 
+    suspend fun editMessage(jid: String, messageId: String, text: String): Boolean =
+        withContext(Dispatchers.IO) {
+            sender?.editMessage(jid, messageId, text) ?: false
+        }
+
+    suspend fun votePoll(jid: String, messageId: String, choices: Set<Int>): Boolean =
+        withContext(Dispatchers.IO) {
+            sender?.sendPollVote(jid, messageId, choices) ?: false
+        }
+
     /**
-     * Clear the chat's unread count and sync the read to the user's other
-     * devices. Returns false when that sync was due but didn't go out.
+     * Clear the chat's unread count, sync the read to the user's other
+     * devices, and tell the senders where the user's account does
+     * ([readReceiptsDue]). Returns false when that sync was due but didn't go out.
      */
     suspend fun markRead(jid: String): Boolean =
         withContext(Dispatchers.IO) {
@@ -148,7 +162,10 @@ class SignalRepository(
             }
             if (plan.entries.isEmpty()) return@withContext true
             val synced = sender?.sendReadSync(plan.entries) == true
-            if (synced) db.markMessagesRead(plan.rowIds)
+            if (synced) {
+                db.markMessagesRead(plan.rowIds)
+                sender?.sendReadReceipts(db.readReceiptsDue(jid, plan.entries))
+            }
             synced
         }
 

@@ -297,7 +297,7 @@ fun SignalMessageDatabase.deleteExpiredMessages(nowMs: Long = System.currentTime
 
         for (row in rows) db.execSQL("DELETE FROM messages WHERE id = ?", arrayOf(row.id))
         for (prefix in rows.map { MessageKeys.prefixOf(it.id) }.distinct()) {
-            if (!prefixExists(db, prefix)) db.execSQL("DELETE FROM reactions WHERE message_id = ?", arrayOf(prefix))
+            if (!prefixExists(db, prefix)) dropAttached(db, prefix)
         }
         db.execSQL("DELETE FROM message_aliases WHERE target_id NOT IN (SELECT id FROM messages)")
         decrementUnread(db, rows.filter { it.unread }.groupingBy { it.jid }.eachCount())

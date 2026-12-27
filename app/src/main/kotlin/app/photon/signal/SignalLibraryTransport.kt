@@ -18,6 +18,7 @@ import org.whispersystems.signalservice.api.crypto.UntrustedIdentityException
 import org.whispersystems.signalservice.api.messages.SignalServiceAttachment
 import org.whispersystems.signalservice.api.messages.SignalServiceAttachmentPointer
 import org.whispersystems.signalservice.api.messages.SignalServiceDataMessage
+import org.whispersystems.signalservice.api.messages.SignalServiceEditMessage
 import org.whispersystems.signalservice.api.messages.SignalServiceGroupV2
 import org.whispersystems.signalservice.api.messages.multidevice.SentTranscriptMessage
 import org.whispersystems.signalservice.api.messages.multidevice.SignalServiceSyncMessage
@@ -73,23 +74,30 @@ internal fun outgoingDataMessage(
     if (group != null) builder.asGroupMessage(group)
     when (content) {
         is OutgoingContent.Reaction -> builder.withReaction(content.reaction)
+        is OutgoingContent.PollVote -> builder.withPollVote(content.vote)
         is OutgoingContent.RemoteDelete ->
             builder.withRemoteDelete(SignalServiceDataMessage.RemoteDelete(content.targetSentTimestamp))
-        is OutgoingContent.Message -> {
-            if (!content.text.isNullOrBlank()) builder.withBody(content.text)
-            if (content.attachments.isNotEmpty()) builder.withAttachments(content.attachments)
-            content.replyPrefix?.let(quote)?.let { builder.withQuote(it) }
-            builder.withExpiration(content.timer.seconds)
-            builder.withExpireTimerVersion(content.timer.version)
-        }
+        is OutgoingContent.Message -> builder.carry(content, quote)
+        is OutgoingContent.Edit -> builder.carry(content.message, quote)
     }
     return builder.build()
+}
+
+private fun SignalServiceDataMessage.Builder.carry(
+    message: OutgoingContent.Message,
+    quote: (String) -> SignalServiceDataMessage.Quote?,
+) {
+    if (!message.text.isNullOrBlank()) withBody(message.text)
+    if (message.attachments.isNotEmpty()) withAttachments(message.attachments)
+    message.replyPrefix?.let(quote)?.let { withQuote(it) }
+    withExpiration(message.timer.seconds)
+    withExpireTimerVersion(message.timer.version)
 }
 
 /**
  * The sent transcript that shows [message] in the right thread on the
  * user's other devices: the same DataMessage, so it carries the same timer
- * and version. [recipients] all got it unsealed (an `unidentified` status
+ * and version. An edit names the version it replaces, sent at [editOf]. [recipients] all got it unsealed (an `unidentified` status
  * that disagrees with the send makes Desktop open an "Unknown contact"
  * thread). The library sets expirationStartTimestamp itself when the
  * message has a timer, so the 0 here is never sent.
@@ -99,10 +107,11 @@ internal fun sentTranscript(
     timestamp: Long,
     message: SignalServiceDataMessage,
     recipients: List<ServiceId>,
+    editOf: Long? = null,
 ): SentTranscriptMessage = SentTranscriptMessage(
-    destination, timestamp, Optional.of(message), 0L,
+    destination, timestamp, Optional.ofNullable(message.takeIf { editOf == null }), 0L,
     recipients.associateWith { false },
-    false, Optional.empty(), emptySet(), Optional.empty(),
+    false, Optional.empty(), emptySet(), Optional.ofNullable(editOf?.let { SignalServiceEditMessage(it, message) }),
 )
 
 /**
@@ -145,14 +154,22 @@ internal class LibraryTransport(
 
         val sender = sender()
         val result = try {
-            sender.sendDataMessage(
-                recipientAddress,
-                null,
-                ContentHint.RESENDABLE,
-                message,
-                SignalServiceMessageSender.IndividualSendEvents.EMPTY,
-                false, false,
-            )
+            if (content is OutgoingContent.Edit) {
+                sender.sendEditMessage(
+                    recipientAddress, null, ContentHint.RESENDABLE, message,
+                    SignalServiceMessageSender.IndividualSendEvents.EMPTY,
+                    false, content.targetSentTimestamp,
+                )
+            } else {
+                sender.sendDataMessage(
+                    recipientAddress,
+                    null,
+                    ContentHint.RESENDABLE,
+                    message,
+                    SignalServiceMessageSender.IndividualSendEvents.EMPTY,
+                    false, false,
+                )
+            }
         } catch (e: UntrustedIdentityException) {
             identityStore.recordSendIdentityFailure(aci.toString(), e.identityKey)
             throw e
@@ -161,6 +178,11 @@ internal class LibraryTransport(
             identityStore.recordSendIdentityFailure(aci.toString(), it.identityKey)
         }
         if (!result.isSuccess) throw IOException("Signal send failed; check safety number if it changed")
+
+        // The library has sent an edit's transcript itself, except to Note to
+        // Self. A second one would add another version on those devices.
+        val editOf = (content as? OutgoingContent.Edit)?.targetSentTimestamp
+        if (editOf != null && aci != credentials.aci) return
 
         // Sync transcript best-effort: the recipient already got the
         // message above. If the sync fails, our linked devices won't see
@@ -172,7 +194,7 @@ internal class LibraryTransport(
             // unidentifiedStatusBySid must agree with the actual send mode
             // (non-sealed → false); a `true` here makes Desktop create a
             // separate "Unknown contact" thread per message.
-            val transcript = sentTranscript(Optional.of(recipientAddress), timestamp, message, listOf(aci))
+            val transcript = sentTranscript(Optional.of(recipientAddress), timestamp, message, listOf(aci), editOf)
             sender.sendSyncMessage(SignalServiceSyncMessage.forSentTranscript(transcript))
         } catch (e: Exception) {
             Log.w(TAG, "DM sync transcript failed (recipient still got the message): ${e.message}")
@@ -205,15 +227,25 @@ internal class LibraryTransport(
         val sealedSenderAccesses: List<SealedSenderAccess?> = List(recipientAddresses.size) { null }
 
         val sender = sender()
-        val results = sender.sendDataMessage(
-            recipientAddresses,
-            sealedSenderAccesses,
-            false,                                              // isRecipientUpdate
-            ContentHint.RESENDABLE,
-            message,
-            SignalServiceMessageSender.LegacyGroupEvents.EMPTY,
-            null, null, false,
-        )
+        val results = if (content is OutgoingContent.Edit) {
+            sender.sendEditMessage(
+                recipientAddresses, sealedSenderAccesses,
+                false,                                          // isRecipientUpdate
+                ContentHint.RESENDABLE, message,
+                SignalServiceMessageSender.LegacyGroupEvents.EMPTY,
+                null, null, false, content.targetSentTimestamp,
+            )
+        } else {
+            sender.sendDataMessage(
+                recipientAddresses,
+                sealedSenderAccesses,
+                false,                                          // isRecipientUpdate
+                ContentHint.RESENDABLE,
+                message,
+                SignalServiceMessageSender.LegacyGroupEvents.EMPTY,
+                null, null, false,
+            )
+        }
 
         // Report per-recipient outcomes so partial failures don't get
         // silently rolled into a generic "failed" status. The wire send
@@ -245,6 +277,9 @@ internal class LibraryTransport(
         if (successes == 0) {
             throw RuntimeException("Group send: all $failures recipients failed")
         }
+
+        // The library has sent an edit's transcript itself (see sendDm).
+        if (content is OutgoingContent.Edit) return
 
         // Sync transcript so our other linked devices route into the same
         // group thread. Best-effort: if it fails we still consider the send

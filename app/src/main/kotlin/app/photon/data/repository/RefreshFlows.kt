@@ -3,6 +3,8 @@ package app.photon.data.repository
 import android.util.Log
 import app.photon.data.model.Conversation
 import app.photon.data.model.Message
+import app.photon.data.model.MessageStatus
+import app.photon.data.model.Poll
 import app.photon.data.model.Reaction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -85,7 +87,7 @@ fun conversationsFlow(
     .stateIn(scope, SharingStarted.WhileSubscribed(5_000), null)
 
 /**
- * Per-conversation message flow with reaction + reply-preview enrichment.
+ * Per-conversation message flow with reaction, poll and reply-preview enrichment.
  * Quoted messages are looked up afresh on every refresh (once per quoted
  * message), because they change: an edit rewrites one, and a delete or an
  * expiry must take its text out of the quotes that show it.
@@ -95,6 +97,7 @@ fun messagesFlow(
     load: () -> List<Message>,
     loadReactions: (List<String>) -> Map<String, List<Reaction>>,
     lookupReply: (String) -> Message?,
+    loadPolls: (List<String>) -> Map<String, Poll> = { emptyMap() },
     tag: String = "RefreshFlows",
 ): Flow<List<Message>> = flow {
     var consecutiveErrors = 0
@@ -102,10 +105,12 @@ fun messagesFlow(
         val enriched = try {
             val messages = load()
             val reactions = loadReactions(messages.map { it.id })
+            val polls = loadPolls(messages.filter { it.contentType == "text" && it.status != MessageStatus.DELETED }.map { it.id })
             val quoted = HashMap<String, Message?>()
             messages.map { msg ->
                 msg.copy(
                     reactions = reactions[msg.id] ?: emptyList(),
+                    poll = polls[msg.id],
                     replyToPreview = msg.replyToId?.let { key -> quoted.getOrPut(key) { lookupReply(key) } },
                 )
             }.also { consecutiveErrors = 0 }

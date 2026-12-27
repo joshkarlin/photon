@@ -1,5 +1,6 @@
 package app.photon.signal.receiver
 
+import app.photon.data.model.OWN_VOTER
 import app.photon.signal.Log
 import app.photon.signal.EarlyReadCache
 import app.photon.signal.SignalCredentials
@@ -25,6 +26,7 @@ import app.photon.signal.syncedTimerUpdate
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import okio.ByteString
 import org.signal.core.models.ServiceId
 import org.whispersystems.signalservice.api.crypto.EnvelopeMetadata
 import org.whispersystems.signalservice.internal.push.DataMessage
@@ -48,12 +50,13 @@ internal class SyncMessageHandler(
     private val calls: CallHandler,
     private val remoteEdits: RemoteEdits,
     private val contactsSync: ContactsSync,
+    private val longTexts: LongTexts,
     private val earlyReads: EarlyReadCache,
     private val notifier: SignalNotifier,
     private val storageMutes: StorageMuteSync,
     private val scope: CoroutineScope,
 ) {
-    fun processSyncMessage(sync: SyncMessage, metadata: EnvelopeMetadata) {
+    fun processSyncMessage(sync: SyncMessage, metadata: EnvelopeMetadata, longText: ByteString? = null) {
         // What this sync carries that Photon acts on (docs/VERIFY.md looks for this line).
         val kinds = listOfNotNull(
             "sent".takeIf { sync.sent != null },
@@ -91,7 +94,7 @@ internal class SyncMessageHandler(
         sync.callEvent?.let { calls.processCallEventSync(it) }
         sync.callLogEvent?.let { calls.processCallLogEvent(it) }
         // Sent messages from our primary device
-        sync.sent?.let { processSent(it) }
+        sync.sent?.let { processSent(it, longText) }
 
         // The primary opened a view-once message: it's read here too. Photon
         // never had its media.
@@ -147,14 +150,14 @@ internal class SyncMessageHandler(
     /**
      * A message the user sent from another device (a sent transcript):
      * stored as their own, in the group or DM it went to, row by row as an
-     * incoming one is (plannedRows). Reactions, deletes and edits apply to
-     * their target instead. In a DM the transcript's timer can move the
+     * incoming one is (plannedRows). Reactions, deletes, edits and poll votes
+     * apply to their target instead. In a DM the transcript's timer can move the
      * chat's, by Signal-Android's sent-transcript rule.
      */
-    private fun processSent(sent: SyncMessage.Sent) {
+    private fun processSent(sent: SyncMessage.Sent, longText: ByteString?) {
         val myAci = credentials.aciString ?: return
         sent.editMessage?.let { edit ->
-            processSentEdit(sent, edit, myAci)
+            processSentEdit(sent, edit, myAci, longText)
             return
         }
         val data = sent.message ?: return
@@ -169,13 +172,21 @@ internal class SyncMessageHandler(
             remoteEdits.applyRemoteDelete("${myAci}_$targetTs")
             return
         }
+        data.pollVote?.let { vote ->
+            remoteEdits.applyPollVote(vote, OWN_VOTER, conversationJid = null, timestamp)
+            return
+        }
+        data.pollTerminate?.let { end ->
+            remoteEdits.applyPollEnd(end, myAci, conversationJid = null, timestamp)
+            return
+        }
         // Same (author, timestamp) dedupe as incoming data messages: a sent
         // transcript can be redelivered, and the random suffix would
         // otherwise store a duplicate of our own outgoing message.
         val messagePrefix = "${myAci}_${timestamp}"
         val messageId = "${messagePrefix}_${UUID.randomUUID().toString().take(8)}"
         val alreadyStored = messageDb.isMessageStored(messagePrefix)
-        val rows = plannedRows(data)
+        val rows = plannedRows(data, longText)
         val expiresIn = (data.expireTimer ?: 0).coerceAtLeast(0)
         // When the user's device started its clock; the library sets it on
         // every transcript of a message with a timer.
@@ -195,6 +206,7 @@ internal class SyncMessageHandler(
                     messageId, rows, groupJid, myAci, timestamp / 1000, replyPrefix(data.quote),
                     expiresIn = expiresIn, expireStartMs = expireStart,
                 )
+                if (rows.any { it.longText != null }) longTexts.fetch()
                 Log.d(TAG, "Stored sync sent message into group ${groupJid.take(12)}…")
             }
             readOnPrimaryUpTo(groupJid, timestamp)
@@ -231,6 +243,7 @@ internal class SyncMessageHandler(
                 messageId, rows, destinationAci, myAci, timestamp / 1000, replyPrefix(data.quote),
                 expiresIn = expiresIn, expireStartMs = expireStart,
             )
+            if (rows.any { it.longText != null }) longTexts.fetch()
         }
         readOnPrimaryUpTo(destinationAci, timestamp)
         Log.d(TAG, "Stored sync sent message to $destinationAci")
@@ -250,11 +263,11 @@ internal class SyncMessageHandler(
     }
 
     /** The user edited one of their messages on another device. */
-    private fun processSentEdit(sent: SyncMessage.Sent, edit: EditMessage, myAci: String) {
+    private fun processSentEdit(sent: SyncMessage.Sent, edit: EditMessage, myAci: String, longText: ByteString?) {
         val data = edit.dataMessage ?: return
         val targetTimestamp = edit.targetSentTimestamp ?: return
         val conversationJid = groupJidOf(data) ?: destinationOf(sent) ?: return
-        remoteEdits.applyEdit(myAci, targetTimestamp, data, conversationJid, notify = false)
+        remoteEdits.applyEdit(myAci, targetTimestamp, data, conversationJid, notify = false, longText)
     }
 
     /** The group a sent message went to, seeding its metadata; null for a DM or an invalid master key. */

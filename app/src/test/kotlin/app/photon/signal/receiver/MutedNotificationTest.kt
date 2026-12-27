@@ -51,8 +51,8 @@ class MutedNotificationTest {
             schedule = { _, _ -> }, clock = { now },
         )
         handler = DataMessageHandler(
-            fx.db, fx.contactNames, fx.groupMetadata, calls, RemoteEdits(fx.db, notifications),
-            Attachments(fx.context, fx.db) { null }, EarlyReadCache(), notifications, fx.scope,
+            fx.db, fx.contactNames, fx.groupMetadata, calls, RemoteEdits(fx.db, notifications, fx.longTexts),
+            Attachments(fx.context, fx.db) { null }, fx.longTexts, EarlyReadCache(), notifications, fx.scope,
         )
         fx.db.upsertConversation(jid = group, name = "Climbing", isGroup = true)
     }

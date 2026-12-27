@@ -4,6 +4,7 @@ import app.photon.signal.Log
 import app.photon.signal.SignalCredentials
 import app.photon.signal.SignalMessageReceiver
 import app.photon.signal.db.SignalMessageDatabase
+import app.photon.signal.db.resolveMessagePrefix
 import app.photon.signal.db.updateStatusByIdPrefix
 import org.whispersystems.signalservice.api.crypto.EnvelopeMetadata
 import org.whispersystems.signalservice.internal.push.Envelope
@@ -24,7 +25,7 @@ internal class Receipts(
         val myAci = credentials.aciString
         val ts = envelope.clientTimestamp
         if (envelope.type == Envelope.Type.SERVER_DELIVERY_RECEIPT && myAci != null && ts != null) {
-            messageDb.updateStatusByIdPrefix("${myAci}_$ts", "delivered")
+            messageDb.updateStatusByIdPrefix(messageDb.resolveMessagePrefix("${myAci}_$ts"), "delivered")
         } else {
             Log.d(TAG, "Contentless envelope (type=${envelope.type}); acking")
         }
@@ -47,7 +48,8 @@ internal class Receipts(
         for (ts in timestamps) {
             // Receipts only carry the original sent timestamp; match our rows
             // by the stable "{aci}_{ts}" prefix (ids carry a random suffix).
-            messageDb.updateStatusByIdPrefix("${myAci}_$ts", newStatus)
+            // After an edit they name the edit.
+            messageDb.updateStatusByIdPrefix(messageDb.resolveMessagePrefix("${myAci}_$ts"), newStatus)
         }
     }
 }

@@ -13,6 +13,7 @@ import app.photon.signal.receiver.DataMessageHandler
 import app.photon.signal.receiver.EnvelopeProcessor
 import app.photon.signal.receiver.Expiry
 import app.photon.signal.receiver.GroupMetadata
+import app.photon.signal.receiver.LongTexts
 import app.photon.signal.receiver.MessageNotifications
 import app.photon.service.NetworkMonitor
 import app.photon.signal.receiver.PreKeyRefill
@@ -92,6 +93,7 @@ class SignalMessageReceiver(
     )
     private val groupMetadata = GroupMetadata(messageDb, scope, { groupManager }, sessionPings)
     private val attachments = Attachments(context, messageDb) { pushSocket }
+    private val longTexts = LongTexts(messageDb, names::mention, attachments::downloadLongText, scope)
     private val contactsSync = ContactsSync(
         context, messageDb,
         pushSocket = { pushSocket },
@@ -119,14 +121,14 @@ class SignalMessageReceiver(
     private val receipts = Receipts(credentials, messageDb)
     private val messageNotifications = MessageNotifications(messageDb, names, notifier)
     private val expiry = Expiry(messageDb, messageNotifications, context.filesDir)
-    private val remoteEdits = RemoteEdits(messageDb, messageNotifications)
+    private val remoteEdits = RemoteEdits(messageDb, messageNotifications, longTexts)
     private val dataMessages = DataMessageHandler(
-        messageDb, contactNames, groupMetadata, calls, remoteEdits, attachments, earlyReads,
+        messageDb, contactNames, groupMetadata, calls, remoteEdits, attachments, longTexts, earlyReads,
         messageNotifications, scope,
     )
     private val syncMessages = SyncMessageHandler(
         credentials, protocolStore.identityStore, messageDb, contactNames, groupMetadata,
-        calls, remoteEdits, contactsSync, earlyReads, notifier, storageMutes, scope,
+        calls, remoteEdits, contactsSync, longTexts, earlyReads, notifier, storageMutes, scope,
     )
     private val sessionLock = SignalConfig.newSessionLock()
     private val envelopeProcessor = EnvelopeProcessor(
@@ -529,6 +531,7 @@ class SignalMessageReceiver(
         scope.launch { contactNames.sweepProfiles() }
         scope.launch { groupMetadata.refreshGroupsNeedingMetadata() }
         storageMutes.onConnected()
+        longTexts.fetch()
 
         // Upload one-time pre-keys if they haven't been uploaded yet
         return preKeyRefill.uploadPreKeysIfNeeded(ws, unauthWs)

@@ -71,6 +71,7 @@ class ChatRepository(
             load = { outbox.messages(conversationJid) + db.getMessages(conversationJid, limit) },
             loadReactions = { db.getReactions(it) },
             lookupReply = { db.getMessage(it) },
+            loadPolls = { db.getPolls(it) },
         )
 
     /** The conversation, its name resolved. */
@@ -165,6 +166,14 @@ class ChatRepository(
 
     suspend fun sendReaction(jid: String, messageId: String, senderJid: String, emoji: String): BridgeEvent {
         return bridge.sendReaction(jid, messageId, senderJid, emoji).also { nudge() }
+    }
+
+    suspend fun editMessage(jid: String, messageId: String, text: String): BridgeEvent {
+        return bridge.editMessage(jid, messageId, text).also { nudge() }
+    }
+
+    suspend fun votePoll(jid: String, messageId: String, choices: List<Int>): BridgeEvent {
+        return bridge.votePoll(jid, messageId, choices).also { nudge() }
     }
 
     suspend fun markRead(jid: String, messageIds: List<String>): BridgeEvent {

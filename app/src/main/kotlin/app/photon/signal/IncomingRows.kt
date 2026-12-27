@@ -1,9 +1,11 @@
 package app.photon.signal
 
 import app.photon.data.model.ContentTypes
+import app.photon.data.model.Poll
 import app.photon.data.model.TextStyleRange
 import app.photon.data.model.hideSpoilers
 import app.photon.signal.receiver.contentTypeForMime
+import okio.ByteString
 import org.whispersystems.signalservice.internal.push.AttachmentPointer
 import org.whispersystems.signalservice.internal.push.DataMessage
 import org.whispersystems.signalservice.internal.push.DataMessage.Contact
@@ -19,6 +21,10 @@ internal data class PlannedRow(
     val attachment: AttachmentPointer? = null,
     /** How parts of [text] are drawn, when it's the message's body. */
     val styles: List<TextStyleRange> = emptyList(),
+    /** What fetches the rest of [text], when it's the start of a long body ([longTextOf]). */
+    val longText: ByteString? = null,
+    /** The poll [text] writes out. */
+    val poll: Poll? = null,
 )
 
 /**
@@ -31,7 +37,7 @@ internal data class PlannedRow(
  *    WhatsApp; a photo or video's row carries the caption (the first one
  *    only);
  *  - each shared contact, as "contact" with its name and numbers;
- *  - a poll, as readable text (see [pollText]);
+ *  - a poll, as readable text (see [pollText]) with the poll itself beside it;
  *  - the body, as a text row of its own when no photo or video took it as a
  *    caption (a document or voice note can't show one);
  *  - a sticker, when there's nothing else, with its image.
@@ -39,12 +45,13 @@ internal data class PlannedRow(
  * View-once media is one [ContentTypes.VIEW_ONCE] row naming its kind. Its
  * pointer is dropped, so it can never be downloaded or saved here.
  *
- * A message over Signal's 2,000-character body limit comes as the first
- * part in the body plus the whole text as a [LONG_TEXT_MIME] attachment.
- * That attachment isn't a row of its own (it would show as a nameless
- * document and count unread twice): the body shows, cut short.
+ * A message over Signal's body limit comes as the first part in the body
+ * plus the whole text as a [LONG_TEXT_MIME] attachment. That attachment isn't
+ * a row of its own (it would show as a nameless document and count unread
+ * twice): the body's row keeps [longText] ([longTextOf]), which LongTexts
+ * fetches the rest with.
  */
-internal fun plannedRows(data: DataMessage): List<PlannedRow> {
+internal fun plannedRows(data: DataMessage, longText: ByteString? = null): List<PlannedRow> {
     if (data.isViewOnce == true) {
         return listOf(PlannedRow(ContentTypes.VIEW_ONCE, viewOnceKind(data.attachments.firstOrNull()?.contentType)))
     }
@@ -52,10 +59,10 @@ internal fun plannedRows(data: DataMessage): List<PlannedRow> {
     val attachments = if (body != null) data.attachments.filterNot { it.contentType == LONG_TEXT_MIME } else data.attachments
     val rows = attachments.map { attachmentRow(it) }.toMutableList()
     val captionRow = rows.indexOfFirst { it.contentType == "image" || it.contentType == "video" }
-    if (body != null && captionRow >= 0) rows[captionRow] = rows[captionRow].copy(text = body, styles = textStyles(data))
+    if (body != null && captionRow >= 0) rows[captionRow] = rows[captionRow].copy(text = body, styles = textStyles(data), longText = longText)
     for (contact in data.contact) rows += PlannedRow("contact", contactText(contact))
-    data.pollCreate?.let { rows += PlannedRow("text", pollText(it)) }
-    if (body != null && captionRow < 0) rows += PlannedRow("text", body, styles = textStyles(data))
+    data.pollCreate?.let { rows += PlannedRow("text", pollText(it), poll = pollOf(it)) }
+    if (body != null && captionRow < 0) rows += PlannedRow("text", body, styles = textStyles(data), longText = longText)
     if (rows.isEmpty()) data.sticker?.let { rows += PlannedRow("sticker", null, stickerImage(it)) }
     return rows
 }
@@ -98,8 +105,12 @@ internal fun viewOnceKind(mime: String?): String = when {
     else -> "photo"
 }
 
+/** The poll to vote on, or null when it has no options. Signal's take one answer or any number. */
+internal fun pollOf(poll: PollCreate): Poll? = poll.options.takeIf { it.isNotEmpty() }
+    ?.let { Poll(poll.question.orEmpty().trim(), it.map(String::trim), maxChoices = if (poll.allowMultiple == true) 0 else 1) }
+
 /**
- * A poll as text, until polls are supported:
+ * A poll as text, for quotes, notifications and copying:
  *
  *     Poll: Where shall we eat?
  *     • Pizza

@@ -179,10 +179,11 @@ private fun DraftField(
 
 /** Sends and clears the draft, unless it's blank. Returns whether it sent. */
 private fun sendDraft(draft: TextFieldState, onSendText: (String) -> Unit): Boolean {
-    val text = draft.text.trim()
+    val text = draft.text.trim().toString()
     if (text.isEmpty()) return false
-    onSendText(text.toString())
+    // Cleared first: finishing an edit puts back the draft it interrupted.
     draft.clearText()
+    onSendText(text)
     return true
 }
 

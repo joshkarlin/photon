@@ -138,6 +138,9 @@ internal fun ChatScreen(
         onReact = if (capabilities.reactions) {
             { messageId, senderJid, emoji -> act("Reaction") { backend.react(jid, messageId, senderJid, emoji) } }
         } else null,
+        onEdit = { messageId, text -> act("Edit") { backend.edit(jid, messageId, text) } },
+        editWithinSeconds = capabilities.editWithinSeconds,
+        onVote = { messageId, choices -> act("Vote") { backend.vote(jid, messageId, choices) } },
         onRetry = { messageId -> act("Retry") { backend.retry(messageId) } },
         onDelete = if (capabilities.delete) {
             { message, forEveryone -> act("Delete") { backend.delete(jid, message.id, forEveryone) } }

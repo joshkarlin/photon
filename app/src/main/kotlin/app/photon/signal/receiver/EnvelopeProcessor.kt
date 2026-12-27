@@ -6,6 +6,7 @@ import app.photon.signal.SignalMessageReceiver
 import app.photon.signal.SignalMessageSender
 import app.photon.signal.SignalNames
 import app.photon.signal.envelopeRetryKey
+import app.photon.signal.longTextOf
 import app.photon.signal.withMentionNames
 import org.signal.libsignal.metadata.ProtocolDuplicateMessageException
 import org.signal.libsignal.metadata.ProtocolException
@@ -168,6 +169,7 @@ internal class EnvelopeProcessor(
 
     private fun processContent(received: Content, metadata: EnvelopeMetadata, envelopeResponse: EnvelopeResponse) {
         val content = withMentionNames(received, names::mention)
+        val longText = longTextOf(received)
         content.senderKeyDistributionMessage?.let {
             processSenderKeyDistribution(it.toByteArray(), metadata)
         }
@@ -177,9 +179,10 @@ internal class EnvelopeProcessor(
                 content.dataMessage!!, metadata,
                 serverReceivedMs = envelopeResponse.envelope.serverTimestamp,
                 serverDeliveredMs = envelopeResponse.serverDeliveredTimestamp,
+                longText = longText,
             )
-            content.editMessage != null -> dataMessages.processEditMessage(content.editMessage!!, metadata)
-            content.syncMessage != null -> syncMessages.processSyncMessage(content.syncMessage!!, metadata)
+            content.editMessage != null -> dataMessages.processEditMessage(content.editMessage!!, metadata, longText)
+            content.syncMessage != null -> syncMessages.processSyncMessage(content.syncMessage!!, metadata, longText)
             content.callMessage != null -> calls.processCallMessage(content.callMessage!!, metadata, envelopeResponse)
             content.receiptMessage != null -> receipts.processReceipt(content.receiptMessage!!, metadata)
             content.typingMessage != null -> {} // ignore

@@ -270,10 +270,15 @@ fun SenderLabel(name: String, modifier: Modifier = Modifier) {
 
 /**
  * The message text itself. Placeholders recede. A message that shares a
- * place ([placeOf]) adds its coordinates beneath, in Detail.
+ * place ([placeOf]) adds its coordinates beneath, in Detail. A poll shows its
+ * options and votes ([PollBody]).
  */
 @Composable
 fun MessageBody(msg: Message, modifier: Modifier = Modifier, alignEnd: Boolean = false, spoilersShown: Boolean = false) {
+    if (msg.poll != null) {
+        PollBody(msg.poll, alignEnd, modifier)
+        return
+    }
     val align = if (alignEnd) TextAlign.End else TextAlign.Start
     val point = remember(msg) { placeOf(msg) }?.point
     if (point == null) {
@@ -311,7 +316,8 @@ private fun MessageText(msg: Message, align: TextAlign, modifier: Modifier = Mod
 /**
  * The line under a message: reactions, then delivery status. Sending and
  * failed always show (a failed send must be noticed and retried); sent /
- * delivered / read only when the message's details are [revealed].
+ * delivered / read only when the message's details are [revealed], as is
+ * whether it was edited.
  */
 @Composable
 fun MessageMeta(
@@ -330,7 +336,9 @@ fun MessageMeta(
             else -> null
         }
     } else null
-    if (reactions.isEmpty() && status == null) return
+    val edited = "edited".takeIf { revealed && msg.editVersion > 0 && msg.status != MessageStatus.DELETED }
+    val details = listOfNotNull(edited, status).joinToString(" · ")
+    if (reactions.isEmpty() && details.isEmpty()) return
 
     Row(
         modifier = modifier,
@@ -339,10 +347,10 @@ fun MessageMeta(
         if (reactions.isNotEmpty()) {
             LightText(text = reactions, variant = LightTextVariant.Detail)
         }
-        if (status != null) {
+        if (details.isNotEmpty()) {
             val failed = msg.status == MessageStatus.FAILED
             LightText(
-                text = status,
+                text = details,
                 variant = LightTextVariant.Detail,
                 lighten = !failed,
                 modifier = if (failed && onRetry != null) Modifier.lightClickable(onClick = onRetry) else Modifier,
@@ -421,7 +429,8 @@ fun CallRow(msg: Message, onClick: (() -> Unit)? = null, onLongPress: (() -> Uni
  * timestamp in the same place (and delivery status below). A message with a
  * spoiler uncovers it on the first tap. Tapping media opens it
  * ([onMediaTap]), and tapping a place sent alone ([isPlaceAlone]) opens it in
- * a map app ([onPlaceTap]), so that always shows its timestamp and status.
+ * a map app ([onPlaceTap]), and a poll opens its page ([onPollTap]), so those
+ * always show their timestamp and status.
  *
  * Groups pass [senderName], which puts the sender before the timestamp on
  * incoming bursts, as the LP2 group thread does ("Name  12:36"). DMs pass null.
@@ -435,6 +444,7 @@ fun MessageRow(
     startsBurst: Boolean,
     onMediaTap: () -> Unit,
     onPlaceTap: ((Place) -> Unit)? = null,
+    onPollTap: (() -> Unit)? = null,
     onLongPress: (() -> Unit)? = null,
     senderName: String? = null,
     quotedSenderName: String? = null,
@@ -447,7 +457,7 @@ fun MessageRow(
     var spoilersShown by remember(msg.id, msg.textBody, msg.textStyles) { mutableStateOf(false) }
     // A location without a usable point taps like text.
     val place = remember(msg) { placeOf(msg).takeIf { isPlaceAlone(msg) } }
-    val opensMap = place != null && onPlaceTap != null
+    val opensPage = (place != null && onPlaceTap != null) || (msg.poll != null && onPollTap != null)
     val fromMe = msg.isFromMe
     val showName = senderName != null && !fromMe && startsBurst
 
@@ -460,6 +470,7 @@ fun MessageRow(
                         hasSpoiler(msg) && !spoilersShown -> spoilersShown = true
                         isMedia(msg) -> onMediaTap()
                         place != null && onPlaceTap != null -> onPlaceTap(place)
+                        msg.poll != null && onPollTap != null -> onPollTap()
                         else -> revealed = !revealed
                     }
                 },
@@ -467,7 +478,7 @@ fun MessageRow(
             ),
         horizontalAlignment = if (fromMe) Alignment.End else Alignment.Start,
     ) {
-        if (startsBurst || revealed || opensMap) {
+        if (startsBurst || revealed || opensPage) {
             BurstHeader(msg, senderName, showName)
         }
         msg.replyToPreview?.let { quoted ->
@@ -488,7 +499,7 @@ fun MessageRow(
                 modifier = Modifier.widthIn(max = PhotonGrid.MESSAGE_MAX_WIDTH.gridUnitsAsDp()),
             )
         }
-        MessageMeta(msg, revealed = revealed || opensMap, onRetry = onRetry)
+        MessageMeta(msg, revealed = revealed || opensPage, onRetry = onRetry)
     }
 }
 

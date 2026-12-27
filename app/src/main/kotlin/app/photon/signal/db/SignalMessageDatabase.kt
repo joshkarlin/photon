@@ -18,10 +18,11 @@ import org.whispersystems.signalservice.internal.push.AttachmentPointer
  * notifications. The queries are extension functions grouped by concern in
  * this package: SignalConversations, SignalMessages, SignalReadState,
  * SignalContacts, SignalReactions, SignalCallRows, SignalRetention,
- * SignalStorageMutes, SignalTimers and SignalEdits.
+ * SignalStorageMutes, SignalTimers, SignalEdits, SignalPolls and
+ * SignalLongTexts.
  */
 class SignalMessageDatabase(context: Context) : SQLiteOpenHelper(
-    context, DATABASE_NAME, null, 11,
+    context, DATABASE_NAME, null, 12,
 ) {
     companion object {
         const val DATABASE_NAME = "signal_messages.db"
@@ -79,6 +80,7 @@ class SignalMessageDatabase(context: Context) : SQLiteOpenHelper(
                 content_type    TEXT NOT NULL,
                 text_body       TEXT,
                 text_styles     TEXT,
+                long_text       BLOB,
                 media_url       TEXT,
                 media_mime      TEXT,
                 media_size      INTEGER,
@@ -128,6 +130,7 @@ class SignalMessageDatabase(context: Context) : SQLiteOpenHelper(
         """)
         createStorageTables(db)
         createV7Tables(db)
+        createPollTables(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -201,6 +204,32 @@ class SignalMessageDatabase(context: Context) : SQLiteOpenHelper(
             db.execSQL("DELETE FROM storage_records")
             db.execSQL("DELETE FROM storage_manifest")
         }
+        if (oldVersion < 12) {
+            upgradeToV12(db)
+        }
+    }
+
+    /**
+     * v12: polls, the rest of long messages, and what read receipts need from
+     * the storage service, whose records are all read again for it: the
+     * account's setting, and whose chats the user has accepted or blocked.
+     */
+    private fun upgradeToV12(db: SQLiteDatabase) {
+        createPollTables(db)
+        for ((table, col) in listOf(
+            "messages" to "long_text BLOB",
+            "storage_records" to "accepted INTEGER NOT NULL DEFAULT 0",
+            "storage_records" to "blocked INTEGER NOT NULL DEFAULT 0",
+            "storage_records" to "read_receipts INTEGER NOT NULL DEFAULT 0",
+        )) {
+            try {
+                db.execSQL("ALTER TABLE $table ADD COLUMN $col")
+            } catch (_: Exception) {
+                // An upgrade from before v6 has just made storage_records with them
+            }
+        }
+        db.execSQL("DELETE FROM storage_records")
+        db.execSQL("DELETE FROM storage_manifest")
     }
 
     /**
@@ -334,7 +363,8 @@ class SignalMessageDatabase(context: Context) : SQLiteOpenHelper(
      * each contact, GroupV2 and account record it has seen, by storage id,
      * with the conversation it maps to, its mute and whether it's archived
      * (the account record: Note to Self's, plus "keep muted chats
-     * archived"); and the manifest version those records belong to (one
+     * archived" and the read receipts setting), and whether the user accepted
+     * or blocked it; and the manifest version those records belong to (one
      * row, id 1).
      */
     private fun createStorageTables(db: SQLiteDatabase) {
@@ -344,7 +374,10 @@ class SignalMessageDatabase(context: Context) : SQLiteOpenHelper(
                 jid         TEXT,
                 muted_until INTEGER NOT NULL DEFAULT 0,
                 archived    INTEGER NOT NULL DEFAULT 0,
-                keep_muted_archived INTEGER NOT NULL DEFAULT 0
+                keep_muted_archived INTEGER NOT NULL DEFAULT 0,
+                accepted    INTEGER NOT NULL DEFAULT 0,
+                blocked     INTEGER NOT NULL DEFAULT 0,
+                read_receipts INTEGER NOT NULL DEFAULT 0
             )
         """)
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_storage_records_jid ON storage_records(jid)")

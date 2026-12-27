@@ -82,6 +82,17 @@ interface ChatBackend {
 
     suspend fun react(jid: String, messageId: String, senderJid: String, emoji: String)
 
+    /**
+     * Change the words of a text message the user sent, for everyone, while
+     * it's within [ChatCapabilities.editWithinSeconds].
+     */
+    suspend fun edit(jid: String, messageId: String, text: String): Unit =
+        throw ChatBackendException("Messages can't be edited here")
+
+    /** Vote on a poll for the options at [choices], in place of the user's last vote. None withdraws it. */
+    suspend fun vote(jid: String, messageId: String, choices: Set<Int>): Unit =
+        throw ChatBackendException("Polls can't be voted on here")
+
     /** Send a failed message of the user's again. */
     suspend fun retry(messageId: String)
 
@@ -150,6 +161,8 @@ data class ChatCapabilities(
     val voiceCalls: Boolean = false,
     /** Whether the user's favourite stickers are known here, to send. */
     val favouriteStickers: Boolean = false,
+    /** How long after sending it a text can be edited, in seconds; 0 = never. */
+    val editWithinSeconds: Long = 0,
 )
 
 /** A favourite sticker and its image, on this phone. */

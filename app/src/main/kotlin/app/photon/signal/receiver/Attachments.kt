@@ -2,6 +2,7 @@ package app.photon.signal.receiver
 
 import android.content.Context
 import app.photon.signal.Log
+import app.photon.signal.MAX_LONG_TEXT_BYTES
 import app.photon.signal.SignalMessageReceiver
 import app.photon.signal.db.SignalMessageDatabase
 import app.photon.signal.db.clearMediaUrlByPath
@@ -9,10 +10,13 @@ import app.photon.signal.db.getMessage
 import app.photon.signal.db.getMessageRawProto
 import app.photon.signal.db.stickerFiles
 import app.photon.signal.db.updateMediaUrl
+import app.photon.signal.signalAttachmentUploadLength
 import java.io.File
 import java.io.IOException
+import org.signal.libsignal.protocol.InvalidMessageException
 import org.whispersystems.signalservice.api.SignalServiceMessageReceiver
 import org.whispersystems.signalservice.api.crypto.AttachmentCipherInputStream
+import org.whispersystems.signalservice.api.push.exceptions.NonSuccessfulResponseCodeException
 import org.whispersystems.signalservice.api.util.AttachmentPointerUtil
 import org.whispersystems.signalservice.internal.push.AttachmentPointer
 import org.whispersystems.signalservice.internal.push.PushServiceSocket
@@ -30,6 +34,9 @@ private const val MAX_STICKER_BYTES: Long = 2L * 1024 * 1024
 // policy (viewed, then auto-deleted; re-downloadable on tap while
 // the CDN pointer is still valid).
 private const val MEDIA_TTL_MS: Long = 5L * 60 * 1000
+
+// The CDN's answers for an attachment it no longer has.
+private val GONE_CODES = setOf(403, 404, 410)
 
 /** Incoming attachments: on-demand download from Signal's CDN and the media TTL. */
 internal class Attachments(
@@ -93,6 +100,30 @@ internal class Attachments(
         } catch (t: Throwable) {
             Log.w(TAG, "Attachment download failed for $messageId: ${t.javaClass.simpleName}: ${t.message}")
             null
+        }
+    }
+
+    /** Read the whole of a long text ([LongTexts]). */
+    fun downloadLongText(proto: AttachmentPointer): LongTexts.Download {
+        val push = pushSocket() ?: return LongTexts.Download.Failed
+        if ((proto.size ?: 0) > MAX_LONG_TEXT_BYTES) return LongTexts.Download.Gone
+        val cipherFile = File.createTempFile("sig_text_", ".bin", context.cacheDir)
+        return try {
+            val pointer = AttachmentPointerUtil.createSignalAttachmentPointer(proto)
+            val digest = pointer.digest.orElse(null) ?: return LongTexts.Download.Gone
+            SignalServiceMessageReceiver(push).retrieveAttachment(
+                pointer, cipherFile, signalAttachmentUploadLength(MAX_LONG_TEXT_BYTES.toLong()),
+                AttachmentCipherInputStream.IntegrityCheck.forEncryptedDigest(digest),
+            ).use { LongTexts.Download.Done(it.readBytes()) }
+        } catch (e: NonSuccessfulResponseCodeException) {
+            if (e.code in GONE_CODES) LongTexts.Download.Gone else LongTexts.Download.Failed
+        } catch (_: InvalidMessageException) {
+            LongTexts.Download.Gone
+        } catch (e: Exception) {
+            Log.w(TAG, "Long message download failed: ${e.javaClass.simpleName}: ${e.message}")
+            LongTexts.Download.Failed
+        } finally {
+            cipherFile.delete()
         }
     }
 

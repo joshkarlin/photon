@@ -73,6 +73,7 @@ private fun PlannedRow.values(
     put("content_type", contentType)
     put("text_body", text)
     put("text_styles", encodeTextStyles(styles))
+    longText?.let { put("long_text", it.toByteArray()) }
     attachment?.let { pointer ->
         put("media_mime", pointer.contentType)
         pointer.size?.let { put("media_size", it.toLong()) }
@@ -129,6 +130,7 @@ internal fun SignalMessageDatabase.insertIncomingRows(
                 ),
             )
         }
+        rows.firstNotNullOfOrNull { it.poll }?.let { insertPoll(db, MessageKeys.prefixOf(messageId), it) }
         setLastMessageIfNewer(db, conversationJid, lastId, timestamp)
         if (!alreadyRead) adjustUnread(db, conversationJid, rows.size)
         unarchiveForNewMessage(db, conversationJid, nowMs / 1000)
@@ -174,6 +176,7 @@ internal fun SignalMessageDatabase.insertOwnRows(
                 ),
             )
         }
+        rows.firstNotNullOfOrNull { it.poll }?.let { insertPoll(db, MessageKeys.prefixOf(messageId), it) }
         setLastMessageIfNewer(db, conversationJid, lastId, timestamp)
         db.setTransactionSuccessful()
     } finally {
@@ -267,14 +270,14 @@ fun SignalMessageDatabase.updateMessageStatus(id: String, status: String) {
 
 /**
  * Remove a row and, once none of its message's rows is left, the message's
- * reactions from the local DB.
+ * reactions and poll from the local DB.
  */
 fun SignalMessageDatabase.deleteMessage(id: String) {
     val db = writableDatabase
     db.execSQL("DELETE FROM messages WHERE id = ?", arrayOf(id))
     // Reactions are keyed by the "{author}_{timestampMs}" prefix of the id.
     val prefix = MessageKeys.prefixOf(id)
-    if (!prefixExists(db, prefix)) db.execSQL("DELETE FROM reactions WHERE message_id = ?", arrayOf(prefix))
+    if (!prefixExists(db, prefix)) dropAttached(db, prefix)
     notifyChanged()
 }
 
@@ -292,7 +295,7 @@ fun SignalMessageDatabase.deleteMessagesByPrefix(prefix: String) {
             arrayOf("${prefix}_", "${prefix}_\uFFFF"),
         ).use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
         db.execSQL("DELETE FROM messages WHERE id >= ? AND id < ?", arrayOf("${prefix}_", "${prefix}_\uFFFF"))
-        db.execSQL("DELETE FROM reactions WHERE message_id = ?", arrayOf(prefix))
+        dropAttached(db, prefix)
         db.execSQL("DELETE FROM message_aliases WHERE target_id NOT IN (SELECT id FROM messages)")
         jids.forEach { repairLastMessageId(db, it) }
         db.setTransactionSuccessful()

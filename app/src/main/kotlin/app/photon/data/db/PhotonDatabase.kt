@@ -8,6 +8,7 @@ import app.photon.data.model.Conversation
 import app.photon.data.model.Message
 import app.photon.data.model.MessageStatus
 import app.photon.data.model.Participant
+import app.photon.data.model.Poll
 import app.photon.data.model.Reaction
 import app.photon.data.repository.withWhatsAppMarkup
 import java.io.File
@@ -59,6 +60,7 @@ class PhotonDatabase(context: Context) {
         try { handle?.close() } catch (_: Exception) {}
         handle = null
         expiryColumn = false
+        pollTables = false
     }
 
     // Whether messages has expires_at. A database the bridge hasn't migrated
@@ -163,6 +165,20 @@ class PhotonDatabase(context: Context) {
             }
         } ?: emptyMap()
     }
+
+    // As [expiryColumn], for the polls and poll_votes tables.
+    @Volatile private var pollTables = false
+
+    private fun hasPolls(db: SQLiteDatabase): Boolean {
+        if (pollTables) return true
+        return db.rawQuery("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('polls', 'poll_votes')", null)
+            .use { it.moveToFirst() && it.getInt(0) == 2 }
+            .also { pollTables = it }
+    }
+
+    /** The polls among [messageIds], with the votes seen on each. */
+    fun getPolls(messageIds: List<String>): Map<String, Poll> =
+        query { d -> if (hasPolls(d)) readPolls(d, messageIds) else emptyMap() } ?: emptyMap()
 
     /**
      * Everyone other than the user who has a message stored in the

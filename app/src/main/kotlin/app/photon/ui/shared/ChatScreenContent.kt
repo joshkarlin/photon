@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -53,6 +54,7 @@ import app.photon.ui.shared.components.MessageActions
 import app.photon.ui.shared.components.MessageInputBar
 import app.photon.ui.shared.components.MessageRow
 import app.photon.ui.shared.components.PastedMediaPage
+import app.photon.ui.shared.components.PollPage
 import app.photon.ui.shared.components.StickerPairRow
 import app.photon.ui.shared.components.StickerPicker
 import app.photon.ui.shared.components.Stickers
@@ -109,6 +111,9 @@ import kotlinx.coroutines.launch
  *   [onSendSticker]; null offers none
  * @param onSendLocation sends where the phone is, from Attach; null doesn't
  *   offer it
+ * @param onEdit changes the words of a text the user sent; offered for
+ *   [editWithinSeconds] after sending it
+ * @param onVote votes on a poll for the options picked, by index
  * @param canDeleteForEveryone whether the user's own sent messages can be
  *   deleted for everyone, not just here
  * @param disappearingSeconds the chat's disappearing-messages timer, shown
@@ -129,6 +134,9 @@ fun ChatScreenContent(
     onMediaTap: ((Message) -> Unit)? = null,
     onMessagesLoaded: ((List<Message>) -> Unit)? = null,
     onReact: ((messageId: String, senderJid: String, emoji: String) -> Unit)? = null,
+    onEdit: ((messageId: String, text: String) -> Unit)? = null,
+    editWithinSeconds: Long = 0,
+    onVote: ((messageId: String, choices: Set<Int>) -> Unit)? = null,
     onRetry: ((messageId: String) -> Unit)? = null,
     onDelete: ((message: Message, forEveryone: Boolean) -> Unit)? = null,
     onCall: (() -> Unit)? = null,
@@ -165,6 +173,9 @@ fun ChatScreenContent(
         onMediaTap = onMediaTap,
         onMessagesLoaded = onMessagesLoaded,
         onReact = onReact,
+        onEdit = onEdit,
+        editWithinSeconds = editWithinSeconds,
+        onVote = onVote,
         onRetry = onRetry,
         onDelete = onDelete,
         canDeleteForEveryone = canDeleteForEveryone,
@@ -200,6 +211,9 @@ internal fun ChatThread(
     onMediaTap: ((Message) -> Unit)?,
     onMessagesLoaded: ((List<Message>) -> Unit)?,
     onReact: ((messageId: String, senderJid: String, emoji: String) -> Unit)?,
+    onEdit: ((messageId: String, text: String) -> Unit)? = null,
+    editWithinSeconds: Long = 0,
+    onVote: ((messageId: String, choices: Set<Int>) -> Unit)? = null,
     onRetry: ((messageId: String) -> Unit)?,
     onDelete: ((message: Message, forEveryone: Boolean) -> Unit)?,
     onTitleClick: (() -> Unit)?,
@@ -282,12 +296,31 @@ internal fun ChatThread(
             openInMaps(context, place)
         }
     }
+    // A poll's page follows its message, and closes if it goes.
+    var pollId by rememberSaveable(conversationKey) { mutableStateOf<String?>(null) }
+    val pollOpen = pollId?.let { id -> messages.firstOrNull { it.id == id }?.poll?.let { id to it } }
     // The page showing a pasted photo has the screen to itself.
     val pasted = media.pasted
     LaunchedEffect(pasted) { if (pasted != null) dismissKeyboard() }
+    // Editing borrows the draft, whichever input style, and gives it back
+    // after. All of it is saved with the draft: were only the text to
+    // survive, sending would repeat the message instead of changing it.
+    var editingId by rememberSaveable(conversationKey) { mutableStateOf<String?>(null) }
+    var editedFrom by rememberSaveable(conversationKey) { mutableStateOf("") }
+    var heldDraft by rememberSaveable(conversationKey) { mutableStateOf("") }
+    val stopEditing = {
+        editingId = null
+        draft.setTextAndPlaceCursorAtEnd(heldDraft)
+    }
     val sendText = { text: String ->
-        onSendText(text, replyingTo?.id)
-        replyingTo = null
+        val edited = editingId
+        if (edited != null) {
+            if (text != editedFrom.trim()) onEdit?.invoke(edited, text)
+            stopEditing()
+        } else {
+            onSendText(text, replyingTo?.id)
+            replyingTo = null
+        }
     }
     // Who a group message is from; in a DM the title already names them.
     val senderName = remember(isGroup, platform, participantNames) {
@@ -306,13 +339,25 @@ internal fun ChatThread(
         delete = onDelete != null,
         deleteForEveryone = canDeleteForEveryone,
         copyMedia = onCopyMedia != null,
+        editWithinSeconds = if (onEdit != null) editWithinSeconds else 0,
     )
     var actionsForId by remember { mutableStateOf<String?>(null) }
     val actionsFor = actionsForId?.let { id -> messages.firstOrNull { it.id == id } }
     fun reply(msg: Message) {
+        if (editingId != null) stopEditing()
         replyingTo = msg
         if (fullScreen) openCompose()
     }
+    fun edit(msg: Message) {
+        val text = msg.typedText ?: msg.textBody ?: return
+        if (editingId == null) heldDraft = draft.text.toString()
+        replyingTo = null
+        editingId = msg.id
+        editedFrom = text
+        draft.setTextAndPlaceCursorAtEnd(text)
+        if (fullScreen) openCompose()
+    }
+    val editingLabel = editingId?.let { "editing · ${editedFrom.replace('\n', ' ').take(60)}" }
 
     // Notify caller when messages load (e.g., for mark-as-read)
     LaunchedEffect(messages) {
@@ -330,7 +375,7 @@ internal fun ChatThread(
         }
     }
 
-    val pageOpen = editorOpen || attaching || choosingSticker || locating || openingPlace != null || actionsFor != null || pasted != null
+    val pageOpen = editorOpen || attaching || choosingSticker || locating || openingPlace != null || pollOpen != null || actionsFor != null || pasted != null
     ChatScrollDialEffect(listState, enabled = !pageOpen, onTurn = dismissKeyboard)
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -403,6 +448,10 @@ internal fun ChatThread(
                             onReply = { reply(msg) },
                             onMediaTap = { onMediaTap?.invoke(msg) },
                             onPlaceTap = openPlace,
+                            onPollTap = {
+                                dismissKeyboard()
+                                pollId = msg.id
+                            },
                             onLongPress = longPress(msg),
                             onReplyPreviewTap = msg.replyToPreview?.let { quoted ->
                                 {
@@ -423,8 +472,9 @@ internal fun ChatThread(
 
             // Reply chip (above input) — shown when the user has picked a message to reply to.
             replyingTo?.let { target ->
-                ReplyChip(label = replyLabel(target), onCancel = { replyingTo = null })
+                ComposeChip(label = replyLabel(target), cancel = "Cancel reply", onCancel = { replyingTo = null })
             }
+            editingLabel?.let { ComposeChip(label = it, cancel = "Cancel edit", onCancel = stopEditing) }
 
             if (keyboardStyle != null) {
                 when (composeStyle) {
@@ -474,6 +524,18 @@ internal fun ChatThread(
             )
         }
 
+        pollOpen?.let { (id, poll) ->
+            PollPage(
+                poll = poll,
+                // In a DM the other voter is who the title names.
+                voterName = { jid ->
+                    if (isGroup) DisplayNames.sender(platform, false, participantNames[jid], jid) else title
+                },
+                onVote = { onVote?.invoke(id, it) },
+                onClose = { pollId = null },
+            )
+        }
+
         // The long-pressed message's actions, as full-screen LightOS pages.
         actionsFor?.let { msg ->
             MessageActions(
@@ -481,6 +543,7 @@ internal fun ChatThread(
                 actions = messageActions(msg, actionSupport),
                 onReply = { reply(msg) },
                 onReact = { emoji -> onReact?.invoke(msg.id, msg.senderJid, emoji) },
+                onEdit = { edit(msg) },
                 onRetry = { onRetry?.invoke(msg.id) },
                 onOpenMap = { placeOf(msg)?.let(openPlace) },
                 onCopyText = {
@@ -498,10 +561,10 @@ internal fun ChatThread(
                 title = title,
                 draft = draft,
                 keyboard = keyboardStyle ?: KeyboardStyle.DEFAULT,
-                replyLabel = replyingTo?.let(::replyLabel),
+                replyLabel = editingLabel ?: replyingTo?.let(::replyLabel),
                 onSend = { text ->
-                    sendText(text)
                     draft.clearText()
+                    sendText(text)
                     dismissKeyboard()
                     composing = false
                 },
@@ -540,6 +603,7 @@ private fun MessageItem(
     onReply: () -> Unit,
     onMediaTap: () -> Unit,
     onPlaceTap: (Place) -> Unit,
+    onPollTap: () -> Unit,
     onLongPress: (() -> Unit)?,
     onReplyPreviewTap: (() -> Unit)?,
     onRetry: (() -> Unit)?,
@@ -557,7 +621,7 @@ private fun MessageItem(
     SwipeToReply(enabled = canReply, onReply = onReply) {
         MessageRow(
             msg = msg, startsBurst = startsBurst,
-            onMediaTap = onMediaTap, onPlaceTap = onPlaceTap, onLongPress = onLongPress,
+            onMediaTap = onMediaTap, onPlaceTap = onPlaceTap, onPollTap = onPollTap, onLongPress = onLongPress,
             senderName = senderName(msg),
             quotedSenderName = msg.replyToPreview?.let(senderName),
             onReplyPreviewTap = onReplyPreviewTap,
@@ -567,8 +631,9 @@ private fun MessageItem(
     }
 }
 
+/** Above the input: the message being replied to or edited, with a cross to stop ([cancel] says what it does). */
 @Composable
-private fun ReplyChip(label: String, onCancel: () -> Unit) {
+private fun ComposeChip(label: String, cancel: String, onCancel: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -587,7 +652,7 @@ private fun ReplyChip(label: String, onCancel: () -> Unit) {
         LightIcon(
             icon = LightIcons.CLOSE,
             size = LightBarButtonDefaults.ICON_SIZE_UNITS,
-            contentDescription = "Cancel reply",
+            contentDescription = cancel,
             modifier = Modifier
                 .padding(start = 1f.gridUnitsAsDp())
                 .lightClickable(onClick = onCancel),

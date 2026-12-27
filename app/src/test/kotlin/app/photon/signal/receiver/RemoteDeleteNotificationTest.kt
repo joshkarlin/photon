@@ -36,7 +36,7 @@ class RemoteDeleteNotificationTest {
     fun setUp() {
         fx = ReceiverFixture(local)
         val notifications = MessageNotifications(fx.db, fx.names, fx.notifier)
-        edits = RemoteEdits(fx.db, notifications)
+        edits = RemoteEdits(fx.db, notifications, fx.longTexts)
         fx.db.upsertConversation(jid = alice, name = null, isGroup = false)
         fx.db.updateContactProfileName(alice, "Alice")
         fx.db.upsertConversation(jid = group, name = "Climbing", isGroup = true)
