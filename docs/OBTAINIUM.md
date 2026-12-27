@@ -1,6 +1,6 @@
 # Installing Photon with Obtainium
 
-[Obtainium](https://github.com/ImranR98/Obtainium) is a free, open-source app that installs apps from their GitHub releases and tells you when there's a new version. Photon isn't in an app store, so this is the easiest way to keep it up to date.
+[Obtainium](https://github.com/ImranR98/Obtainium) is a free, open-source app that installs apps from their GitHub releases and tells you when there's a new version. It's one of two ways to keep Photon up to date: the other is [BrightMarket](https://brightmarket.gzl.dev), an app store for the Light Phone III, which is simpler to set up. Use Obtainium if you already have it or want Photon's test versions.
 
 Already have Obtainium? Add this address and skip to [Add Photon](#2-add-photon):
 

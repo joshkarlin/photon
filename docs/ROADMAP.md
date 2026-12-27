@@ -6,7 +6,7 @@ Out of scope on purpose: setting a chat's disappearing-messages timer (Photon fo
 
 ## Next
 
-- **BrightMarket.** Confirm 0.8.1's first setup in [`VERIFY.md`](VERIFY.md), then list Photon.
+- **First setup.** Confirm 0.8.1's setup and linking pages on a new install (SU1 and LK1 to LK7 in [`VERIFY.md`](VERIFY.md)).
 - **WhatsApp's DNS (S).** Use the phone's own DNS, not 8.8.8.8.
 - **Old WhatsApp media (S–M).** Ask the phone to re-upload media whose copy on WhatsApp's servers has expired.
 - **WhatsApp calls, the rest.** Android's calling framework (ConnectionService) for Bluetooth headsets, video calls, group calls.

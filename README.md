@@ -22,10 +22,11 @@ Photon joins the WhatsApp and Signal accounts you already have as a linked devic
 
 ## Install
 
-- **With Obtainium** (recommended, as it also offers updates): add `https://github.com/joshkarlin/photon`. The [step-by-step guide](docs/OBTAINIUM.md) starts from a phone without Obtainium.
+- **With BrightMarket** (easiest): [BrightMarket](https://brightmarket.gzl.dev) is a community app store for the Light Phone III. Get its APK from [brightmarket.gzl.dev/apk](https://brightmarket.gzl.dev/apk) and install it in the phone's browser or from a computer with `adb`, then find Photon under Communication. It offers updates too.
+- **With Obtainium**: this also offers updates, and can give you test versions. Add `https://github.com/joshkarlin/photon`. The [step-by-step guide](docs/OBTAINIUM.md) starts from a phone without Obtainium.
 - **By hand**: download `photon-<version>.apk` from [Releases](https://github.com/joshkarlin/photon/releases) and install it from a computer with `adb install -r photon-<version>.apk`. The same guide covers setting up `adb`.
 
-An update installs over the old version and keeps your chats and links. Don't uninstall Photon to update it: that deletes its messages and unlinks it. Going back to an older version isn't supported. The [changelog](CHANGELOG.md) says what changed in each version.
+An update installs over the old version and keeps your chats and links. Don't uninstall Photon to update it: that deletes its messages and unlinks it. Going back to an older version isn't supported. You can switch between these ways of installing, as they all use the same APK. The [changelog](CHANGELOG.md) says what changed in each version.
 
 ## Set up
 
