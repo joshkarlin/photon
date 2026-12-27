@@ -9,6 +9,7 @@ import app.photon.ui.shared.components.MessageAction.COPY_TEXT
 import app.photon.ui.shared.components.MessageAction.COPY_VIDEO
 import app.photon.ui.shared.components.MessageAction.DELETE
 import app.photon.ui.shared.components.MessageAction.DELETE_FOR_EVERYONE
+import app.photon.ui.shared.components.MessageAction.OPEN_MAP
 import app.photon.ui.shared.components.MessageAction.REACT
 import app.photon.ui.shared.components.MessageAction.REPLY
 import app.photon.ui.shared.components.MessageAction.RETRY
@@ -124,6 +125,15 @@ class MessageActionRulesTest {
             listOf(REPLY, COPY_VIDEO, COPY_TEXT, DELETE, DELETE_FOR_EVERYONE),
             messageActions(message(fromMe = true, contentType = "video", body = "Goal"), full),
         )
+    }
+
+    /** Tapping the photo opens the photo, so its map is here. A text's opens on a tap. */
+    @Test
+    fun aPhotoWithAMapLinkOpensTheMap() {
+        val link = "https://maps.google.com/maps?q=51.5,-0.12"
+        val photo = message(fromMe = false, contentType = "image", body = link)
+        assertEquals(listOf(REPLY, REACT, OPEN_MAP, COPY_PHOTO, COPY_TEXT, DELETE), messageActions(photo, full))
+        assertEquals(listOf(REPLY, REACT, COPY, DELETE), messageActions(message(fromMe = false, body = link), full))
     }
 
     @Test

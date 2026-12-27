@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.photon.chat.ChatBackend
@@ -53,10 +54,13 @@ class ChatScreenTest {
     }
 
     @Test
-    fun aTextOnlyPlatformOffersNeitherAttachNorVoiceNotes() {
+    fun aTextOnlyPlatformAttachesOnlyALocation() {
         show(FakeChatBackend(Platform.SMS, FakeChatBackend.TEXT_ONLY, phone = JID))
-        rule.onAllNodesWithContentDescription("Attach").assertCountEquals(0)
         rule.onAllNodesWithContentDescription("Voice note").assertCountEquals(0)
+        rule.onNodeWithContentDescription("Attach").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Location").assertExists()
+        listOf("Photos", "Files", "Stickers").forEach { rule.onAllNodesWithContentDescription(it).assertCountEquals(0) }
     }
 
     @Test

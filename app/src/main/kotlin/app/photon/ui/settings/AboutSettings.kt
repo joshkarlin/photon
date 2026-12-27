@@ -103,6 +103,7 @@ private val PERMISSIONS = listOf(
     "Contacts" to listOf(Manifest.permission.READ_CONTACTS),
     "SMS" to listOf(Manifest.permission.READ_SMS, Manifest.permission.SEND_SMS),
     "Microphone" to listOf(Manifest.permission.RECORD_AUDIO),
+    "Location" to listOf(Manifest.permission.ACCESS_FINE_LOCATION),
 )
 
 /** The permissions not granted, by name: one is missing while any of its parts is. */

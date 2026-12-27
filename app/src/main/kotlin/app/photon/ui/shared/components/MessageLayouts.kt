@@ -1,9 +1,5 @@
 package app.photon.ui.shared.components
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -27,6 +23,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import app.photon.data.model.ContentTypes
 import app.photon.data.model.Message
 import app.photon.data.model.MessageStatus
+import app.photon.data.model.Place
+import app.photon.data.model.formatCoordinates
+import app.photon.data.model.parseGeo
+import app.photon.data.model.placeInText
+import app.photon.data.model.placeOfLinkAlone
 import app.photon.data.names.DisplayNames
 import app.photon.service.UNAVAILABLE_LABEL
 import app.photon.service.locationLabel
@@ -107,7 +108,9 @@ internal fun threadRows(messages: List<Message>, showsSticker: (Message) -> Bool
 internal fun formatContent(msg: Message): String {
     val body = msg.textBody?.takeIf { it.isNotBlank() }
     return when (msg.contentType) {
-        "text" -> body ?: "[ deleted ]"
+        // Styles mark parts of the body, so it has to be there for them.
+        "text" -> body?.takeIf { msg.textStyles.isEmpty() }?.let(::placeOfLinkAlone)?.let { locationLabel(it.label) }
+            ?: body ?: "[ deleted ]"
         "image" -> if (body != null) "[ image ] $body" else "[ image ]"
         "video" -> if (body != null) "[ video ] $body" else "[ video ]"
         "audio" -> "[ audio ]"
@@ -167,47 +170,17 @@ internal fun isPhoneOnly(msg: Message): Boolean =
 
 internal fun isLocation(msg: Message): Boolean = msg.contentType == ContentTypes.LOCATION
 
-/** A place, from a location's media_url (`geo:<lat>,<lng>`). */
-internal data class GeoPoint(val latitude: Double, val longitude: Double)
-
 /**
- * The point in a `geo:` URI ("geo:51.5007,-0.1246", with or without an
- * altitude or parameters); null for anything else, or coordinates off the
- * globe.
+ * The place [msg] shares, to open in a map app: a location, or a text,
+ * photo or video whose words have a map link ([placeInText]). Null when
+ * there's no point to open, and while a spoiler covers some of the words.
  */
-internal fun parseGeo(uri: String?): GeoPoint? {
-    if (uri == null || !uri.startsWith("geo:", ignoreCase = true)) return null
-    val coordinates = uri.substring(4).substringBefore('?').substringBefore(';').split(',')
-    if (coordinates.size < 2) return null
-    val latitude = coordinates[0].trim().toDoubleOrNull() ?: return null
-    val longitude = coordinates[1].trim().toDoubleOrNull() ?: return null
-    if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return null
-    return GeoPoint(latitude, longitude)
-}
-
-/** "51.5007, -0.1246": four decimals, about 10m, whatever the device's locale. */
-internal fun formatCoordinates(point: GeoPoint): String =
-    String.format(Locale.ROOT, "%.4f, %.4f", point.latitude, point.longitude)
-
-/**
- * The map intent a location opens: its point, pinned with its name where it
- * has one (`geo:lat,lng?q=lat,lng(name)`, which map apps such as Organic
- * Maps read). Null when the location has no usable point.
- */
-internal fun locationIntent(msg: Message): Intent? {
-    val point = parseGeo(msg.mediaUrl) ?: return null
-    val at = String.format(Locale.ROOT, "%.6f,%.6f", point.latitude, point.longitude)
-    val name = msg.textBody?.trim()?.takeIf { it.isNotEmpty() }
-    val uri = if (name == null) "geo:$at" else "geo:$at?q=$at(${Uri.encode(name)})"
-    return Intent(Intent.ACTION_VIEW, Uri.parse(uri))
-}
-
-/** Opens a location in whatever map app answers `geo:`; with none, nothing happens. */
-private fun openLocation(context: Context, intent: Intent) {
-    try {
-        context.startActivity(intent)
-    } catch (_: ActivityNotFoundException) {
-    }
+internal fun placeOf(msg: Message): Place? = when {
+    msg.status == MessageStatus.DELETED -> null
+    isLocation(msg) -> parseGeo(msg.mediaUrl)?.let { Place(msg.textBody, it) }
+    hasSpoiler(msg) -> null
+    msg.contentType in listOf("text", "image", "video") -> placeInText(msg.textBody)
+    else -> null
 }
 
 internal fun isMedia(msg: Message): Boolean =
@@ -288,19 +261,19 @@ fun SenderLabel(name: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * The message text itself. Placeholders recede. A location adds its
- * coordinates beneath, in Detail.
+ * The message text itself. Placeholders recede. A message that shares a
+ * place ([placeOf]) adds its coordinates beneath, in Detail.
  */
 @Composable
 fun MessageBody(msg: Message, modifier: Modifier = Modifier, alignEnd: Boolean = false, spoilersShown: Boolean = false) {
     val align = if (alignEnd) TextAlign.End else TextAlign.Start
-    val point = if (isLocation(msg)) parseGeo(msg.mediaUrl) else null
+    val point = remember(msg) { placeOf(msg) }?.point
     if (point == null) {
         MessageText(msg, align, modifier, spoilersShown)
         return
     }
     Column(modifier = modifier, horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start) {
-        MessageText(msg, align)
+        MessageText(msg, align, spoilersShown = spoilersShown)
         LightText(text = formatCoordinates(point), variant = LightTextVariant.Detail, lighten = true, align = align)
     }
 }
@@ -439,7 +412,8 @@ fun CallRow(msg: Message, onClick: (() -> Unit)? = null, onLongPress: (() -> Uni
  * burst carries its timestamp above it; tapping any other message reveals its
  * timestamp in the same place (and delivery status below). A message with a
  * spoiler uncovers it on the first tap. Tapping media
- * opens it ([onMediaTap]), and tapping a location opens it in a map app.
+ * opens it ([onMediaTap]), and tapping a place opens it in a map app
+ * ([onPlaceTap]).
  *
  * Groups pass [senderName], which puts the sender before the timestamp on
  * incoming bursts, as the LP2 group thread does ("Name  12:36"). DMs pass null.
@@ -452,6 +426,7 @@ fun MessageRow(
     msg: Message,
     startsBurst: Boolean,
     onMediaTap: () -> Unit,
+    onPlaceTap: ((Place) -> Unit)? = null,
     onLongPress: (() -> Unit)? = null,
     senderName: String? = null,
     quotedSenderName: String? = null,
@@ -462,9 +437,8 @@ fun MessageRow(
     var revealed by remember { mutableStateOf(false) }
     // An edit can bring a new spoiler, so it covers them again.
     var spoilersShown by remember(msg.id, msg.textBody, msg.textStyles) { mutableStateOf(false) }
-    val context = LocalContext.current
     // A location without a usable point taps like text.
-    val mapIntent = remember(msg) { if (isLocation(msg)) locationIntent(msg) else null }
+    val place = remember(msg) { placeOf(msg) }
     val fromMe = msg.isFromMe
     val showName = senderName != null && !fromMe && startsBurst
 
@@ -476,7 +450,7 @@ fun MessageRow(
                     when {
                         hasSpoiler(msg) && !spoilersShown -> spoilersShown = true
                         isMedia(msg) -> onMediaTap()
-                        mapIntent != null -> openLocation(context, mapIntent)
+                        place != null && onPlaceTap != null -> onPlaceTap(place)
                         else -> revealed = !revealed
                     }
                 },

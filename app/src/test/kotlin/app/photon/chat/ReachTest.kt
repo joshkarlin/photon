@@ -6,6 +6,8 @@ import androidx.test.core.app.ApplicationProvider
 import app.photon.data.db.PhotonDatabase
 import app.photon.data.db.createWhatsAppSchema
 import app.photon.data.db.writeWhatsAppDb
+import app.photon.data.model.GeoPoint
+import app.photon.data.model.Platform
 import app.photon.data.names.DisplayNames
 import app.photon.data.names.LocalContacts
 import app.photon.data.repository.ChatRepository
@@ -180,6 +182,24 @@ class ReachTest {
             listOf("""send_sticker {"jid":"447700900123@s.whatsapp.net","message_id":"<id>","sticker_id":"h/1=","reply_to_id":"Q"}"""),
             bridge.asked.map { it.replace(Regex("3EB0[0-9A-F]{18}"), "<id>") },
         )
+    }
+
+    @Test
+    fun whatsAppSendsALocationAsAPin() = runBlocking<Unit> {
+        val bridge = FakeBridge { """{"message_id":"M","timestamp":1}""" }
+        whatsApp(bridge).sendLocation("447700900123@s.whatsapp.net", GeoPoint(51.501364, -0.14189), null)
+        assertEquals(
+            listOf("""send_location {"jid":"447700900123@s.whatsapp.net","message_id":"<id>","latitude":51.501364,"longitude":-0.14189}"""),
+            bridge.asked.map { it.replace(Regex("3EB0[0-9A-F]{18}"), "<id>") },
+        )
+    }
+
+    /** Signal and SMS have no pin to send, so a location is a link any phone can open. */
+    @Test
+    fun elsewhereALocationIsAMapLink() = runBlocking<Unit> {
+        val backend = FakeChatBackend(Platform.SIGNAL)
+        backend.sendLocation("chat", GeoPoint(51.5, -0.12), null)
+        assertEquals(listOf("https://maps.google.com/maps?q=51.500000,-0.120000"), backend.texts)
     }
 
     @Test

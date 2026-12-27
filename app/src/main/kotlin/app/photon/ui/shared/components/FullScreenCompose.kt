@@ -57,7 +57,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * send.
  */
 @Composable
-internal fun ThreadBottomBar(media: MediaInput, onAttach: () -> Unit, onCompose: () -> Unit) {
+internal fun ThreadBottomBar(media: MediaInput, onAttach: (() -> Unit)?, onCompose: () -> Unit) {
     val items = if (media.isRecording) {
         listOf(
             LightBarButton.LightIcon(LightIcons.CLOSE, onClick = media::cancelRecording, contentDescription = "Cancel recording"),
@@ -67,8 +67,7 @@ internal fun ThreadBottomBar(media: MediaInput, onAttach: () -> Unit, onCompose:
     } else {
         // Missing actions stay as empty slots so compose stays on the right.
         listOf(
-            LightBarButton.LightIcon(LightIcons.ADD, onClick = onAttach, contentDescription = "Attach")
-                .takeIf { media.canAttach },
+            onAttach?.let { LightBarButton.LightIcon(LightIcons.ADD, onClick = it, contentDescription = "Attach") },
             LightBarButton.LightIcon(VoiceNoteIcon, onClick = media::record, contentDescription = VOICE_NOTE)
                 .takeIf { media.canRecord },
             LightBarButton.LightIcon(LightIcons.COMPOSE_MESSAGE, onClick = onCompose, contentDescription = "Compose"),

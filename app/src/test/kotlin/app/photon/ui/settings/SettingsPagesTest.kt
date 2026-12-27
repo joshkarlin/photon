@@ -210,7 +210,7 @@ class SettingsPagesTest {
 
     @Test
     fun missingPermissionsAreNamedAsAndroidNamesThem() {
-        assertEquals(listOf("Notifications", "Contacts", "SMS", "Microphone"), missingPermissions { false })
+        assertEquals(listOf("Notifications", "Contacts", "SMS", "Microphone", "Location"), missingPermissions { false })
         assertEquals(emptyList(), missingPermissions { true })
         // SMS is missing while either of its two is.
         assertEquals(listOf("SMS"), missingPermissions { it != android.Manifest.permission.SEND_SMS })

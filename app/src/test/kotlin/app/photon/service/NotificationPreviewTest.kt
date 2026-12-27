@@ -26,6 +26,14 @@ class NotificationPreviewTest {
         assertEquals("Location", notificationPreview(null, ContentTypes.LOCATION))
     }
 
+    /** What a location is on Signal and SMS. With words of its own, it's a text. */
+    @Test
+    fun aTextThatIsOnlyAMapLinkIsALocation() {
+        val link = "https://maps.google.com/maps?q=51.501364,-0.141890"
+        assertEquals("Location", notificationPreview(link, "text"))
+        assertEquals("Here: $link", notificationPreview("Here: $link", "text"))
+    }
+
     @Test
     fun otherTypesAreUnchanged() {
         assertEquals("hi", notificationPreview("hi", "text"))

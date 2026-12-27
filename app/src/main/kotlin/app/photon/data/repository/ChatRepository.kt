@@ -1,10 +1,13 @@
 package app.photon.data.repository
 
 import app.photon.data.db.PhotonDatabase
+import app.photon.data.model.ContentTypes
 import app.photon.data.model.Conversation
+import app.photon.data.model.GeoPoint
 import app.photon.data.model.Message
 import app.photon.data.model.MessageStatus
 import app.photon.data.model.BridgeEvent
+import app.photon.data.model.geoUri
 import app.photon.data.names.LocalContacts
 import app.photon.service.BridgeClient
 import app.photon.signal.receiver.contentTypeForMime
@@ -133,6 +136,12 @@ class ChatRepository(
     suspend fun sendSticker(jid: String, stickerId: String, path: String?, replyToId: String?): BridgeEvent {
         val message = outgoing(jid, "sticker", null, replyToId).copy(mediaUrl = path, mediaMime = "image/webp")
         return outbox.send(message) { id -> bridge.sendSticker(jid, stickerId, replyToId, id) }.also { nudge() }
+    }
+
+    /** Share a point as a pin. */
+    suspend fun sendLocation(jid: String, point: GeoPoint, replyToId: String?): BridgeEvent {
+        val message = outgoing(jid, ContentTypes.LOCATION, null, replyToId).copy(mediaUrl = geoUri(point))
+        return outbox.send(message) { id -> bridge.sendLocation(jid, point, replyToId, id) }.also { nudge() }
     }
 
     /** A message of the user's as it shows until the bridge stores it. */

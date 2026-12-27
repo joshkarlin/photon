@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"strconv"
 	"strings"
 
@@ -37,6 +38,56 @@ func location(msg *waE2E.Message) (label, geo string, ok bool) {
 // geoURI is the geo: URI (RFC 5870) of a point.
 func geoURI(lat, lng float64) string {
 	return "geo:" + strconv.FormatFloat(lat, 'f', -1, 64) + "," + strconv.FormatFloat(lng, 'f', -1, 64)
+}
+
+// parseGeoURI reads back the point geoURI wrote.
+func parseGeoURI(uri string) (lat, lng float64, err error) {
+	point, isGeo := strings.CutPrefix(uri, "geo:")
+	la, ln, found := strings.Cut(point, ",")
+	if !isGeo || !found {
+		return 0, 0, errors.New("not a geo: URI")
+	}
+	if lat, err = strconv.ParseFloat(la, 64); err != nil {
+		return 0, 0, err
+	}
+	if lng, err = strconv.ParseFloat(ln, 64); err != nil {
+		return 0, 0, err
+	}
+	return lat, lng, checkPoint(lat, lng)
+}
+
+// checkPoint refuses coordinates off the globe, NaN included.
+func checkPoint(lat, lng float64) error {
+	if !(lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+		return errors.New("coordinates off the globe")
+	}
+	return nil
+}
+
+// buildLocationMessage is a pin at a stored place's point, with its name if
+// it has one.
+func buildLocationMessage(geo, name string, ctxInfo *waE2E.ContextInfo) (*waE2E.Message, error) {
+	lat, lng, err := parseGeoURI(geo)
+	if err != nil {
+		return nil, err
+	}
+	loc := &waE2E.LocationMessage{
+		DegreesLatitude:  proto.Float64(lat),
+		DegreesLongitude: proto.Float64(lng),
+		ContextInfo:      ctxInfo,
+	}
+	if name != "" {
+		loc.Name = proto.String(name)
+	}
+	return &waE2E.Message{LocationMessage: loc}, nil
+}
+
+// SendLocation shares a point as a pin.
+func (b *Bridge) SendLocation(ctx context.Context, jid string, lat, lng float64, replyToID, messageID string) (string, int64, error) {
+	if err := checkPoint(lat, lng); err != nil {
+		return "", 0, err
+	}
+	return b.sendInline(ctx, jid, contentLocation, "", geoURI(lat, lng), replyToID, messageID)
 }
 
 // legacyCoords reads the "lat, lng" text earlier builds stored for a place.

@@ -1,11 +1,15 @@
 package app.photon.ui.shared
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.ResolveInfo
+import android.location.Location
+import android.location.LocationManager
 import android.media.MediaScannerConnection
+import android.os.SystemClock
 import android.net.Uri
 import android.provider.MediaStore
 import androidx.activity.ComponentActivity
@@ -20,10 +24,12 @@ import app.photon.chat.FavouriteSticker
 import app.photon.chat.FavouriteStickers
 import app.photon.data.ComposeStyle
 import app.photon.data.KeyboardStyle
+import app.photon.data.model.GeoPoint
 import app.photon.data.model.Platform
 import app.photon.ui.RegisterComposeHostActivity
 import app.photon.ui.preview.PreviewSamples
 import app.photon.ui.shared.components.ATTACHABLE_FILE_TYPES
+import app.photon.ui.shared.components.FINDING_LOCATION
 import app.photon.ui.shared.components.NO_FAVOURITES
 import app.photon.ui.shared.components.RESCAN_TIMEOUT_MS
 import app.photon.ui.theme.PhotonTheme
@@ -62,6 +68,7 @@ class AttachSheetTest {
     private val sentMedia = mutableListOf<Triple<String, String, String?>>()
 
     private val sentStickers = mutableListOf<String>()
+    private val sentLocations = mutableListOf<GeoPoint>()
 
     @After
     fun forgetScans() = CameraScans.reset()
@@ -81,6 +88,7 @@ class AttachSheetTest {
         canSendMedia: Boolean = true,
         style: ComposeStyle = ComposeStyle.INLINE,
         favourites: Flow<FavouriteStickers>? = null,
+        canSendLocation: Boolean = false,
     ) {
         rule.setContent {
             PhotonTheme {
@@ -104,6 +112,7 @@ class AttachSheetTest {
                     headerContent = null,
                     favouriteStickers = favourites,
                     onSendSticker = { id, _ -> sentStickers += id },
+                    onSendLocation = if (canSendLocation) { point, _ -> sentLocations += point } else null,
                     composeStyle = style,
                     keyboardStyle = KeyboardStyle.SYSTEM,
                 )
@@ -183,6 +192,42 @@ class AttachSheetTest {
         rule.waitForIdle()
         rule.onAllNodesWithText(NO_FAVOURITES).assertCountEquals(0)
         assertEquals(emptyList(), sentStickers)
+    }
+
+    private fun fix(latitude: Double, longitude: Double, accuracy: Float) = Location(LocationManager.GPS_PROVIDER).apply {
+        this.latitude = latitude
+        this.longitude = longitude
+        this.accuracy = accuracy
+        time = System.currentTimeMillis()
+        elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+    }
+
+    /** Nothing goes until Send, which only shows once the phone is found. */
+    @Test
+    fun locationFindsThePhoneAndSendsOnlyOnSend() {
+        shadowOf(rule.activity.application).grantPermissions(
+            Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION,
+        )
+        val gps = shadowOf(rule.activity.getSystemService(LocationManager::class.java))
+        gps.setProviderEnabled(LocationManager.GPS_PROVIDER, true)
+        showDm(canSendMedia = false, canSendLocation = true)
+        openSheet()
+        described("Location").performClick()
+        rule.waitForIdle()
+        assertFalse(sheetOpen())
+        rule.onNodeWithText(FINDING_LOCATION).assertExists()
+        assertEquals(0, count("Send location"))
+
+        rule.runOnUiThread { gps.simulateLocation(fix(51.50136412, -0.14189034, accuracy = 11.2f)) }
+        rule.waitUntil(5_000) { count("Send location") == 1 }
+        rule.onNodeWithText("within 12 m").assertExists()
+        rule.onNodeWithText("51.5014, -0.1419").assertExists()
+        assertEquals(emptyList(), sentLocations)
+
+        described("Send location").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(GeoPoint(51.501364, -0.14189)), sentLocations)
+        assertEquals(0, count("Send location"))
     }
 
     @Test

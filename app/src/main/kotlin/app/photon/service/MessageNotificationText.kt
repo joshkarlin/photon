@@ -1,6 +1,7 @@
 package app.photon.service
 
 import app.photon.data.model.ContentTypes
+import app.photon.data.model.placeOfLinkAlone
 
 /** A message notification's title and body; a null body shows "New message". */
 data class MessageNotificationText(val title: String, val body: String?)
@@ -32,7 +33,9 @@ fun notificationPreview(text: String?, contentType: String?): String? = when (co
     ContentTypes.VIEW_ONCE -> viewOnceLabel(text)
     ContentTypes.UNAVAILABLE -> UNAVAILABLE_LABEL
     ContentTypes.LOCATION -> locationLabel(text)
-    else -> text?.takeIf { it.isNotBlank() }
+    // A text that's only a map link reads as the location it is.
+    else -> (if (contentType == "text") placeOfLinkAlone(text)?.let { locationLabel(it.label) } else null)
+        ?: text?.takeIf { it.isNotBlank() }
         ?: contentType?.takeIf { it.isNotBlank() && it != "text" }?.let { "[ $it ]" }
 }
 

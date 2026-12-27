@@ -72,7 +72,7 @@ class StyledTextTest {
         rule.setContent {
             PhotonTheme {
                 MessageActions(
-                    ending, listOf(MessageAction.REPLY), onReply = {}, onReact = {}, onRetry = {}, onCopyText = {}, onCopyMedia = {}, onDelete = {}, onDismiss = {},
+                    ending, listOf(MessageAction.REPLY), onReply = {}, onReact = {}, onRetry = {}, onOpenMap = {}, onCopyText = {}, onCopyMedia = {}, onDelete = {}, onDismiss = {},
                 )
             }
         }

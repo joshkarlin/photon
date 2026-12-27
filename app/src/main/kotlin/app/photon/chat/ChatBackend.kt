@@ -2,8 +2,10 @@ package app.photon.chat
 
 import androidx.compose.runtime.Composable
 import app.photon.data.model.Conversation
+import app.photon.data.model.GeoPoint
 import app.photon.data.model.Message
 import app.photon.data.model.Platform
+import app.photon.data.model.mapLink
 import app.photon.data.names.DisplayNames
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
@@ -74,6 +76,9 @@ interface ChatBackend {
     /** Send one of [favouriteStickers], by its id. */
     suspend fun sendSticker(jid: String, stickerId: String, replyToId: String?): Unit =
         throw ChatBackendException("Stickers can't be sent here")
+
+    /** Share a point: a link to it on a map ([mapLink]), or the platform's own pin where it has one. */
+    suspend fun sendLocation(jid: String, point: GeoPoint, replyToId: String?) = sendText(jid, mapLink(point), replyToId)
 
     suspend fun react(jid: String, messageId: String, senderJid: String, emoji: String)
 

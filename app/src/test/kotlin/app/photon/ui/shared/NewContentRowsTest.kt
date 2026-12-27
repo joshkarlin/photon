@@ -1,6 +1,9 @@
 package app.photon.ui.shared
 
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.pm.ApplicationInfo
+import android.content.pm.ResolveInfo
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -11,12 +14,16 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import app.photon.data.ComposeStyle
 import app.photon.data.KeyboardStyle
+import app.photon.data.model.ContentTypes
 import app.photon.data.model.Message
 import app.photon.data.model.Platform
 import app.photon.ui.RegisterComposeHostActivity
 import app.photon.ui.preview.PreviewSamples
 import app.photon.ui.shared.components.MessageRow
+import app.photon.ui.shared.components.OPEN_IN
 import app.photon.ui.shared.components.formatMessageTime
+import app.photon.ui.shared.components.mapIntent
+import app.photon.ui.shared.components.placeOf
 import app.photon.ui.theme.PhotonTheme
 import org.junit.Rule
 import org.junit.Test
@@ -143,6 +150,38 @@ class NewContentRowsTest {
             opened.dataString,
         )
         assertEquals(emptyList(), mediaTaps)
+    }
+
+    private fun installMapApp(name: String, packageName: String) {
+        val app = ResolveInfo().apply {
+            nonLocalizedLabel = name
+            activityInfo = ActivityInfo().apply {
+                this.packageName = packageName
+                this.name = "$packageName.Main"
+                applicationInfo = ApplicationInfo().apply { this.packageName = packageName }
+            }
+        }
+        val place = placeOf(PreviewSamples.newRowMessages.first { it.contentType == ContentTypes.LOCATION })!!
+        shadowOf(rule.activity.packageManager).addResolveInfoForIntent(mapIntent(place), app)
+    }
+
+    /** With more than one map app, a tap asks which. */
+    @Test
+    fun severalMapAppsAreOffered() {
+        installMapApp("Organic Maps", "app.organicmaps")
+        installMapApp("Directions", "com.example.directions")
+        show()
+        rule.onNodeWithText(location).performClick()
+        rule.waitForIdle()
+        assertNull(shadowOf(rule.activity).nextStartedActivity)
+        assertTrue(shown(OPEN_IN) && shown("Organic Maps"))
+
+        rule.onNodeWithText("Directions").performClick()
+        rule.waitForIdle()
+        val opened = shadowOf(rule.activity).nextStartedActivity
+        assertEquals("com.example.directions", opened.component?.packageName)
+        assertTrue(opened.dataString.orEmpty().startsWith("geo:51.501364,-0.141890"))
+        assertTrue(!shown(OPEN_IN), "back in the thread")
     }
 
     @Test

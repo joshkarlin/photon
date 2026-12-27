@@ -3,6 +3,7 @@ package app.photon.service
 import android.util.Log
 import app.photon.data.model.BridgeEvent
 import app.photon.data.model.BridgeRequest
+import app.photon.data.model.GeoPoint
 import app.photon.data.model.string
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -348,6 +349,16 @@ class BridgeClient(private val bridge: GoBridge) {
             put("sticker_id", stickerId)
             if (replyToId != null) put("reply_to_id", replyToId)
         }, MEDIA_REQUEST_TIMEOUT_MS)
+
+    /** Share a point as a pin. */
+    suspend fun sendLocation(jid: String, point: GeoPoint, replyToId: String?, messageId: String? = null): BridgeEvent =
+        request("send_location", buildJsonObject {
+            put("jid", jid)
+            if (messageId != null) put("message_id", messageId)
+            put("latitude", point.latitude)
+            put("longitude", point.longitude)
+            if (replyToId != null) put("reply_to_id", replyToId)
+        })
 
     suspend fun downloadMedia(messageId: String): BridgeEvent {
         return request("download_media", buildJsonObject {

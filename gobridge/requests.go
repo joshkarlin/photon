@@ -19,7 +19,7 @@ func (b *Bridge) handleRequest(ctx context.Context, msg Envelope) Envelope {
 		payload, err = b.handleSendMessage(sendCtx, msg.Payload)
 		cancel()
 	case "retry_message":
-		// RetryMessage bounds itself: as a text or as media, by the row.
+		// RetryMessage bounds itself: with or without an upload, by the row.
 		payload, err = b.handleRetryMessage(ctx, msg.Payload)
 	case "delete_message":
 		sendCtx, cancel := context.WithTimeout(ctx, sendTimeout)
@@ -34,6 +34,10 @@ func (b *Bridge) handleRequest(ctx context.Context, msg Envelope) Envelope {
 	case "send_sticker":
 		sendCtx, cancel := context.WithTimeout(ctx, mediaSendTimeout)
 		payload, err = b.handleSendSticker(sendCtx, msg.Payload)
+		cancel()
+	case "send_location":
+		sendCtx, cancel := context.WithTimeout(ctx, sendTimeout)
+		payload, err = b.handleSendLocation(sendCtx, msg.Payload)
 		cancel()
 	case "send_reaction":
 		sendCtx, cancel := context.WithTimeout(ctx, sendTimeout)
@@ -99,6 +103,18 @@ func (b *Bridge) handleSendMessage(ctx context.Context, raw json.RawMessage) (js
 		return nil, err
 	}
 	id, ts, err := b.SendTextMessage(ctx, p.JID, p.Text, p.ReplyToID, p.MessageID)
+	if err != nil {
+		return nil, err
+	}
+	return mustMarshal(SendMessageResponse{MessageID: id, Timestamp: ts}), nil
+}
+
+func (b *Bridge) handleSendLocation(ctx context.Context, raw json.RawMessage) (json.RawMessage, error) {
+	var p SendLocationPayload
+	if err := json.Unmarshal(raw, &p); err != nil {
+		return nil, err
+	}
+	id, ts, err := b.SendLocation(ctx, p.JID, p.Latitude, p.Longitude, p.ReplyToID, p.MessageID)
 	if err != nil {
 		return nil, err
 	}

@@ -36,12 +36,16 @@ import app.photon.chat.VoiceNoteFormat
 import app.photon.data.ComposeStyle
 import app.photon.data.KeyboardStyle
 import app.photon.data.PhotonPreferences
+import app.photon.data.model.GeoPoint
 import app.photon.data.model.Message
+import app.photon.data.model.Place
 import app.photon.data.model.Platform
 import app.photon.data.names.DisplayNames
 import app.photon.ui.shared.components.AttachSheet
 import app.photon.ui.shared.components.CallRow
 import app.photon.ui.shared.components.ComposeEditor
+import app.photon.ui.shared.components.LocationPage
+import app.photon.ui.shared.components.MapAppPage
 import app.photon.ui.shared.components.MessageAction
 import app.photon.ui.shared.components.MessageActionSupport
 import app.photon.ui.shared.components.MessageActions
@@ -59,7 +63,10 @@ import app.photon.ui.shared.components.copyText
 import app.photon.ui.shared.components.copyableText
 import app.photon.ui.shared.components.isCall
 import app.photon.ui.shared.components.isSystem
+import app.photon.ui.shared.components.mapApps
 import app.photon.ui.shared.components.messageActions
+import app.photon.ui.shared.components.openInMaps
+import app.photon.ui.shared.components.placeOf
 import app.photon.ui.shared.components.quoteLabel
 import app.photon.ui.shared.components.rememberMediaInput
 import app.photon.ui.shared.components.rememberPaste
@@ -99,6 +106,8 @@ import kotlinx.coroutines.launch
  * @param stickers draws stickers in the thread; null shows "[ sticker ]"
  * @param favouriteStickers the stickers Attach offers, sent with
  *   [onSendSticker]; null offers none
+ * @param onSendLocation sends where the phone is, from Attach; null doesn't
+ *   offer it
  * @param canDeleteForEveryone whether the user's own sent messages can be
  *   deleted for everyone, not just here
  * @param disappearingSeconds the chat's disappearing-messages timer, shown
@@ -126,6 +135,7 @@ fun ChatScreenContent(
     stickers: Stickers? = null,
     favouriteStickers: Flow<FavouriteStickers>? = null,
     onSendSticker: ((stickerId: String, replyToId: String?) -> Unit)? = null,
+    onSendLocation: ((point: GeoPoint, replyToId: String?) -> Unit)? = null,
     canDeleteForEveryone: Boolean = true,
     onTitleClick: (() -> Unit)? = null,
     supportsReply: Boolean = true,
@@ -163,6 +173,7 @@ fun ChatScreenContent(
         stickers = stickers,
         favouriteStickers = favouriteStickers,
         onSendSticker = onSendSticker,
+        onSendLocation = onSendLocation,
         supportsReply = supportsReply,
         headerContent = headerContent,
         composeStyle = composeStyle,
@@ -196,6 +207,7 @@ internal fun ChatThread(
     stickers: Stickers? = null,
     favouriteStickers: Flow<FavouriteStickers>? = null,
     onSendSticker: ((stickerId: String, replyToId: String?) -> Unit)? = null,
+    onSendLocation: ((point: GeoPoint, replyToId: String?) -> Unit)? = null,
     supportsReply: Boolean,
     headerContent: (@Composable () -> Unit)?,
     canDeleteForEveryone: Boolean = true,
@@ -233,6 +245,7 @@ internal fun ChatThread(
     // The attachment sheet, a page over the thread like the editor.
     var attaching by rememberSaveable(conversationKey) { mutableStateOf(false) }
     var choosingSticker by rememberSaveable(conversationKey) { mutableStateOf(false) }
+    var locating by rememberSaveable(conversationKey) { mutableStateOf(false) }
     val openAttach = {
         dismissKeyboard()
         attaching = true
@@ -256,6 +269,17 @@ internal fun ChatThread(
     )
     val context = LocalContext.current
     val paste = rememberPaste(draft, media)
+    val attach = openAttach.takeIf { media.canAttach || onSendLocation != null }
+    // A place opens in the map app, or with several asks which.
+    var openingPlace by remember { mutableStateOf<Place?>(null) }
+    val openPlace = { place: Place ->
+        if (mapApps(context, place).size > 1) {
+            dismissKeyboard()
+            openingPlace = place
+        } else {
+            openInMaps(context, place)
+        }
+    }
     // The page showing a pasted photo has the screen to itself.
     val pasted = media.pasted
     LaunchedEffect(pasted) { if (pasted != null) dismissKeyboard() }
@@ -304,7 +328,8 @@ internal fun ChatThread(
         }
     }
 
-    ChatScrollDialEffect(listState, enabled = !editorOpen && !attaching && !choosingSticker && actionsFor == null && pasted == null, onTurn = dismissKeyboard)
+    val pageOpen = editorOpen || attaching || choosingSticker || locating || openingPlace != null || actionsFor != null || pasted != null
+    ChatScrollDialEffect(listState, enabled = !pageOpen, onTurn = dismissKeyboard)
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -375,6 +400,7 @@ internal fun ChatThread(
                             canReply = canReply(msg),
                             onReply = { reply(msg) },
                             onMediaTap = { onMediaTap?.invoke(msg) },
+                            onPlaceTap = openPlace,
                             onLongPress = longPress(msg),
                             onReplyPreviewTap = msg.replyToPreview?.let { quoted ->
                                 {
@@ -400,8 +426,8 @@ internal fun ChatThread(
 
             if (keyboardStyle != null) {
                 when (composeStyle) {
-                    ComposeStyle.INLINE -> MessageInputBar(draft, keyboardStyle, onSendText = sendText, media = media, onAttach = openAttach, paste = paste)
-                    ComposeStyle.FULL_SCREEN -> ThreadBottomBar(media = media, onAttach = openAttach, onCompose = openCompose)
+                    ComposeStyle.INLINE -> MessageInputBar(draft, keyboardStyle, onSendText = sendText, media = media, onAttach = attach, paste = paste)
+                    ComposeStyle.FULL_SCREEN -> ThreadBottomBar(media = media, onAttach = attach, onCompose = openCompose)
                     null -> Unit
                 }
             }
@@ -413,6 +439,7 @@ internal fun ChatThread(
                 media = media,
                 paste = paste,
                 onStickers = if (favouriteStickers != null) ({ choosingSticker = true }) else null,
+                onLocation = if (onSendLocation != null) ({ locating = true }) else null,
                 onClose = { attaching = false },
             )
         }
@@ -427,6 +454,24 @@ internal fun ChatThread(
             )
         }
 
+        if (locating && onSendLocation != null) {
+            LocationPage(
+                title = title,
+                onSend = {
+                    onSendLocation(it, replyingTo?.id)
+                    replyingTo = null
+                },
+                onClose = { locating = false },
+            )
+        }
+        openingPlace?.let { place ->
+            MapAppPage(
+                apps = remember(place) { mapApps(context, place) },
+                onPick = { openInMaps(context, place, it) },
+                onClose = { openingPlace = null },
+            )
+        }
+
         // The long-pressed message's actions, as full-screen LightOS pages.
         actionsFor?.let { msg ->
             MessageActions(
@@ -435,6 +480,7 @@ internal fun ChatThread(
                 onReply = { reply(msg) },
                 onReact = { emoji -> onReact?.invoke(msg.id, msg.senderJid, emoji) },
                 onRetry = { onRetry?.invoke(msg.id) },
+                onOpenMap = { placeOf(msg)?.let(openPlace) },
                 onCopyText = {
                     copyableText(msg)?.let { copyText(context, it) }
                     Toast.makeText(context, COPIED, Toast.LENGTH_SHORT).show()
@@ -491,6 +537,7 @@ private fun MessageItem(
     canReply: Boolean,
     onReply: () -> Unit,
     onMediaTap: () -> Unit,
+    onPlaceTap: (Place) -> Unit,
     onLongPress: (() -> Unit)?,
     onReplyPreviewTap: (() -> Unit)?,
     onRetry: (() -> Unit)?,
@@ -508,7 +555,7 @@ private fun MessageItem(
     SwipeToReply(enabled = canReply, onReply = onReply) {
         MessageRow(
             msg = msg, startsBurst = startsBurst,
-            onMediaTap = onMediaTap, onLongPress = onLongPress,
+            onMediaTap = onMediaTap, onPlaceTap = onPlaceTap, onLongPress = onLongPress,
             senderName = senderName(msg),
             quotedSenderName = msg.replyToPreview?.let(senderName),
             onReplyPreviewTap = onReplyPreviewTap,

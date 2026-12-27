@@ -27,7 +27,10 @@ internal class FakeChatBackend(
     override fun conversation(jid: String) = conversations.value?.firstOrNull { it.jid == jid }
     override fun messages(jid: String): Flow<List<Message>> = messages
     override fun participantNames(jid: String): Flow<Map<String, String>> = flowOf(emptyMap())
-    override suspend fun sendText(jid: String, text: String, replyToId: String?) {}
+    val texts = mutableListOf<String>()
+    override suspend fun sendText(jid: String, text: String, replyToId: String?) {
+        texts += text
+    }
     override suspend fun sendMedia(jid: String, path: String, mime: String, replyToId: String?, fileName: String?) {}
     override suspend fun react(jid: String, messageId: String, senderJid: String, emoji: String) {}
     override suspend fun retry(messageId: String) {}

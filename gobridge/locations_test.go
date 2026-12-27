@@ -133,3 +133,83 @@ func TestMediaExt(t *testing.T) {
 		}
 	}
 }
+
+// sentLocation is the one pin fake was sent.
+func sentLocation(t *testing.T, fake *fakeWhatsApp) *waE2E.LocationMessage {
+	t.Helper()
+	if len(fake.sent) != 1 || fake.sent[0].GetLocationMessage() == nil {
+		t.Fatalf("sent %+v, want one location", fake.sent)
+	}
+	return fake.sent[0].GetLocationMessage()
+}
+
+// The user's location goes out as a pin, and is stored as a received one is.
+func TestSendLocation(t *testing.T) {
+	b, fake, _ := mediaBridge(t, "voice_1.ogg")
+	resp := request(t, b, "send_location", SendLocationPayload{
+		JID: dmJID, Latitude: 51.501364, Longitude: -0.14189, ReplyToID: "Q", MessageID: "3EB00123456789ABCDEF01",
+	})
+	if failed(resp) {
+		t.Fatalf("send: %s", resp.Payload)
+	}
+	loc := sentLocation(t, fake)
+	if loc.GetDegreesLatitude() != 51.501364 || loc.GetDegreesLongitude() != -0.14189 || loc.Name != nil {
+		t.Errorf("sent %+v", loc)
+	}
+	if loc.GetContextInfo().GetStanzaID() != "Q" {
+		t.Errorf("replies to %q", loc.GetContextInfo().GetStanzaID())
+	}
+	const id = "3EB00123456789ABCDEF01"
+	if got := mediaURL(t, b, id); got != "geo:51.501364,-0.14189" {
+		t.Errorf("media_url = %q", got)
+	}
+	var kind, status string
+	var label *string
+	if err := b.msgDB.QueryRow(`SELECT content_type, status, text_body FROM messages WHERE id = ?`, id).Scan(&kind, &status, &label); err != nil {
+		t.Fatal(err)
+	}
+	if kind != contentLocation || status != "sent" || label != nil {
+		t.Errorf("stored as %s, %s, %v", kind, status, label)
+	}
+}
+
+func TestSendLocation_retry(t *testing.T) {
+	b, fake, _ := mediaBridge(t, "voice_1.ogg")
+	fake.offline = true
+	const id = "3EB00123456789ABCDEF01"
+	if resp := request(t, b, "send_location", SendLocationPayload{JID: dmJID, Latitude: -33.8568, Longitude: 151.2153, MessageID: id}); !failed(resp) {
+		t.Fatal("sent while offline")
+	}
+	fake.offline = false
+	if resp := request(t, b, "retry_message", RetryMessagePayload{MessageID: id}); failed(resp) {
+		t.Fatalf("retry: %s", resp.Payload)
+	}
+	loc := sentLocation(t, fake)
+	if loc.GetDegreesLatitude() != -33.8568 || loc.GetDegreesLongitude() != 151.2153 || fake.ids[0] != id {
+		t.Errorf("retried as %+v under %s", loc, fake.ids[0])
+	}
+}
+
+// Coordinates off the globe are refused before anything is stored.
+func TestSendLocation_offTheGlobe(t *testing.T) {
+	b, fake, _ := mediaBridge(t, "voice_1.ogg")
+	if resp := request(t, b, "send_location", SendLocationPayload{JID: dmJID, Latitude: 91, Longitude: 0}); !failed(resp) {
+		t.Error("sent")
+	}
+	var rows int
+	b.msgDB.QueryRow(`SELECT COUNT(*) FROM messages`).Scan(&rows)
+	if rows != 0 || len(fake.sent) != 0 {
+		t.Errorf("%d rows, %d sent", rows, len(fake.sent))
+	}
+}
+
+func TestParseGeoURI(t *testing.T) {
+	if lat, lng, err := parseGeoURI(geoURI(51.5194, -0.127)); err != nil || lat != 51.5194 || lng != -0.127 {
+		t.Errorf("round trip: %v, %v, %v", lat, lng, err)
+	}
+	for _, uri := range []string{"", "geo:", "geo:1", "51.5,-0.1", "geo:north,west", "geo:NaN,0", "geo:0,181"} {
+		if _, _, err := parseGeoURI(uri); err == nil {
+			t.Errorf("parsed %q", uri)
+		}
+	}
+}

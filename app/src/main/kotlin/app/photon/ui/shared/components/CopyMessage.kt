@@ -8,6 +8,8 @@ import androidx.core.content.FileProvider
 import app.photon.data.model.ContentTypes
 import app.photon.data.model.Message
 import app.photon.data.model.MessageStatus
+import app.photon.data.model.formatCoordinates
+import app.photon.data.model.parseGeo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File

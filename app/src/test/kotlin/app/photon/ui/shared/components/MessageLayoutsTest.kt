@@ -1,8 +1,14 @@
 package app.photon.ui.shared.components
 
 import app.photon.data.model.ContentTypes
+import app.photon.data.model.GeoPoint
 import app.photon.data.model.Message
 import app.photon.data.model.MessageStatus
+import app.photon.data.model.Place
+import app.photon.data.model.TextStyleKind
+import app.photon.data.model.TextStyleRange
+import app.photon.data.model.formatCoordinates
+import app.photon.data.model.parseGeo
 import org.junit.Test
 import java.util.Calendar
 import kotlin.test.assertEquals
@@ -188,6 +194,29 @@ class MessageLayoutsTest {
         assertNull(parseGeo("geo:0,181"))
         // Coordinates read the same in every locale.
         assertEquals("-0.1000, 0.0001", formatCoordinates(GeoPoint(-0.1, 0.0001)))
+    }
+
+    /** A map link opens like a location, and one alone reads like one. */
+    @Test
+    fun aMapLinkInAMessageIsAPlace() {
+        val link = "https://maps.google.com/maps?q=51.5,-0.12"
+        val place = Place(null, GeoPoint(51.5, -0.12))
+        assertEquals("Location", formatContent(message(body = link)))
+        assertEquals(place, placeOf(message(body = link)))
+        assertEquals("Here: $link", formatContent(message(body = "Here: $link")))
+        assertEquals(place, placeOf(message(body = "Here: $link")))
+        // Signal's own apps send one under a picture of the map.
+        assertEquals(place, placeOf(message(contentType = "image", body = link)))
+        assertNull(placeOf(message(contentType = "document", body = link)))
+        assertNull(placeOf(message(body = "no link")))
+    }
+
+    @Test
+    fun aSpoilerIsNotGivenAwayByItsCoordinates() {
+        val link = "https://maps.google.com/maps?q=51.5,-0.12"
+        val hidden = message(body = link).copy(textStyles = listOf(TextStyleRange(TextStyleKind.SPOILER, 0, link.length)))
+        assertNull(placeOf(hidden))
+        assertEquals(link, formatContent(hidden))
     }
 
     @Test

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -354,6 +355,12 @@ func (b *Bridge) outgoingID(requested string) string {
 // original happened to reach the server before the error propagated.
 // messageID is the ID the app gave the message (outgoingID), or empty.
 func (b *Bridge) SendTextMessage(ctx context.Context, jid, text, replyToID, messageID string) (string, int64, error) {
+	return b.sendInline(ctx, jid, "text", text, "", replyToID, messageID)
+}
+
+// sendInline stores and sends a message that needs no upload: a text, or a
+// place (mediaURL its geo: URI).
+func (b *Bridge) sendInline(ctx context.Context, jid, contentType, text, mediaURL, replyToID, messageID string) (string, int64, error) {
 	targetJID, err := types.ParseJID(jid)
 	if err != nil {
 		return "", 0, err
@@ -371,19 +378,25 @@ func (b *Bridge) SendTextMessage(ctx context.Context, jid, text, replyToID, mess
 		ConversationJID: jid,
 		SenderJID:       b.client.Store.ID.String(),
 		Timestamp:       ts,
-		ContentType:     "text",
-		TextBody:        sql.NullString{String: text, Valid: true},
+		ContentType:     contentType,
+		TextBody:        sql.NullString{String: text, Valid: text != ""},
+		MediaURL:        sql.NullString{String: mediaURL, Valid: mediaURL != ""},
 		ReplyToID:       sql.NullString{String: replyToID, Valid: replyToID != ""},
 		IsFromMe:        true,
 		Status:          "sending",
 		ExpiresAt:       expiryAfter(ts, b.sendTimer(jid).seconds),
 	})
 	b.UpsertConversation(jid, rankedName{}, id, ts)
-	b.BroadcastEvent("new_message", b.newMessageEvent(jid, id, b.client.Store.ID.ToNonAD().String(), text, "text", true))
+	b.BroadcastEvent("new_message", b.newMessageEvent(jid, id, b.client.Store.ID.ToNonAD().String(), text, contentType, true))
 
 	b.refreshGroupTimer(ctx, targetJID)
 	ctxInfo, timer := b.outgoingContext(jid, replyToID)
-	resp, err := b.sendWithID(ctx, targetJID, buildTextMessage(text, ctxInfo), id)
+	msg, err := inlineMessage(contentType, text, mediaURL, ctxInfo)
+	if err != nil {
+		b.markMessageFailed(jid, id)
+		return id, ts, err
+	}
+	resp, err := b.sendWithID(ctx, targetJID, msg, id)
 	if err != nil {
 		b.markMessageFailed(jid, id)
 		return id, ts, err
@@ -391,6 +404,23 @@ func (b *Bridge) SendTextMessage(ctx context.Context, jid, text, replyToID, mess
 
 	b.markMessageSent(jid, id, resp.Timestamp.Unix(), timer)
 	return id, resp.Timestamp.Unix(), nil
+}
+
+// isInline reports whether a stored message is sent without an upload
+// (sendInline).
+func isInline(contentType string) bool {
+	return contentType == "text" || contentType == "" || contentType == contentLocation
+}
+
+// inlineMessage is the message a row that needs no upload goes out as.
+func inlineMessage(contentType, text, mediaURL string, ctxInfo *waE2E.ContextInfo) (*waE2E.Message, error) {
+	if contentType == contentLocation {
+		return buildLocationMessage(mediaURL, text, ctxInfo)
+	}
+	if text == "" {
+		return nil, errors.New("text row has empty body")
+	}
+	return buildTextMessage(text, ctxInfo), nil
 }
 
 // RetryMessage re-attempts a failed outgoing message, text or media, under
@@ -418,16 +448,16 @@ func (b *Bridge) RetryMessage(ctx context.Context, messageID string) error {
 		ConversationJID: jid, MessageID: messageID,
 	})
 
-	// Text and media diverge only in how the *.Message is built. Media must
+	// Inline messages (texts and places) and media diverge only in how the *.Message is built. Media must
 	// re-read the original local source file (media_url for outgoing rows is
 	// the file the user picked, not a downloaded copy) and re-upload to the
 	// CDN before sending — the original upload's URL/keys aren't persisted.
 	// Both reuse the original stanza ID so recipients dedupe a retry that
 	// actually went through the first time.
-	isText := contentType == "text" || contentType == ""
+	inline := isInline(contentType)
 	// As a first send: an upload may take longer, a text may not.
 	timeout := mediaSendTimeout
-	if isText {
+	if inline {
 		timeout = sendTimeout
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
@@ -435,12 +465,11 @@ func (b *Bridge) RetryMessage(ctx context.Context, messageID string) error {
 	b.refreshGroupTimer(ctx, targetJID)
 	ctxInfo, timer := b.outgoingContext(jid, replyToID)
 	var msg *waE2E.Message
-	if isText {
-		if text == "" {
+	if inline {
+		if msg, err = inlineMessage(contentType, text, mediaURL, ctxInfo); err != nil {
 			b.markMessageFailed(jid, messageID)
-			return fmt.Errorf("retry: text row has empty body")
+			return fmt.Errorf("retry: %w", err)
 		}
-		msg = buildTextMessage(text, ctxInfo)
 	} else {
 		if mediaURL == "" {
 			b.markMessageFailed(jid, messageID)

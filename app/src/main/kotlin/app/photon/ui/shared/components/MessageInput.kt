@@ -39,7 +39,8 @@ import com.thelightphone.sdk.ui.lightClickable
 
 /**
  * The inline input under the thread: attach, the [draft] field, and send or
- * voice note. Attach opens the attachment sheet ([onAttach]). While a voice
+ * voice note. Attach opens the attachment sheet ([onAttach]; null where
+ * there's nothing to attach). While a voice
  * note records, the bar shows its timer with cancel and send.
  *
  * Tapping the field brings up the keyboard: the system one, or with
@@ -54,7 +55,7 @@ fun MessageInputBar(
     keyboard: KeyboardStyle,
     onSendText: (String) -> Unit,
     media: MediaInput,
-    onAttach: () -> Unit,
+    onAttach: (() -> Unit)?,
     modifier: Modifier = Modifier,
     paste: Paste? = null,
 ) {
@@ -105,7 +106,7 @@ fun MessageInputBar(
             horizontalArrangement = iconSpacing,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (media.canAttach) {
+            if (onAttach != null) {
                 InputIcon(LightIcons.ADD, "Attach", onAttach)
             }
 

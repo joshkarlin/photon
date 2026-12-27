@@ -3,6 +3,7 @@ package app.photon.chat
 import android.util.Log
 import app.photon.data.model.BridgeEvent
 import app.photon.data.model.Conversation
+import app.photon.data.model.GeoPoint
 import app.photon.data.model.Message
 import app.photon.data.model.Platform
 import app.photon.data.model.string
@@ -93,6 +94,10 @@ class WhatsAppBackend(
 
     override suspend fun sendSticker(jid: String, stickerId: String, replyToId: String?) {
         request("Send") { repository.sendSticker(jid, stickerId, stickerPaths[stickerId], replyToId) }
+    }
+
+    override suspend fun sendLocation(jid: String, point: GeoPoint, replyToId: String?) {
+        request("Send") { repository.sendLocation(jid, point, replyToId) }
     }
 
     override suspend fun react(jid: String, messageId: String, senderJid: String, emoji: String) {

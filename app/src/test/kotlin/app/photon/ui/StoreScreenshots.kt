@@ -196,7 +196,7 @@ class StoreScreenshots {
             actions = messageActions(message, MessageActionSupport(reply = true, react = true, delete = true, deleteForEveryone = true)),
             onReply = {},
             onReact = {},
-            onRetry = {},
+            onRetry = {}, onOpenMap = {},
             onCopyText = {}, onCopyMedia = {}, onDelete = {},
             onDismiss = {},
         )
