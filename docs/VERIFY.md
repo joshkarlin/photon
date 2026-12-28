@@ -28,6 +28,18 @@ sqlite3 /tmp/photon/app.db
 
 "Other phone" means your primary phone or a contact's phone, whichever the step needs.
 
+## v0.9.0-rc.3 (and v0.8.2)
+
+#### DT1. Signal on the main phone survives a send
+- **Do:** with Signal 8.39.1 or later on an Android main phone, send from Photon in a DM and a group: a text, a photo, a reaction, and an edit. Then open Signal there.
+- **Expect:** Signal doesn't close, and each message shows once, on the right. On the main phone, `adb logcat -b crash -d` has no new `Failed to insert message! Likely a duplicate`.
+- **Was:** each one-to-one message Photon sent reached the user's other devices as two sent transcripts, and Signal crashed on the second.
+
+#### DT2. Note to Self
+- **Do:** send a text and a photo to Note to Self from Photon, then edit the text. Look on the main phone and on Signal Desktop.
+- **Expect:** they show on the right, as sent by you, once each, and the edit changes the text. Photon shows them as sent.
+- **Was:** they showed on the left, as if someone else had sent them.
+
 ## v0.9.0-rc.2
 
 Start with ED1, PO1 and RR1. This build upgrades Signal's database: an older Photon can't open it afterwards.

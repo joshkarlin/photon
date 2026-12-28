@@ -17,6 +17,7 @@ Out of scope on purpose: setting a chat's disappearing-messages timer (Photon fo
 - **Signal and WhatsApp loose ends (S each).**
   - Follow WhatsApp's "disappear after read" timers.
   - Check each device's result when a sent message is synced to your other devices. A failure that doesn't throw goes unnoticed, so the message can be missing there.
+  - Retry a Signal message without a second transcript when the first attempt got as far as sending one. Signal on Android crashes once on the second.
   - Test that a group transcript with no rows reads nothing, and that one leaves an unknown timer unknown. Test version 0 on media sends and retries.
   - Compare the transcript read cutoff against receive time, as Signal-Android does, not the sender's timestamp.
 - **Starting a poll (S–M).** Voting is in. Both libraries can send one; it needs a page to write it on.
