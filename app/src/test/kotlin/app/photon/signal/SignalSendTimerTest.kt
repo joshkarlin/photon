@@ -19,13 +19,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.signal.core.models.ServiceId
-import org.signal.libsignal.zkgroup.groups.GroupMasterKey
 import org.whispersystems.signalservice.api.messages.SignalServiceDataMessage
-import org.whispersystems.signalservice.api.messages.SignalServiceGroupV2
 import org.whispersystems.signalservice.api.push.SignalServiceAddress
 import org.whispersystems.signalservice.internal.push.DataMessage
 import java.io.File
-import java.util.Optional
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -205,7 +202,7 @@ class SignalSendTimerTest {
     // ── What goes on the wire, and to the user's other devices ──
 
     @Test
-    fun theDataMessageAndItsTranscriptCarryTheTimerAndVersion() {
+    fun theDataMessageAndANoteToSelfCarryTheTimerAndVersion() {
         val message = outgoingDataMessage(
             OutgoingContent.Message("hello", null, timer = ChatTimer(week, 3)),
             1_700_000_000_000, group = null,
@@ -215,29 +212,13 @@ class SignalSendTimerTest {
         assertEquals(3, message.expireTimerVersion)
         assertFalse(message.isExpirationUpdate)
 
-        val transcript = sentTranscript(
-            Optional.of(SignalServiceAddress(ServiceId.ACI.parseOrNull(alice)!!)), 1_700_000_000_000, message,
-            listOf(ServiceId.ACI.parseOrNull(alice)!!),
-        )
+        val self = ServiceId.ACI.parseOrNull(me)!!
+        val transcript = noteToSelfTranscript(SignalServiceAddress(self), 1_700_000_000_000, message)
         val synced = transcript.dataMessage.get()
         assertEquals(week, synced.expiresInSeconds)
         assertEquals(3, synced.expireTimerVersion)
-        assertEquals(setOf<ServiceId>(ServiceId.ACI.parseOrNull(alice)!!), transcript.recipients)
-        assertFalse(transcript.isUnidentified(ServiceId.ACI.parseOrNull(alice)!!))
-    }
-
-    @Test
-    fun aGroupTranscriptCarriesTheGroupsTimer() {
-        val groupContext = SignalServiceGroupV2.newBuilder(GroupMasterKey(masterKey)).withRevision(4).build()
-        val message = outgoingDataMessage(
-            OutgoingContent.Message("hi all", null, timer = ChatTimer(week, 1)),
-            1_700_000_000_000, groupContext,
-        ) { null }
-
-        val synced = sentTranscript(Optional.empty(), 1_700_000_000_000, message, emptyList()).dataMessage.get()
-        assertEquals(week, synced.expiresInSeconds)
-        assertEquals(1, synced.expireTimerVersion)
-        assertTrue(synced.groupContext.isPresent)
+        assertEquals(setOf<ServiceId>(self), transcript.recipients)
+        assertFalse(transcript.isUnidentified(self))
     }
 
     /** Delete for everyone: every part of a message sent with several attachments goes here too. */

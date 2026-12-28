@@ -2,6 +2,14 @@
 
 What changed in each release of Photon, newest first, with anything to do after updating. Release candidates aren't listed; each version's entry covers them. The APKs are on the [Releases](https://github.com/joshkarlin/photon/releases) page.
 
+## 0.8.2 (28 December 2026)
+
+No re-pair is needed.
+
+**Signal**
+- Sending a one-to-one Signal message from Photon no longer makes Signal crash on an Android main phone. Signal 8.39.1 and later closed when it got one, because Photon told it about each message twice. Group messages weren't affected.
+- Note to Self messages sent from Photon show on your other devices as sent by you, on the right. Ones sent before this version stay on the left.
+
 ## 0.8.1 (27 December 2026)
 
 No re-pair is needed. This version upgrades Signal's message database, so you can't go back to 0.8.0 afterwards without clearing Photon's data.

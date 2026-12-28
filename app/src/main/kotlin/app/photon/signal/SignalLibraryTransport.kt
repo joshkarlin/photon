@@ -87,28 +87,27 @@ internal fun outgoingDataMessage(
 }
 
 /**
- * The sent transcript that shows [message] in the right thread on the
- * user's other devices: the same DataMessage, so it carries the same timer
- * and version. [recipients] all got it unsealed (an `unidentified` status
- * that disagrees with the send makes Desktop open an "Unknown contact"
- * thread). The library sets expirationStartTimestamp itself when the
- * message has a timer, so the 0 here is never sent.
+ * A Note to Self: a sent transcript is all the user's other devices get, as
+ * from Signal's own apps. A DataMessage to the user's own account shows there
+ * as a message received. The library sets expirationStartTimestamp itself
+ * when the message has a timer, so the 0 here is never sent.
  */
-internal fun sentTranscript(
-    destination: Optional<SignalServiceAddress>,
+internal fun noteToSelfTranscript(
+    me: SignalServiceAddress,
     timestamp: Long,
     message: SignalServiceDataMessage,
-    recipients: List<ServiceId>,
 ): SentTranscriptMessage = SentTranscriptMessage(
-    destination, timestamp, Optional.of(message), 0L,
-    recipients.associateWith { false },
+    Optional.of(me), timestamp, Optional.of(message), 0L,
+    mapOf(me.serviceId to false),
     false, Optional.empty(), emptySet(), Optional.empty(),
 )
 
 /**
  * Sends through signal-service-java: the DataMessage to the recipient (or,
- * for a group, each member), then a sent transcript so the user's other
- * devices show it in the right thread.
+ * for a group, each member). The library then sends the transcript that shows
+ * it on the user's other devices, as the store's isMultiDevice is true. Never
+ * send a second one: Signal on Android (8.39.1 and later) crashes on a
+ * transcript of a message it already has.
  */
 internal class LibraryTransport(
     private val credentials: SignalCredentials,
@@ -130,10 +129,9 @@ internal class LibraryTransport(
         outgoingDataMessage(content, timestamp, group) { messageDb.quoteOf(it) }
 
     /**
-     * One-to-one DataMessage send. Attaches the recipient's E.164 to the
-     * address when known — Desktop / older clients index by (ACI ∪ E.164)
-     * and otherwise spawn an "Unknown contact" thread. SentTranscript is
-     * sent so other linked devices show the outgoing in the right thread.
+     * One-to-one send. Attaches the recipient's E.164 to the address when
+     * known — Desktop / older clients index by (ACI ∪ E.164) and otherwise
+     * spawn an "Unknown contact" thread.
      */
     private fun sendDm(recipient: Recipient.Dm, content: OutgoingContent, timestamp: Long) {
         val aci = recipient.aci
@@ -145,14 +143,20 @@ internal class LibraryTransport(
 
         val sender = sender()
         val result = try {
-            sender.sendDataMessage(
-                recipientAddress,
-                null,
-                ContentHint.RESENDABLE,
-                message,
-                SignalServiceMessageSender.IndividualSendEvents.EMPTY,
-                false, false,
-            )
+            if (aci == credentials.aci) {
+                sender.sendSyncMessage(
+                    SignalServiceSyncMessage.forSentTranscript(noteToSelfTranscript(recipientAddress, timestamp, message)),
+                )
+            } else {
+                sender.sendDataMessage(
+                    recipientAddress,
+                    null,
+                    ContentHint.RESENDABLE,
+                    message,
+                    SignalServiceMessageSender.IndividualSendEvents.EMPTY,
+                    false, false,
+                )
+            }
         } catch (e: UntrustedIdentityException) {
             identityStore.recordSendIdentityFailure(aci.toString(), e.identityKey)
             throw e
@@ -161,22 +165,6 @@ internal class LibraryTransport(
             identityStore.recordSendIdentityFailure(aci.toString(), it.identityKey)
         }
         if (!result.isSuccess) throw IOException("Signal send failed; check safety number if it changed")
-
-        // Sync transcript best-effort: the recipient already got the
-        // message above. If the sync fails, our linked devices won't see
-        // the outgoing in the right thread until storage-service sync
-        // next runs, but we shouldn't flip the local row to failed —
-        // that's misleading and would tempt the user into a duplicate
-        // resend.
-        try {
-            // unidentifiedStatusBySid must agree with the actual send mode
-            // (non-sealed → false); a `true` here makes Desktop create a
-            // separate "Unknown contact" thread per message.
-            val transcript = sentTranscript(Optional.of(recipientAddress), timestamp, message, listOf(aci))
-            sender.sendSyncMessage(SignalServiceSyncMessage.forSentTranscript(transcript))
-        } catch (e: Exception) {
-            Log.w(TAG, "DM sync transcript failed (recipient still got the message): ${e.message}")
-        }
     }
 
     /**
@@ -245,18 +233,6 @@ internal class LibraryTransport(
         if (successes == 0) {
             throw RuntimeException("Group send: all $failures recipients failed")
         }
-
-        // Sync transcript so our other linked devices route into the same
-        // group thread. Best-effort: if it fails we still consider the send
-        // successful since the recipients got the message — the user's
-        // primary/desktop just won't see it in the right thread until
-        // storage-service sync next runs.
-        try {
-            val transcript = sentTranscript(Optional.empty(), timestamp, message, members)
-            sender.sendSyncMessage(SignalServiceSyncMessage.forSentTranscript(transcript))
-        } catch (e: Exception) {
-            Log.w(TAG, "Group sync transcript failed (recipients still got the message): ${e.message}")
-        }
     }
 
     /**
@@ -292,8 +268,8 @@ internal class LibraryTransport(
 
     /**
      * Upload a local file to Signal's CDN and return the attachment pointer
-     * to embed in a DataMessage. The pointer (not the stream) is reused in
-     * the sync transcript, so linked devices download the same upload.
+     * to embed in a DataMessage. The pointer (not the stream) is what the
+     * transcript carries too, so linked devices download the same upload.
      */
     override fun upload(file: File, mimeType: String, voiceNote: Boolean, fileName: String): SignalServiceAttachmentPointer {
         val sender = sender()
